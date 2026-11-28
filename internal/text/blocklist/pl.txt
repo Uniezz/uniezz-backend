@@ -40,8 +40,8 @@
 *banderow*
 *rezun*
 *ukrop*
-*zabij się*
-*zabij sie*
+zabij się
+zabij sie
 *zdechnij*
 *gwałt*
 *gwalt*
