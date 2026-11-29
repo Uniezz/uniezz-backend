@@ -16,7 +16,19 @@
 *skurw*
 *pizd*
 *piźd*
-*cip*
+cipa
+cipy
+cipie
+cipę
+cipą
+cipo
+cipek
+cipka
+cipki
+cipkę
+cipką
+cipce
+cipsko
 *szmat*
 *szmac*
 *dziwk*
@@ -59,3 +71,6 @@ zabij sie
 !kurier
 !kura
 !kury
+!ukropu
+!ukropem
+!ukropie

@@ -37,7 +37,6 @@
 
 *schwuchtel*
 *schwuchteln*
-*schwul*
 *tunte*
 *transe*
 *pädophil*
@@ -69,7 +68,8 @@
 *behinderte*
 *behinderten*
 *mongoloid*
-*mongo*
+mongo
+mongos
 *autist*
 
 töte dich
@@ -97,3 +97,4 @@ toete dich
 !behinderung
 !schwerbehindert
 !hurenhaus
+!schweinfurt
