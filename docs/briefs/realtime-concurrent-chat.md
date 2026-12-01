@@ -110,7 +110,8 @@ All access rules live in one place (`access.go`), so product changes do not touc
 ### 4.6 Live delivery
 
 - `GET /chat/stream` is a Huma operation with a streaming body. Frames: `id`-less `event:` plus one `data:` JSON line; a `: ping` comment every 20 seconds.
-- Events are viewer-agnostic, small, and carry `conversationId` and `changeSeq` where they concern a conversation: `ready`, `message.created`, `message.updated` (tombstones), `conversation.updated`, `conversation.removed` (sent only to the student who left or was removed), `read.updated`, `reconnect`, `auth_expired`.
+- Events are viewer-agnostic, small, and carry `conversationId` and `changeSeq` where they concern a conversation: `ready`, `message.created`, `message.updated` (tombstones), `conversation.updated`, `conversation.removed` (sent only to the student who left or was removed, and to both students of a direct conversation deleted for both), `read.updated`, `typing`, `presence.updated`, `reconnect`, `auth_expired`.
+- `typing` and `presence.updated` are ephemeral: nothing is stored, and the hub drops them for a stream whose queue is half full instead of closing it. Typing is `POST …/typing`, at most one event per student and conversation every 3 seconds. A student is online while a stream is open; after the last stream closes, a 30-second grace absorbs reconnects before `chat_last_seen` is written and partners of accepted direct conversations are told. Shutdown writes last seen for everyone online.
 - Routing is by user: a stream receives events for all of its user's conversations without subscribing. Recipients are the member ids loaded in the write transaction, minus students blocked with the actor.
 - Bounds: 256 queued events per stream (overflow closes the stream); a write deadline of 30 seconds set before every write; 5 streams per user (a sixth closes the oldest, because a dead mobile connection may not have been noticed yet); 5,000 streams per process (`503` above).
 - The guard checks the session once at the start. Every 5 minutes the stream checks it again and sends `auth_expired` before closing when the session ended (logout, expiry, ban, deletion).
@@ -170,7 +171,9 @@ Changed:
 | Groups up to 200, members without Connections, invite links | 50 members, added from the adder's Connections, no invite links | Strangers seeing each other through invite links conflicts with the privacy rule that a profile is not revealed without a match. A product decision can widen the access rules later without touching the core. |
 | Report snapshot with up to 5 earlier messages | The reported message only | Earlier messages are other students' private content; adding context needs a privacy-policy statement first. |
 
-Deferred, because they are features on top of the core and do not change its architecture: reactions, replies, mentions, edits, delete for me, forwarding with media copies, message pins, chat pins, archive, mute and notification levels, typing, presence and last seen, delivered receipts, admin role, announcement mode, invite links and approval, search, link previews (an SSRF-sensitive fetcher), polls, events with RSVP, housing viewing slots and context cards, live location, files and voice notes.
+Built on top of the core since: replies, forwarding (images are copied server side, so a tombstone never deletes another message's image), deleting a conversation for oneself (`cleared_seq`) or a direct one for both, typing, presence and last seen (hidden with `lastSeenVisible`).
+
+Deferred, because they are features on top of the core and do not change its architecture: reactions, mentions, edits, message pins, chat pins, archive, mute and notification levels, delivered receipts, admin role, announcement mode, invite links and approval, search, link previews (an SSRF-sensitive fetcher), polls, events with RSVP, housing viewing slots and context cards, live location, files and voice notes.
 
 Two of them need care when they are built:
 

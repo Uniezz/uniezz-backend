@@ -110,6 +110,9 @@ func (s *sseStream) next(t *testing.T, within time.Duration) sseEvent {
 func (s *sseStream) expect(t *testing.T, name string, within time.Duration) sseEvent {
 	t.Helper()
 	ev := s.next(t, within)
+	for name != ev.name && (ev.name == string(eventPresenceUpdated) || ev.name == string(eventTyping)) {
+		ev = s.next(t, within)
+	}
 	if ev.name != name {
 		t.Fatalf("event = %s (%s), want %s", ev.name, ev.data, name)
 	}

@@ -95,6 +95,10 @@ func (m Module) conversationViews(ctx context.Context, viewerID uuid.UUID, rows 
 	if err != nil {
 		return nil, err
 	}
+	presence, err := m.presenceViews(ctx, peerIDs)
+	if err != nil {
+		return nil, err
+	}
 
 	items := make([]Conversation, 0, len(rows))
 	for _, row := range rows {
@@ -106,6 +110,7 @@ func (m Module) conversationViews(ctx context.Context, viewerID uuid.UUID, rows 
 			ChangeSeq:   row.ChangeSeq,
 			LastReadSeq: row.LastReadSeq,
 			UnreadCount: row.UnreadCount,
+			ClearedSeq:  row.ClearedSeq,
 			CreatedAt:   row.CreatedAt,
 		}
 		if last, ok := lastByConversation[row.ID]; ok {
@@ -122,6 +127,9 @@ func (m Module) conversationViews(ctx context.Context, viewerID uuid.UUID, rows 
 			}
 			incoming := row.StartedBy != nil && *row.StartedBy != viewerID
 			item.Origin, item.Status, item.Incoming = row.Origin, &status, &incoming
+			if status == StatusApproved && row.PeerID != nil {
+				item.Presence = presence[*row.PeerID]
+			}
 		} else {
 			count, role := row.MemberCount, row.MyRole
 			item.MemberCount = &count

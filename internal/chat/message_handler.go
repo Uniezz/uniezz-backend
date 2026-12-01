@@ -79,6 +79,19 @@ func (r *cardRequest) change() *cardChange {
 	return &cardChange{ItemType: r.ItemType, ItemID: r.ItemID}
 }
 
+type ReplyPreview struct {
+	ID        uuid.UUID    `json:"id" format:"uuid" doc:"The answered message"`
+	Available bool         `json:"available" doc:"False when the answered message was deleted or is hidden from the viewer, and in stream events; then render it from the client's cache or getChatMessage"`
+	Sender    *Student     `json:"sender,omitempty" doc:"Omitted when the answered message is not available"`
+	Kind      *MessageKind `json:"kind" nullable:"true" doc:"Null when the answered message is not available"`
+	Body      *string      `json:"body" nullable:"true" doc:"The first 100 characters; null for images only and when the answered message is not available"`
+}
+
+type Forward struct {
+	Available bool     `json:"available" doc:"False in stream events; fetch the message to learn the original author"`
+	Sender    *Student `json:"sender,omitempty" doc:"Who wrote the original message; omitted when not available, when the author deleted their account, or when the author and the viewer have blocked each other"`
+}
+
 type Message struct {
 	ID             uuid.UUID      `json:"id" format:"uuid"`
 	ConversationID uuid.UUID      `json:"conversationId" format:"uuid"`
@@ -94,6 +107,8 @@ type Message struct {
 	Event          *Event         `json:"event,omitempty" doc:"Set when kind is event and the message is not deleted"`
 	Location       *Location      `json:"location,omitempty" doc:"Set when kind is location and the message is not deleted"`
 	Card           *SharedCard    `json:"card,omitempty" doc:"Set when kind is post and the message is not deleted: a live link to a post, course or notes"`
+	ReplyTo        *ReplyPreview  `json:"replyTo,omitempty" doc:"Set when the message answers another message of the conversation"`
+	Forward        *Forward       `json:"forward,omitempty" doc:"Set when the message was forwarded from another conversation"`
 	LinkPreview    *LinkPreview   `json:"linkPreview,omitempty" doc:"Preview of the first https link in the body. Omitted while it is being fetched (a message.updated event follows), when fetching failed, and when the message has no link"`
 	CreatedAt      time.Time      `json:"createdAt"`
 	DeletedAt      *time.Time     `json:"deletedAt" nullable:"true" doc:"Set when the sender deleted the message; body, payload and attachments are then empty"`
@@ -206,6 +221,8 @@ type sendChatMessageInput struct {
 		Event         *eventRequest    `json:"event,omitempty" doc:"Send an event that members answer with going, maybe or no; groups only, and body and attachmentIds must then be empty"`
 		Location      *locationRequest `json:"location,omitempty" doc:"Send a place, or a live location for one hour; body and attachmentIds must then be empty"`
 		Card          *cardRequest     `json:"card,omitempty" doc:"Share a post, course or notes the sender can see (404 otherwise); body and attachmentIds must then be empty"`
+		ReplyToID     *uuid.UUID       `json:"replyToId,omitempty" format:"uuid" doc:"Answer this message of the same conversation; it must be visible to the sender and not deleted"`
+		ForwardOfID   *uuid.UUID       `json:"forwardOfId,omitempty" format:"uuid" doc:"Forward this message from any conversation of the sender: text with its images, a card or a location (a live one as its last place). Body, attachments and cards must then be empty; polls, events and system messages cannot be forwarded"`
 	}
 }
 
@@ -218,7 +235,7 @@ var sendChatMessageOperation = auth.Authenticated(huma.Operation{
 	OperationID:   "sendChatMessage",
 	Method:        http.MethodPost,
 	Path:          "/chat/conversations/{id}/messages",
-	Summary:       "Send a text message with up to 5 images, a poll, an event, a location or a card",
+	Summary:       "Send, answer or forward a text message with up to 5 images, a poll, an event, a location or a card",
 	Description:   "Same key and body: 201 with the stored message. Same key, other body: 422. Same key after the message was deleted: 410. At most 30 messages per minute.",
 	Tags:          []string{"chat"},
 	DefaultStatus: http.StatusCreated,
@@ -240,6 +257,8 @@ func (h *messageHandler) sendMessage(ctx context.Context, in *sendChatMessageInp
 		Event:          in.Body.Event.change(),
 		Location:       in.Body.Location.change(),
 		Card:           in.Body.Card.change(),
+		ReplyToID:      in.Body.ReplyToID,
+		ForwardOfID:    in.Body.ForwardOfID,
 		Key:            in.IdempotencyKey,
 	})
 	if err != nil {

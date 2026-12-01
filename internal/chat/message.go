@@ -39,6 +39,8 @@ type sendChange struct {
 	Event          *eventChange
 	Location       *locationChange
 	Card           *cardChange
+	ReplyToID      *uuid.UUID
+	ForwardOfID    *uuid.UUID
 }
 
 type sendInput struct {
@@ -49,6 +51,10 @@ type sendInput struct {
 	MediaIDs       []uuid.UUID
 	Link           *messageLink
 	Key            uuid.UUID
+	NoPreview      bool
+	ReplyToID      *uuid.UUID
+	ForwardOfID    *uuid.UUID
+	ForwardSender  *uuid.UUID
 }
 
 func (c sendChange) clean(now time.Time) (sendInput, error) {
@@ -56,7 +62,8 @@ func (c sendChange) clean(now time.Time) (sendInput, error) {
 	if err != nil || key == nil {
 		return sendInput{}, ErrInvalidInput
 	}
-	in := sendInput{ConversationID: c.ConversationID, Kind: MessageText, Payload: []byte("{}"), MediaIDs: []uuid.UUID{}, Key: *key}
+	in := sendInput{ConversationID: c.ConversationID, Kind: MessageText, Payload: []byte("{}"), MediaIDs: []uuid.UUID{}, Key: *key,
+		NoPreview: c.NoPreview, ReplyToID: c.ReplyToID, ForwardOfID: c.ForwardOfID}
 
 	cards := 0
 	for _, set := range []bool{c.Poll != nil, c.Event != nil, c.Location != nil, c.Card != nil} {
@@ -66,6 +73,12 @@ func (c sendChange) clean(now time.Time) (sendInput, error) {
 	}
 	if cards > 1 || (cards == 1 && (c.Body != "" || len(c.AttachmentIDs) > 0)) {
 		return sendInput{}, ErrInvalidInput
+	}
+	if c.ForwardOfID != nil {
+		if cards > 0 || c.Body != "" || len(c.AttachmentIDs) > 0 {
+			return sendInput{}, ErrInvalidInput
+		}
+		return in, nil
 	}
 	switch {
 	case c.Poll != nil:
@@ -138,6 +151,11 @@ func (m Module) sendMessage(ctx context.Context, senderID uuid.UUID, c sendChang
 	if !errors.Is(err, ErrNotFound) {
 		return message, err == nil, err
 	}
+	if in.ForwardOfID != nil {
+		if err := m.forwardContent(ctx, senderID, &in); err != nil {
+			return nil, false, err
+		}
+	}
 	if err := allowedText("body", in.Body); err != nil {
 		return nil, false, err
 	}
@@ -192,6 +210,9 @@ func (m Module) storeMessage(ctx context.Context, senderID uuid.UUID, in sendInp
 	if err := m.checkRequest(ctx, senderID, a, locked.LastSeq, in); err != nil {
 		return nil, nil, err
 	}
+	if err := m.checkReply(ctx, senderID, in); err != nil {
+		return nil, nil, err
+	}
 	if in.Kind == MessageEvent && a.Kind != KindGroup {
 		return nil, nil, ErrInvalidInput
 	}
@@ -238,6 +259,10 @@ func (m Module) notifyMessage(ctx context.Context, senderID uuid.UUID, a *access
 	if a.Kind == KindDirect && a.Status != StatusApproved && !a.Connected && a.StartedBy != nil && *a.StartedBy == senderID {
 		event = push.EventRequest
 	}
+	badges, err := m.members.unreadTotalsOf(ctx, recipients)
+	if err != nil {
+		return err
+	}
 	return m.push.Notify(ctx, push.SendArgs{
 		Event:          event,
 		RecipientIDs:   recipients,
@@ -245,6 +270,7 @@ func (m Module) notifyMessage(ctx context.Context, senderID uuid.UUID, a *access
 		ConversationID: &in.ConversationID,
 		GroupName:      conversation.Name,
 		Preview:        in.Body,
+		Badges:         badges,
 	})
 }
 
@@ -262,6 +288,9 @@ func (m Module) insertMessage(ctx context.Context, senderID uuid.UUID, in sendIn
 		Body:           body,
 		Payload:        in.Payload,
 		ClientID:       &in.Key,
+		ReplyToID:      in.ReplyToID,
+		ForwardOfID:    in.ForwardOfID,
+		ForwardSender:  in.ForwardSender,
 	})
 	if err != nil {
 		return nil, err
@@ -291,11 +320,17 @@ func (m Module) replayMessage(ctx context.Context, senderID uuid.UUID, in sendIn
 	if err != nil {
 		return nil, err
 	}
-	if row.ConversationID != in.ConversationID || row.Kind != in.Kind {
+	if row.ConversationID != in.ConversationID || !sameID(row.ReplyToID, in.ReplyToID) || !sameID(row.ForwardOfID, in.ForwardOfID) {
 		return nil, ErrKeyReused
 	}
 	if row.DeletedAt != nil {
 		return nil, ErrResourceDeleted
+	}
+	if in.ForwardOfID != nil {
+		return m.replayView(ctx, senderID, row)
+	}
+	if row.Kind != in.Kind {
+		return nil, ErrKeyReused
 	}
 
 	mediaIDs, err := m.messages.mediaIDs(ctx, row.ID)
@@ -309,7 +344,17 @@ func (m Module) replayMessage(ctx context.Context, senderID uuid.UUID, in sendIn
 	if body != in.Body || !slices.Equal(mediaIDs, in.MediaIDs) || !sameCard(row.Payload, in.Payload) {
 		return nil, ErrKeyReused
 	}
+	return m.replayView(ctx, senderID, row)
+}
 
+func sameID(a, b *uuid.UUID) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+func (m Module) replayView(ctx context.Context, senderID uuid.UUID, row *messageRow) (*Message, error) {
 	views, err := m.messageViews(ctx, senderID, []messageRow{*row})
 	if err != nil {
 		return nil, err
@@ -590,6 +635,14 @@ func (m Module) messageViews(ctx context.Context, viewerID uuid.UUID, rows []mes
 	if err != nil {
 		return nil, err
 	}
+	replies, err := m.replyViews(ctx, viewerID, rows)
+	if err != nil {
+		return nil, err
+	}
+	forwards, err := m.forwardViews(ctx, viewerID, rows)
+	if err != nil {
+		return nil, err
+	}
 
 	expiresAt := m.now().Add(media.PrivateURLTTL)
 	attachments := make(map[uuid.UUID][]Attachment, len(rows))
@@ -622,6 +675,8 @@ func (m Module) messageViews(ctx context.Context, viewerID uuid.UUID, rows []mes
 			Event:          events[row.ID],
 			Location:       locations[row.ID],
 			Card:           cards[row.ID],
+			ReplyTo:        replies[row.ID],
+			Forward:        forwards[row.ID],
 			CreatedAt:      row.CreatedAt,
 			DeletedAt:      row.DeletedAt,
 		})

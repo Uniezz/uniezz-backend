@@ -107,6 +107,21 @@ func (f *fakeMedia) Import(ctx context.Context, ownerUserID uuid.UUID, kind medi
 	return id, err
 }
 
+func (f *fakeMedia) Copy(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) (uuid.UUID, error) {
+	id := uuid.New()
+	result, err := f.pool.Exec(ctx, `
+		INSERT INTO media (id, owner_user_id, kind, object_key, content_type, size_bytes, status)
+		SELECT $1, $2, kind, $4, content_type, size_bytes, 'pending' FROM media WHERE id = $3 AND kind = $5 AND status = 'ready'`,
+		id, ownerUserID, mediaID, "chat/copy-"+id.String(), kind)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if result.RowsAffected() == 0 {
+		return uuid.Nil, media.ErrNotFound
+	}
+	return id, nil
+}
+
 func (f *fakeMedia) wasDeleted(id uuid.UUID) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
