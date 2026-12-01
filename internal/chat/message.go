@@ -269,7 +269,7 @@ func (m Module) notifyMessage(ctx context.Context, senderID uuid.UUID, a *access
 		ActorID:        senderID,
 		ConversationID: &in.ConversationID,
 		GroupName:      conversation.Name,
-		Preview:        in.Body,
+		Preview:        pushPreview(in.Kind, &in.Body),
 		Badges:         badges,
 	})
 }
@@ -558,6 +558,9 @@ func (m Module) tombstone(ctx context.Context, id uuid.UUID, owner *uuid.UUID) (
 	if err := m.clearCard(ctx, row); err != nil {
 		return nil, nil, err
 	}
+	if err := m.reactions.deleteOfMessage(ctx, id); err != nil {
+		return nil, nil, err
+	}
 	released, err := m.messages.detachMedia(ctx, id)
 	if err != nil {
 		return nil, nil, err
@@ -643,6 +646,10 @@ func (m Module) messageViews(ctx context.Context, viewerID uuid.UUID, rows []mes
 	if err != nil {
 		return nil, err
 	}
+	reactions, err := m.reactionViews(ctx, viewerID, rows)
+	if err != nil {
+		return nil, err
+	}
 
 	expiresAt := m.now().Add(media.PrivateURLTTL)
 	attachments := make(map[uuid.UUID][]Attachment, len(rows))
@@ -677,7 +684,9 @@ func (m Module) messageViews(ctx context.Context, viewerID uuid.UUID, rows []mes
 			Card:           cards[row.ID],
 			ReplyTo:        replies[row.ID],
 			Forward:        forwards[row.ID],
+			Reactions:      nonNilReactions(reactions[row.ID]),
 			CreatedAt:      row.CreatedAt,
+			EditedAt:       row.EditedAt,
 			DeletedAt:      row.DeletedAt,
 		})
 	}
@@ -689,4 +698,20 @@ func nonNilAttachments(a []Attachment) []Attachment {
 		return []Attachment{}
 	}
 	return a
+}
+
+func nonNilReactions(r []ReactionCount) []ReactionCount {
+	if r == nil {
+		return []ReactionCount{}
+	}
+	return r
+}
+
+var kindPreviews = map[MessageKind]string{MessagePoll: "📊", MessageEvent: "📅", MessageLocation: "📍", MessagePost: "🔗"}
+
+func pushPreview(kind MessageKind, body *string) string {
+	if body != nil && *body != "" {
+		return *body
+	}
+	return kindPreviews[kind]
 }

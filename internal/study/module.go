@@ -11,6 +11,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/danielgtaylor/huma/v2"
@@ -40,6 +41,13 @@ type rewardService interface {
 	Track(ctx context.Context, userID uuid.UUID, action rewards.Action) (int, error)
 }
 
+var _ notifier = push.Module{}
+
+type notifier interface {
+	Notify(ctx context.Context, args push.SendArgs) error
+	Wake()
+}
+
 var _ limiter = (*ratelimit.Limiter)(nil)
 
 type limiter interface {
@@ -56,12 +64,13 @@ type Module struct {
 	programmes *programmeRepository
 	media      mediaService
 	rewards    rewardService
+	push       notifier
 	limiter    limiter
 	radon      *radonClient
 	jobs       *jobs.Runner
 }
 
-func New(pool *pgxpool.Pool, mediaModule mediaService, rewardsModule rewardService, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, mediaModule mediaService, rewardsModule rewardService, pushModule notifier, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:         db,
@@ -73,6 +82,7 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, rewardsModule rewardServi
 		programmes: newProgrammeRepository(db),
 		media:      mediaModule,
 		rewards:    rewardsModule,
+		push:       pushModule,
 		limiter:    ratelimit.New(pool, "study-create", createLimit, createWindow),
 		radon:      newRadonClient(radonURL),
 		jobs:       runner,

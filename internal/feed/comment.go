@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/google/uuid"
 )
@@ -83,6 +84,9 @@ func (m Module) createComment(ctx context.Context, userID uuid.UUID, in commentI
 		if err != nil {
 			return err
 		}
+		if err := m.notifyComment(ctx, userID, postAuthorID, replyToAuthorID, in, commentID); err != nil {
+			return err
+		}
 		if postAuthorID != userID {
 			if earned, err = m.rewards.Grant(ctx, userID, rewards.ReasonComment, &in.PostID, nil); err != nil {
 				return err
@@ -103,8 +107,24 @@ func (m Module) createComment(ctx context.Context, userID uuid.UUID, in commentI
 		return nil, 0, false, err
 	}
 
+	m.push.Wake()
 	comment, err := m.comment(ctx, userID, commentID)
 	return comment, earned, false, err
+}
+
+func (m Module) notifyComment(ctx context.Context, userID, postAuthorID uuid.UUID, replyToAuthorID *uuid.UUID, in commentInput, commentID uuid.UUID) error {
+	args := push.SendArgs{ActorID: userID, PostID: &in.PostID, CommentID: &commentID, Preview: in.Content}
+	if replyToAuthorID != nil && *replyToAuthorID != userID {
+		args.Event, args.RecipientIDs = push.EventReply, []uuid.UUID{*replyToAuthorID}
+		if err := m.push.Notify(ctx, args); err != nil {
+			return err
+		}
+	}
+	if postAuthorID == userID || (replyToAuthorID != nil && *replyToAuthorID == postAuthorID) {
+		return nil
+	}
+	args.Event, args.RecipientIDs = push.EventComment, []uuid.UUID{postAuthorID}
+	return m.push.Notify(ctx, args)
 }
 
 func (m Module) replayComment(ctx context.Context, userID uuid.UUID, key string, fp []byte) (*Comment, error) {

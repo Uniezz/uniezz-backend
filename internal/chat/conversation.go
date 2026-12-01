@@ -275,7 +275,10 @@ func (m Module) createGroup(ctx context.Context, creatorID uuid.UUID, c groupCha
 			return err
 		}
 		notes, err = m.membershipNotifications(ctx, conversationID, creatorID, created)
-		return err
+		if err != nil {
+			return err
+		}
+		return m.notifyAdded(ctx, creatorID, conversationID, &name, memberIDs)
 	})
 	if errors.Is(err, errClientTaken) {
 		conversation, err := m.replayGroup(ctx, creatorID, *key, name, memberIDs)
@@ -286,6 +289,7 @@ func (m Module) createGroup(ctx context.Context, creatorID uuid.UUID, c groupCha
 	}
 
 	m.publish(ctx, notes)
+	m.push.Wake()
 	conversation, err := m.getConversation(ctx, creatorID, conversationID)
 	if err != nil {
 		return nil, false, err

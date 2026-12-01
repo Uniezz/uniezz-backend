@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/google/uuid"
 )
 
@@ -92,7 +93,8 @@ func (m Module) addMembers(ctx context.Context, userID uuid.UUID, c addChange) (
 	var added []memberRow
 	var notes []notification
 	err := m.tx.WithTx(ctx, func(ctx context.Context) error {
-		if _, err := m.conversations.lockAsMember(ctx, c.ConversationID, userID); err != nil {
+		locked, err := m.conversations.lockAsMember(ctx, c.ConversationID, userID)
+		if err != nil {
 			return err
 		}
 		a, err := m.conversations.access(ctx, userID, c.ConversationID)
@@ -150,14 +152,19 @@ func (m Module) addMembers(ctx context.Context, userID uuid.UUID, c addChange) (
 		for _, id := range fresh {
 			added = append(added, memberRow{UserID: id, Role: RoleMember})
 		}
-		return nil
+		return m.notifyAdded(ctx, userID, c.ConversationID, locked.Name, fresh)
 	})
 	if err != nil {
 		return nil, err
 	}
 
 	m.publish(ctx, notes)
+	m.push.Wake()
 	return m.memberViews(ctx, added)
+}
+
+func (m Module) notifyAdded(ctx context.Context, actorID, conversationID uuid.UUID, name *string, memberIDs []uuid.UUID) error {
+	return m.push.Notify(ctx, push.SendArgs{Event: push.EventGroupAdded, RecipientIDs: memberIDs, ActorID: actorID, ConversationID: &conversationID, GroupName: name})
 }
 
 func (m Module) removeMember(ctx context.Context, userID uuid.UUID, c removeChange) error {
@@ -311,13 +318,21 @@ func (m Module) markRead(ctx context.Context, userID uuid.UUID, c readChange) (*
 			return err
 		}
 		notes, err = m.readNotifications(ctx, locked, userID, read)
-		return err
+		if err != nil {
+			return err
+		}
+		badges, err := m.members.countUnreadMany(ctx, []uuid.UUID{userID})
+		if err != nil {
+			return err
+		}
+		return m.push.NotifyRead(ctx, userID, c.ConversationID, badges[userID])
 	})
 	if err != nil {
 		return nil, err
 	}
 
 	m.publish(ctx, notes)
+	m.push.Wake()
 	return read, nil
 }
 

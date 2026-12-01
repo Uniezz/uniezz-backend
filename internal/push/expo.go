@@ -15,14 +15,15 @@ const (
 )
 
 type expoMessage struct {
-	To        string            `json:"to"`
-	Title     string            `json:"title"`
-	Body      string            `json:"body"`
-	Data      map[string]string `json:"data"`
-	Sound     string            `json:"sound"`
-	ChannelID string            `json:"channelId"`
-	ThreadID  string            `json:"threadId,omitempty"`
-	Badge     *int              `json:"badge,omitempty"`
+	To               string            `json:"to"`
+	Title            string            `json:"title,omitempty"`
+	Body             string            `json:"body,omitempty"`
+	Data             map[string]string `json:"data"`
+	Sound            string            `json:"sound,omitempty"`
+	ChannelID        string            `json:"channelId,omitempty"`
+	ThreadID         string            `json:"threadId,omitempty"`
+	Badge            *int              `json:"badge,omitempty"`
+	ContentAvailable bool              `json:"_contentAvailable,omitempty"`
 }
 
 type expoTicket struct {

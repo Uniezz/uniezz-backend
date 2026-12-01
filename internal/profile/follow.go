@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/google/uuid"
 )
 
@@ -20,7 +21,7 @@ func (m Module) follow(ctx context.Context, followerID, followedID uuid.UUID) er
 		return ErrInvalidInput
 	}
 
-	return m.tx.WithTx(ctx, func(ctx context.Context) error {
+	err := m.tx.WithTx(ctx, func(ctx context.Context) error {
 		if err := m.follows.lockUsers(ctx, followerID, followedID); err != nil {
 			return err
 		}
@@ -38,8 +39,16 @@ func (m Module) follow(ctx context.Context, followerID, followedID uuid.UUID) er
 		if err != nil || !inserted {
 			return err
 		}
-		return m.follows.increment(ctx, followerID, followedID)
+		if err := m.follows.increment(ctx, followerID, followedID); err != nil {
+			return err
+		}
+		return m.push.Notify(ctx, push.SendArgs{Event: push.EventFollow, RecipientIDs: []uuid.UUID{followedID}, ActorID: followerID})
 	})
+	if err != nil {
+		return err
+	}
+	m.push.Wake()
+	return nil
 }
 
 func (m Module) unfollow(ctx context.Context, followerID, followedID uuid.UUID) error {

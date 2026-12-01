@@ -48,20 +48,20 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, fmt.Errorf("initialize media: %w", err)
 	}
 
-	rewardsModule, err := rewards.New(db, runner)
-	if err != nil {
-		return Modules{}, err
-	}
-	feedModule, err := feed.New(db, mediaModule, rewardsModule, runner)
-	if err != nil {
-		return Modules{}, err
-	}
-	studyModule, err := study.New(db, mediaModule, rewardsModule, runner)
+	pushModule, err := push.New(db, mediaModule, cfg.ExpoAccessToken, runner)
 	if err != nil {
 		return Modules{}, err
 	}
 
-	pushModule, err := push.New(db, cfg.ExpoAccessToken, runner)
+	rewardsModule, err := rewards.New(db, runner)
+	if err != nil {
+		return Modules{}, err
+	}
+	feedModule, err := feed.New(db, mediaModule, rewardsModule, pushModule, runner)
+	if err != nil {
+		return Modules{}, err
+	}
+	studyModule, err := study.New(db, mediaModule, rewardsModule, pushModule, runner)
 	if err != nil {
 		return Modules{}, err
 	}
@@ -72,7 +72,7 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 	}
 
 	newcomers := telegram.New(telegram.APIURL, cfg.TelegramBotToken, cfg.TelegramChatID).Thread(cfg.TelegramNewcomersThreadID)
-	profileModule, err := profile.New(db, mediaModule, feedModule, studyModule, chatModule, rewardsModule, newcomers, runner)
+	profileModule, err := profile.New(db, mediaModule, feedModule, studyModule, chatModule, rewardsModule, newcomers, pushModule, runner)
 	if err != nil {
 		return Modules{}, err
 	}

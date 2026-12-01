@@ -12,6 +12,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/danielgtaylor/huma/v2"
@@ -34,7 +35,13 @@ var (
 	_ mediaService  = media.Module{}
 	_ rewardService = rewards.Module{}
 	_ limiter       = (*ratelimit.Limiter)(nil)
+	_ notifier      = push.Module{}
 )
+
+type notifier interface {
+	Notify(ctx context.Context, args push.SendArgs) error
+	Wake()
+}
 
 type mediaService interface {
 	CheckUpload(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) error
@@ -61,6 +68,7 @@ type Module struct {
 	keys          *requestKeyRepository
 	media         mediaService
 	rewards       rewardService
+	push          notifier
 	jobs          *jobs.Runner
 	postBursts    limiter
 	postsHourly   limiter
@@ -68,7 +76,7 @@ type Module struct {
 	commentHourly limiter
 }
 
-func New(pool *pgxpool.Pool, mediaModule mediaService, rewardsModule rewardService, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, mediaModule mediaService, rewardsModule rewardService, pushModule notifier, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:            db,
@@ -78,6 +86,7 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, rewardsModule rewardServi
 		keys:          newRequestKeyRepository(db),
 		media:         mediaModule,
 		rewards:       rewardsModule,
+		push:          pushModule,
 		jobs:          runner,
 		postBursts:    ratelimit.New(pool, "feed-post-burst", postBurstLimit, postBurstWindow),
 		postsHourly:   ratelimit.New(pool, "feed-post", postLimit, postWindow),

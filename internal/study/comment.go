@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/google/uuid"
 )
 
@@ -39,11 +40,19 @@ func (m Module) addComment(ctx context.Context, userID uuid.UUID, change comment
 			return err
 		}
 		row, err = m.comments.create(ctx, change.CourseID, userID, content)
-		return err
+		if err != nil {
+			return err
+		}
+		authorID, err := m.courses.author(ctx, change.CourseID)
+		if err != nil || authorID == nil || *authorID == userID {
+			return err
+		}
+		return m.push.Notify(ctx, push.SendArgs{Event: push.EventCourseComment, RecipientIDs: []uuid.UUID{*authorID}, ActorID: userID, CourseID: &change.CourseID, CommentID: &row.ID, Preview: content})
 	})
 	if err != nil {
 		return nil, err
 	}
+	m.push.Wake()
 	comment := toComment(*row, userID)
 	return &comment, nil
 }

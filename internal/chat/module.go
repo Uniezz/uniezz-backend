@@ -30,6 +30,8 @@ const (
 	groupWindow       = time.Hour
 	requestLimit      = 20
 	requestWindow     = 24 * time.Hour
+	reactLimit        = 60
+	reactWindow       = time.Minute
 	heartbeatInterval = 20 * time.Second
 	writeDeadline     = 30 * time.Second
 	closeGrace        = 2 * time.Second
@@ -82,6 +84,7 @@ var _ notifier = push.Module{}
 
 type notifier interface {
 	Notify(ctx context.Context, args push.SendArgs) error
+	NotifyRead(ctx context.Context, userID, conversationID uuid.UUID, badge int) error
 	Wake()
 }
 
@@ -105,6 +108,7 @@ type Module struct {
 	events        *eventRepository
 	lives         *liveLocationRepository
 	presence      *presenceRepository
+	reactions     *reactionRepository
 	media         mediaService
 	posts         postCards
 	study         studyCards
@@ -115,6 +119,7 @@ type Module struct {
 	groups        limiter
 	requestLimit  limiter
 	searches      limiter
+	reacts        limiter
 	hub           *hub
 	heartbeat     time.Duration
 	sessionCheck  time.Duration
@@ -139,6 +144,7 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule postCards, stu
 		events:        newEventRepository(db),
 		lives:         newLiveLocationRepository(db),
 		presence:      newPresenceRepository(db),
+		reactions:     newReactionRepository(db),
 		media:         mediaModule,
 		posts:         feedModule,
 		study:         studyModule,
@@ -149,6 +155,7 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule postCards, stu
 		groups:        ratelimit.New(pool, "chat-group", groupLimit, groupWindow),
 		requestLimit:  ratelimit.New(pool, "chat-request", requestLimit, requestWindow),
 		searches:      ratelimit.New(pool, "chat-search", searchLimit, searchWindow),
+		reacts:        ratelimit.New(pool, "chat-react", reactLimit, reactWindow),
 		hub:           newHub(),
 		heartbeat:     heartbeatInterval,
 		sessionCheck:  sessionCheckEvery,
@@ -186,6 +193,7 @@ func (m Module) Register(api huma.API) {
 	events := &eventHandler{chat: m}
 	locations := &locationHandler{chat: m}
 	typing := &typingHandler{chat: m}
+	reactions := &reactionHandler{chat: m}
 
 	huma.Register(api, openDirectConversationOperation, conversations.openDirectConversation)
 	huma.Register(api, createGroupConversationOperation, conversations.createGroupConversation)
@@ -203,7 +211,11 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, sendChatMessageOperation, messages.sendMessage)
 	huma.Register(api, searchChatMessagesOperation, messages.searchMessages)
 	huma.Register(api, getChatMessageOperation, messages.getMessage)
+	huma.Register(api, editChatMessageOperation, messages.editMessage)
 	huma.Register(api, deleteChatMessageOperation, messages.deleteMessage)
+	huma.Register(api, reactToChatMessageOperation, reactions.react)
+	huma.Register(api, deleteMyChatReactionOperation, reactions.deleteReaction)
+	huma.Register(api, listChatReactionsOperation, reactions.listReactions)
 	huma.Register(api, voteChatPollOperation, polls.vote)
 	huma.Register(api, closeChatPollOperation, polls.close)
 	huma.Register(api, answerChatEventOperation, events.answer)

@@ -85,11 +85,11 @@ func newTestEnv(t *testing.T) *testEnv {
 	if err != nil {
 		t.Fatalf("rewards.New failed: %v", err)
 	}
-	profiles, err := profile.New(pool, media.Module{}, feed.Module{}, study.Module{}, chat.Module{}, rewardsModule, telegram.Thread{}, runner)
+	pushes := &fakePush{}
+	profiles, err := profile.New(pool, media.Module{}, feed.Module{}, study.Module{}, chat.Module{}, rewardsModule, telegram.Thread{}, pushes, runner)
 	if err != nil {
 		t.Fatalf("profile.New failed: %v", err)
 	}
-	pushes := &fakePush{}
 	module, err := New(pool, profiles, rewardsModule, pushes, runner)
 	if err != nil {
 		t.Fatalf("New failed: %v", err)

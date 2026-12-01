@@ -93,25 +93,27 @@ type Forward struct {
 }
 
 type Message struct {
-	ID             uuid.UUID      `json:"id" format:"uuid"`
-	ConversationID uuid.UUID      `json:"conversationId" format:"uuid"`
-	Seq            int64          `json:"seq" doc:"Position in the conversation; display order"`
-	ChangeSeq      int64          `json:"changeSeq" doc:"Sync cursor value of the message's latest change"`
-	Kind           MessageKind    `json:"kind" doc:"More kinds may be added; show an unknown kind as its body text"`
-	Sender         Student        `json:"sender"`
-	Body           *string        `json:"body" nullable:"true" doc:"Null for system messages, image-only messages and deleted messages"`
-	Payload        map[string]any `json:"payload" doc:"System messages: {event, actorId, params}; empty for others. Clients translate the event code"`
-	ClientID       *uuid.UUID     `json:"clientId" format:"uuid" nullable:"true" doc:"The Idempotency-Key the sender used; null for system messages"`
-	Attachments    []Attachment   `json:"attachments"`
-	Poll           *Poll          `json:"poll,omitempty" doc:"Set when kind is poll and the message is not deleted"`
-	Event          *Event         `json:"event,omitempty" doc:"Set when kind is event and the message is not deleted"`
-	Location       *Location      `json:"location,omitempty" doc:"Set when kind is location and the message is not deleted"`
-	Card           *SharedCard    `json:"card,omitempty" doc:"Set when kind is post and the message is not deleted: a live link to a post, course or notes"`
-	ReplyTo        *ReplyPreview  `json:"replyTo,omitempty" doc:"Set when the message answers another message of the conversation"`
-	Forward        *Forward       `json:"forward,omitempty" doc:"Set when the message was forwarded from another conversation"`
-	LinkPreview    *LinkPreview   `json:"linkPreview,omitempty" doc:"Preview of the first https link in the body. Omitted while it is being fetched (a message.updated event follows), when fetching failed, and when the message has no link"`
-	CreatedAt      time.Time      `json:"createdAt"`
-	DeletedAt      *time.Time     `json:"deletedAt" nullable:"true" doc:"Set when the sender deleted the message; body, payload and attachments are then empty"`
+	ID             uuid.UUID       `json:"id" format:"uuid"`
+	ConversationID uuid.UUID       `json:"conversationId" format:"uuid"`
+	Seq            int64           `json:"seq" doc:"Position in the conversation; display order"`
+	ChangeSeq      int64           `json:"changeSeq" doc:"Sync cursor value of the message's latest change"`
+	Kind           MessageKind     `json:"kind" doc:"More kinds may be added; show an unknown kind as its body text"`
+	Sender         Student         `json:"sender"`
+	Body           *string         `json:"body" nullable:"true" doc:"Null for system messages, image-only messages and deleted messages"`
+	Payload        map[string]any  `json:"payload" doc:"System messages: {event, actorId, params}; empty for others. Clients translate the event code"`
+	ClientID       *uuid.UUID      `json:"clientId" format:"uuid" nullable:"true" doc:"The Idempotency-Key the sender used; null for system messages"`
+	Attachments    []Attachment    `json:"attachments"`
+	Poll           *Poll           `json:"poll,omitempty" doc:"Set when kind is poll and the message is not deleted"`
+	Event          *Event          `json:"event,omitempty" doc:"Set when kind is event and the message is not deleted"`
+	Location       *Location       `json:"location,omitempty" doc:"Set when kind is location and the message is not deleted"`
+	Card           *SharedCard     `json:"card,omitempty" doc:"Set when kind is post and the message is not deleted: a live link to a post, course or notes"`
+	ReplyTo        *ReplyPreview   `json:"replyTo,omitempty" doc:"Set when the message answers another message of the conversation"`
+	Forward        *Forward        `json:"forward,omitempty" doc:"Set when the message was forwarded from another conversation"`
+	Reactions      []ReactionCount `json:"reactions" doc:"Emojis students reacted with, most used first; empty for deleted messages"`
+	LinkPreview    *LinkPreview    `json:"linkPreview,omitempty" doc:"Preview of the first https link in the body. Omitted while it is being fetched (a message.updated event follows), when fetching failed, and when the message has no link"`
+	CreatedAt      time.Time       `json:"createdAt"`
+	EditedAt       *time.Time      `json:"editedAt" nullable:"true" doc:"When the sender last changed the text; null when it was never edited"`
+	DeletedAt      *time.Time      `json:"deletedAt" nullable:"true" doc:"Set when the sender deleted the message; body, payload and attachments are then empty"`
 }
 
 type listChatMessagesInput struct {
@@ -300,6 +302,41 @@ func (h *messageHandler) getMessage(ctx context.Context, in *getChatMessageInput
 		return nil, errorResponses.Error(err)
 	}
 	return &getChatMessageOutput{Body: *message}, nil
+}
+
+type editChatMessageInput struct {
+	ID   uuid.UUID `path:"id" format:"uuid"`
+	Body struct {
+		Body      string `json:"body" maxLength:"16000" doc:"The new text, up to 4000 characters after HTML is stripped; may be empty only when the message has images"`
+		NoPreview bool   `json:"noPreview,omitempty" doc:"Do not preview the first link of the new text"`
+	}
+}
+
+type editChatMessageOutput struct {
+	Body Message
+}
+
+var editChatMessageOperation = auth.Authenticated(huma.Operation{
+	OperationID: "editChatMessage",
+	Method:      http.MethodPatch,
+	Path:        "/chat/messages/{id}",
+	Summary:     "Change the text of one of the caller's messages",
+	Description: "Text messages only, forwarded ones excluded, with no time limit; editedAt tells everyone when. Sending the current text again changes nothing. Edits count towards the 30 messages per minute.",
+	Tags:        []string{"chat"},
+	Errors:      []int{http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests},
+})
+
+func (h *messageHandler) editMessage(ctx context.Context, in *editChatMessageInput) (*editChatMessageOutput, error) {
+	userID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	message, err := h.chat.editMessage(ctx, userID, editChange{MessageID: in.ID, Body: in.Body.Body, NoPreview: in.Body.NoPreview})
+	if err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return &editChatMessageOutput{Body: *message}, nil
 }
 
 type deleteChatMessageInput struct {

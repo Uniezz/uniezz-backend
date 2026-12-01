@@ -2,6 +2,7 @@ package push
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/google/uuid"
 )
@@ -9,31 +10,50 @@ import (
 type Event string
 
 const (
-	EventMessage Event = "message"
-	EventRequest Event = "request"
-	EventMatch   Event = "match"
+	EventMessage       Event = "message"
+	EventRequest       Event = "request"
+	EventMatch         Event = "match"
+	EventReaction      Event = "reaction"
+	EventGroupAdded    Event = "group_added"
+	EventComment       Event = "comment"
+	EventReply         Event = "reply"
+	EventFollow        Event = "follow"
+	EventPostLike      Event = "post_like"
+	EventCommentLike   Event = "comment_like"
+	EventCourseComment Event = "course_comment"
+	EventReferral      Event = "referral"
+	EventRead          Event = "read"
 )
 
 type SendArgs struct {
-	Event          Event             `json:"event"`
-	RecipientIDs   []uuid.UUID       `json:"recipientIds"`
-	ActorID        uuid.UUID         `json:"actorId"`
-	ConversationID *uuid.UUID        `json:"conversationId,omitempty"`
-	GroupName      *string           `json:"groupName,omitempty"`
-	Preview        string            `json:"preview,omitempty"`
-	Badges         map[uuid.UUID]int `json:"badges,omitempty"`
+	Event          Event                   `json:"event"`
+	RecipientIDs   []uuid.UUID             `json:"recipientIds"`
+	ActorID        uuid.UUID               `json:"actorId"`
+	ConversationID *uuid.UUID              `json:"conversationId,omitempty"`
+	MessageID      *uuid.UUID              `json:"messageId,omitempty"`
+	PostID         *uuid.UUID              `json:"postId,omitempty"`
+	CommentID      *uuid.UUID              `json:"commentId,omitempty"`
+	CourseID       *uuid.UUID              `json:"courseId,omitempty"`
+	GroupName      *string                 `json:"groupName,omitempty"`
+	Preview        string                  `json:"preview,omitempty"`
+	Emoji          string                  `json:"emoji,omitempty"`
+	Others         int                     `json:"others,omitempty"`
+	Badges         map[uuid.UUID]int       `json:"badges,omitempty"`
+	Notifications  map[uuid.UUID]uuid.UUID `json:"notifications,omitempty"`
 }
 
 func (SendArgs) Kind() string { return "push.send.v1" }
 
 func (m Module) send(ctx context.Context, args SendArgs) error {
-	targets, err := m.tokens.listTargets(ctx, args.RecipientIDs)
+	targets, err := m.tokens.listTargets(ctx, args.RecipientIDs, categoryOf(args.Event))
 	if err != nil || len(targets) == 0 {
 		return err
 	}
-	name, err := m.students.firstName(ctx, args.ActorID)
-	if err != nil {
-		return err
+	var name *string
+	if args.Event != EventRead {
+		if name, err = m.students.firstName(ctx, args.ActorID); err != nil {
+			return err
+		}
 	}
 
 	messages := make([]expoMessage, 0, len(targets))
@@ -50,34 +70,68 @@ func (m Module) send(ctx context.Context, args SendArgs) error {
 }
 
 func message(args SendArgs, name *string, t targetRow) expoMessage {
-	title := fallbackTitle
-	if name != nil && *name != "" {
-		title = *name
-	}
-	body := args.Preview
-	if body == "" {
-		body = photoPreview
-	}
 	data := map[string]string{"event": string(args.Event)}
+	for key, id := range map[string]*uuid.UUID{
+		"conversationId": args.ConversationID,
+		"messageId":      args.MessageID,
+		"postId":         args.PostID,
+		"commentId":      args.CommentID,
+		"courseId":       args.CourseID,
+	} {
+		if id != nil {
+			data[key] = id.String()
+		}
+	}
+	if id, ok := args.Notifications[t.UserID]; ok {
+		data["notificationId"] = id.String()
+	}
 	threadID := ""
 	if args.ConversationID != nil {
-		data["conversationId"] = args.ConversationID.String()
 		threadID = args.ConversationID.String()
 	}
 	var badge *int
 	if n, ok := args.Badges[t.UserID]; ok {
 		badge = &n
 	}
+	if args.Event == EventRead {
+		return expoMessage{To: t.Token, Data: data, ContentAvailable: true, Badge: badge}
+	}
 
+	actor := fallbackTitle
+	if name != nil && *name != "" {
+		actor = *name
+	}
+	title, body := actor, ""
 	switch args.Event {
-	case EventMatch:
-		body = matchBody(t.Language)
+	case EventMessage, EventRequest:
+		body = orPhoto(args.Preview)
+	case EventReaction:
+		body = fmt.Sprintf(phrase(args.Event, t.Language), args.Emoji, orPhoto(args.Preview))
+	case EventGroupAdded:
+		body = fmt.Sprintf(phrase(args.Event, t.Language), actor)
+	default:
 		data["userId"] = args.ActorID.String()
-	case EventMessage:
-		if args.GroupName != nil {
-			body = title + ": " + body
-			title = *args.GroupName
+		if args.Others > 0 {
+			title = fmt.Sprintf(phrase(eventOthers, t.Language), actor, args.Others)
+		}
+		body = phrase(args.Event, t.Language)
+		if args.Preview != "" {
+			body += ": " + args.Preview
 		}
 	}
+	switch {
+	case args.GroupName != nil && args.Event == EventGroupAdded:
+		title = *args.GroupName
+	case args.GroupName != nil:
+		body = title + ": " + body
+		title = *args.GroupName
+	}
 	return expoMessage{To: t.Token, Title: title, Body: body, Data: data, Sound: "default", ChannelID: "default", ThreadID: threadID, Badge: badge}
+}
+
+func orPhoto(preview string) string {
+	if preview == "" {
+		return photoPreview
+	}
+	return preview
 }

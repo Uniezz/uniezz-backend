@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/google/uuid"
 )
@@ -32,6 +33,10 @@ func (m Module) setPostLike(ctx context.Context, userID, postID uuid.UUID, liked
 		if !liked || post.AuthorID == userID {
 			return nil
 		}
+		err = m.push.Notify(ctx, push.SendArgs{Event: push.EventPostLike, RecipientIDs: []uuid.UUID{post.AuthorID}, ActorID: userID, PostID: &postID, Others: state.LikesCount - 1})
+		if err != nil {
+			return err
+		}
 		paid, err := m.rewards.Grant(ctx, userID, rewards.ReasonLikeGiven, &postID, nil)
 		if err != nil || paid == 0 {
 			return err
@@ -46,6 +51,7 @@ func (m Module) setPostLike(ctx context.Context, userID, postID uuid.UUID, liked
 	if err != nil {
 		return nil, 0, err
 	}
+	m.push.Wake()
 	return state, earned, nil
 }
 
@@ -60,11 +66,23 @@ func (m Module) setCommentLike(ctx context.Context, userID, commentID uuid.UUID,
 				return err
 			}
 		}
+		var change *likeChange
 		var err error
-		state, _, err = m.setLike(ctx, commentLikes, commentID, userID, liked)
-		return err
+		state, change, err = m.setLike(ctx, commentLikes, commentID, userID, liked)
+		if err != nil || change == nil || !liked {
+			return err
+		}
+		ref, err := m.comments.ref(ctx, commentID)
+		if err != nil || ref.AuthorID == nil {
+			return err
+		}
+		return m.push.Notify(ctx, push.SendArgs{Event: push.EventCommentLike, RecipientIDs: []uuid.UUID{*ref.AuthorID}, ActorID: userID, PostID: &ref.PostID, CommentID: &commentID, Others: state.LikesCount - 1})
 	})
-	return state, err
+	if err != nil {
+		return nil, err
+	}
+	m.push.Wake()
+	return state, nil
 }
 
 type likeChange struct {

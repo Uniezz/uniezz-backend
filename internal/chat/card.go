@@ -66,28 +66,40 @@ func sameCard(stored, sent []byte) bool {
 }
 
 func (m Module) lockCard(ctx context.Context, viewerID, messageID uuid.UUID, kind MessageKind) (*messageRow, *accessRow, error) {
-	row, err := m.messages.getVisible(ctx, viewerID, messageID)
+	row, _, a, err := m.lockMessage(ctx, viewerID, messageID)
 	if err != nil {
 		return nil, nil, err
 	}
-	if _, err := m.conversations.lockAsMember(ctx, row.ConversationID, viewerID); err != nil {
-		return nil, nil, err
-	}
-	a, err := m.conversations.access(ctx, viewerID, row.ConversationID)
-	if err != nil {
-		return nil, nil, err
-	}
-	if err := a.viewable(); err != nil {
-		return nil, nil, err
-	}
-	row, err = m.messages.get(ctx, messageID)
-	if err != nil {
-		return nil, nil, err
-	}
-	if row.Kind != kind || row.DeletedAt != nil {
+	if row.Kind != kind {
 		return nil, nil, ErrNotFound
 	}
 	return row, a, nil
+}
+
+func (m Module) lockMessage(ctx context.Context, viewerID, messageID uuid.UUID) (*messageRow, *lockedRow, *accessRow, error) {
+	row, err := m.messages.getVisible(ctx, viewerID, messageID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	locked, err := m.conversations.lockAsMember(ctx, row.ConversationID, viewerID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	a, err := m.conversations.access(ctx, viewerID, row.ConversationID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if err := a.viewable(); err != nil {
+		return nil, nil, nil, err
+	}
+	row, err = m.messages.get(ctx, messageID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if row.DeletedAt != nil {
+		return nil, nil, nil, ErrNotFound
+	}
+	return row, locked, a, nil
 }
 
 func (m Module) clearCard(ctx context.Context, row *messageRow) error {
