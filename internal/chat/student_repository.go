@@ -53,7 +53,7 @@ func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]stu
 	return students, nil
 }
 
-func (r *studentRepository) blockedWith(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (r *studentRepository) listBlocked(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	const query = `SELECT other_id FROM blocked_pairs WHERE user_id = $1 AND other_id = ANY($2)`
 	blocked, err := scanUUIDs(ctx, r.db, "list blocked students", query, viewerID, ids)
 	if err != nil {

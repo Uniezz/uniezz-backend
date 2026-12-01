@@ -1,8 +1,8 @@
 // Package chat owns direct and group conversations, message requests between
 // students without a Connection, messages with ordering and catch-up
-// counters, read positions, and the live event stream. Access rules
-// are in access.go and conversation_repository.go; PostgreSQL is the only
-// source of truth, and the in-process hub only lowers latency.
+// counters, read positions, typing, presence, and the live event stream.
+// Access rules are in access.go and conversation_repository.go; PostgreSQL is
+// the only source of truth, and the in-process hub only lowers latency.
 package chat
 
 import (

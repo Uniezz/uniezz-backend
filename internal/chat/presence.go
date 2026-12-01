@@ -37,7 +37,7 @@ func (m Module) leaveOnline(userID uuid.UUID) {
 }
 
 func (m Module) publishPresence(ctx context.Context, event presenceEvent) {
-	watchers, err := m.presence.watchers(ctx, event.UserID)
+	watchers, err := m.presence.listWatchers(ctx, event.UserID)
 	if err != nil {
 		slog.WarnContext(ctx, "list presence watchers", slog.Any("error", err))
 		return
@@ -64,7 +64,7 @@ func (m Module) presenceViews(ctx context.Context, userIDs []uuid.UUID) (map[uui
 	if len(userIDs) == 0 {
 		return views, nil
 	}
-	rows, err := m.presence.lastSeen(ctx, userIDs)
+	rows, err := m.presence.listLastSeen(ctx, userIDs)
 	if err != nil {
 		return nil, err
 	}

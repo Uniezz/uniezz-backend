@@ -3981,7 +3981,7 @@ components:
           $ref: "#/components/schemas/PollRequest"
           description: Send a poll instead of text; body and attachmentIds must then be empty
         replyToId:
-          description: Answer this message of the same conversation; it must be visible to the sender and not deleted
+          description: Answer this message of the same conversation (400 otherwise); a deleted message or one the sender cannot see is 404
           format: uuid
           type: string
       type: object

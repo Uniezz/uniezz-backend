@@ -34,7 +34,7 @@ func TestReply(t *testing.T) {
 		}
 	})
 
-	t.Run("a message of another conversation or a deleted message cannot be answered", func(t *testing.T) {
+	t.Run("a message of another conversation is rejected, a deleted or unknown one is not found", func(t *testing.T) {
 		a, b := e.friends(t)
 		c := e.befriend(t, a)
 		conversation := e.direct(t, a, b)
@@ -45,8 +45,9 @@ func TestReply(t *testing.T) {
 			t.Fatalf("delete = %d", rec.Code)
 		}
 
-		for _, id := range []uuid.UUID{elsewhere.ID, deleted.ID, uuid.New()} {
-			expectError(t, e.rawSend(a, conversation.ID, uuid.New(), map[string]any{"body": "hm", "replyToId": id}), http.StatusBadRequest, "invalid_input")
+		expectError(t, e.rawSend(a, conversation.ID, uuid.New(), map[string]any{"body": "hm", "replyToId": elsewhere.ID}), http.StatusBadRequest, "invalid_input")
+		for _, id := range []uuid.UUID{deleted.ID, uuid.New()} {
+			expectError(t, e.rawSend(a, conversation.ID, uuid.New(), map[string]any{"body": "hm", "replyToId": id}), http.StatusNotFound, "not_found")
 		}
 	})
 
@@ -77,5 +78,6 @@ func TestReply(t *testing.T) {
 		if got.ReplyTo == nil || got.ReplyTo.Available || got.ReplyTo.Body != nil || got.ReplyTo.Sender != nil {
 			t.Errorf("replyTo = %+v", got.ReplyTo)
 		}
+		expectError(t, e.rawSend(owner, group.ID, uuid.New(), map[string]any{"body": "?", "replyToId": original.ID}), http.StatusNotFound, "not_found")
 	})
 }

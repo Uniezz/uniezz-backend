@@ -221,7 +221,7 @@ type sendChatMessageInput struct {
 		Event         *eventRequest    `json:"event,omitempty" doc:"Send an event that members answer with going, maybe or no; groups only, and body and attachmentIds must then be empty"`
 		Location      *locationRequest `json:"location,omitempty" doc:"Send a place, or a live location for one hour; body and attachmentIds must then be empty"`
 		Card          *cardRequest     `json:"card,omitempty" doc:"Share a post, course or notes the sender can see (404 otherwise); body and attachmentIds must then be empty"`
-		ReplyToID     *uuid.UUID       `json:"replyToId,omitempty" format:"uuid" doc:"Answer this message of the same conversation; it must be visible to the sender and not deleted"`
+		ReplyToID     *uuid.UUID       `json:"replyToId,omitempty" format:"uuid" doc:"Answer this message of the same conversation (400 otherwise); a deleted message or one the sender cannot see is 404"`
 		ForwardOfID   *uuid.UUID       `json:"forwardOfId,omitempty" format:"uuid" doc:"Forward this message from any conversation of the sender: text with its images, a card or a location (a live one as its last place). Body, attachments and cards must then be empty; polls, events and system messages cannot be forwarded"`
 	}
 }

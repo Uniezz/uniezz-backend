@@ -46,7 +46,7 @@ func (r *presenceRepository) touch(ctx context.Context, userIDs []uuid.UUID) (ti
 	return seenAt, nil
 }
 
-func (r *presenceRepository) watchers(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+func (r *presenceRepository) listWatchers(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
 	args := database.Args{userID}
 	query := `
 		SELECT ` + peerOf("$1") + `
@@ -58,7 +58,7 @@ func (r *presenceRepository) watchers(ctx context.Context, userID uuid.UUID) ([]
 	return scanUUIDs(ctx, r.db, "list presence watchers", query, args...)
 }
 
-func (r *presenceRepository) lastSeen(ctx context.Context, userIDs []uuid.UUID) ([]lastSeenRow, error) {
+func (r *presenceRepository) listLastSeen(ctx context.Context, userIDs []uuid.UUID) ([]lastSeenRow, error) {
 	const query = `
 		SELECT u.id, COALESCE(s.last_seen_visible, TRUE), l.seen_at
 		FROM unnest($1::uuid[]) AS u(id)

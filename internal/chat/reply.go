@@ -2,7 +2,6 @@ package chat
 
 import (
 	"context"
-	"errors"
 
 	"github.com/google/uuid"
 )
@@ -14,13 +13,13 @@ func (m Module) checkReply(ctx context.Context, senderID uuid.UUID, in sendInput
 		return nil
 	}
 	original, err := m.messages.getVisible(ctx, senderID, *in.ReplyToID)
-	if errors.Is(err, ErrNotFound) {
-		return ErrInvalidInput
-	}
 	if err != nil {
 		return err
 	}
-	if original.ConversationID != in.ConversationID || original.DeletedAt != nil || original.Kind == MessageSystem {
+	if original.DeletedAt != nil {
+		return ErrNotFound
+	}
+	if original.ConversationID != in.ConversationID || original.Kind == MessageSystem {
 		return ErrInvalidInput
 	}
 	return nil

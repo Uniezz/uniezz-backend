@@ -260,7 +260,7 @@ func (r *memberRepository) unreadTotals(ctx context.Context, viewerID uuid.UUID)
 	return total, conversations, nil
 }
 
-func (r *memberRepository) unreadTotalsOf(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]int, error) {
+func (r *memberRepository) countUnreadMany(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]int, error) {
 	args := database.Args{userIDs}
 	query := `
 		SELECT m.user_id, COALESCE(SUM(m.unread_count), 0)

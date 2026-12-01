@@ -259,7 +259,7 @@ func (m Module) notifyMessage(ctx context.Context, senderID uuid.UUID, a *access
 	if a.Kind == KindDirect && a.Status != StatusApproved && !a.Connected && a.StartedBy != nil && *a.StartedBy == senderID {
 		event = push.EventRequest
 	}
-	badges, err := m.members.unreadTotalsOf(ctx, recipients)
+	badges, err := m.members.countUnreadMany(ctx, recipients)
 	if err != nil {
 		return err
 	}
