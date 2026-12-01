@@ -1,0 +1,89 @@
+# Monitoring: Netdata, graphs of the server and of every container on it,
+# served by the Traefik in deploy/edge behind basic auth.
+#
+# Reads .env next to this file: MONITOR_HOST and NETDATA_BASIC_AUTH
+# (an htpasswd line, single-quoted so Compose leaves its $ alone).
+#
+# Netdata runs in the host network to see the server's own interfaces, and
+# listens on the docker0 address only, which Traefik reaches as
+# host.docker.internal. ufw must allow 19999 from the Docker networks:
+#   ufw allow from 172.16.0.0/12 to 172.17.0.1 port 19999 proto tcp
+
+name: uniezz-monitoring
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  socket-proxy:
+    image: wollomatic/socket-proxy:1.13.1
+    restart: unless-stopped
+    logging: *logging
+    command:
+      - -loglevel=info
+      - -listenip=0.0.0.0
+      - -allowfrom=10.250.0.1/32
+      - -allowGET=/(v1\..{1,2}/)?(version|info|containers/.*|events.*)
+      - -allowHEAD=/_ping
+      - -shutdowngracetime=5
+    read_only: true
+    mem_limit: 64M
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    user: "65534:${DOCKER_GID:?DOCKER_GID is required}"
+    ports:
+      - "127.0.0.1:2376:2375"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [docker-api]
+
+  netdata:
+    image: netdata/netdata:v2.13.0
+    restart: unless-stopped
+    logging: *logging
+    depends_on: [socket-proxy]
+    network_mode: host
+    pid: host
+    cap_add: [SYS_PTRACE, SYS_ADMIN]
+    security_opt: [apparmor:unconfined]
+    mem_limit: 512M
+    environment:
+      DOCKER_HOST: tcp://127.0.0.1:2376
+      DO_NOT_TRACK: "1"
+    volumes:
+      - ./netdata.conf:/etc/netdata/netdata.conf:ro
+      - netdata-config:/etc/netdata
+      - netdata-lib:/var/lib/netdata
+      - netdata-cache:/var/cache/netdata
+      - /:/host/root:ro,rslave
+      - /etc/passwd:/host/etc/passwd:ro
+      - /etc/group:/host/etc/group:ro
+      - /etc/localtime:/etc/localtime:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /etc/os-release:/host/etc/os-release:ro
+      - /var/log:/host/var/log:ro
+      - /run/dbus:/run/dbus:ro
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.netdata.rule=Host(`${MONITOR_HOST:?MONITOR_HOST is required}`)
+      - traefik.http.routers.netdata.entrypoints=websecure
+      - traefik.http.routers.netdata.tls.certresolver=le
+      - traefik.http.routers.netdata.middlewares=netdata-auth
+      - traefik.http.middlewares.netdata-auth.basicauth.users=${NETDATA_BASIC_AUTH:?NETDATA_BASIC_AUTH is required}
+      - traefik.http.services.netdata.loadbalancer.server.port=19999
+
+networks:
+  docker-api:
+    ipam:
+      config:
+        - subnet: 10.250.0.0/24
+          gateway: 10.250.0.1
+
+volumes:
+  netdata-config:
+  netdata-lib:
+  netdata-cache:
