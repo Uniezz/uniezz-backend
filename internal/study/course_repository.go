@@ -276,15 +276,15 @@ func (r *courseRepository) delete(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (r *courseRepository) getRating(ctx context.Context, courseID, userID uuid.UUID) (int, bool, error) {
+func (r *courseRepository) getRating(ctx context.Context, courseID, userID uuid.UUID) (*int, bool, error) {
 	const query = `SELECT rating FROM course_ratings WHERE course_id = $1 AND user_id = $2`
-	var rating int
+	var rating *int
 	err := r.db.Conn(ctx).QueryRow(ctx, query, courseID, userID).Scan(&rating)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, false, nil
+		return nil, false, nil
 	}
 	if err != nil {
-		return 0, false, fmt.Errorf("get course rating: %w", err)
+		return nil, false, fmt.Errorf("get course rating: %w", err)
 	}
 	return rating, true, nil
 }
@@ -300,7 +300,12 @@ func (r *courseRepository) saveRating(ctx context.Context, courseID, userID uuid
 }
 
 func (r *courseRepository) deleteRating(ctx context.Context, courseID, userID uuid.UUID) (int, bool, error) {
-	const query = `DELETE FROM course_ratings WHERE course_id = $1 AND user_id = $2 RETURNING rating`
+	const query = `
+		UPDATE course_ratings r SET rating = NULL
+		FROM course_ratings old
+		WHERE r.course_id = $1 AND r.user_id = $2 AND r.rating IS NOT NULL
+		  AND old.course_id = r.course_id AND old.user_id = r.user_id
+		RETURNING old.rating`
 	var rating int
 	err := r.db.Conn(ctx).QueryRow(ctx, query, courseID, userID).Scan(&rating)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -321,7 +326,7 @@ func (r *courseRepository) addToRating(ctx context.Context, id uuid.UUID, count,
 }
 
 func (r *courseRepository) ratedBy(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
-	const query = `SELECT course_id FROM course_ratings WHERE user_id = $1 ORDER BY course_id`
+	const query = `SELECT course_id FROM course_ratings WHERE user_id = $1 AND rating IS NOT NULL ORDER BY course_id`
 	rows, err := r.db.Conn(ctx).Query(ctx, query, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list rated courses: %w", err)

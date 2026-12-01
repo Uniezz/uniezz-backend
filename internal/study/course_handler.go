@@ -289,3 +289,29 @@ func (h *courseHandler) rateCourse(ctx context.Context, in *rateCourseInput) (*r
 	}
 	return &rateCourseOutput{Body: *course}, nil
 }
+
+type deleteMyCourseRatingInput struct {
+	ID uuid.UUID `path:"id" format:"uuid"`
+}
+
+var deleteMyCourseRatingOperation = auth.Authenticated(huma.Operation{
+	OperationID:   "deleteMyCourseRating",
+	Method:        http.MethodDelete,
+	Path:          "/study/courses/{id}/rating",
+	Summary:       "Delete the student's own rating of a course",
+	Description:   "Removes the rating from the course's average. A rating or course that is already gone is left as it is and the call still succeeds.",
+	Tags:          []string{"study"},
+	DefaultStatus: http.StatusNoContent,
+})
+
+func (h *courseHandler) deleteMyCourseRating(ctx context.Context, in *deleteMyCourseRatingInput) (*struct{}, error) {
+	userID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	if err := h.study.removeCourseRating(ctx, userID, in.ID); err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return nil, nil
+}

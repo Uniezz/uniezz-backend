@@ -12218,6 +12218,42 @@ paths:
       tags:
         - study
   /study/courses/{id}/rating:
+    delete:
+      description: Removes the rating from the course's average. A rating or course that is already gone is left as it is and the call still succeeds.
+      operationId: deleteMyCourseRating
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Delete the student's own rating of a course
+      tags:
+        - study
     put:
       description: One rating per student; rating again replaces the previous one. Returns the course with its new average.
       operationId: rateCourse
@@ -12578,6 +12614,42 @@ paths:
       tags:
         - study
   /study/professors/{id}/rating:
+    delete:
+      description: Removes the rating from the professor's average, also for a professor who left the POL-on list. A rating or professor that is already gone is left as it is and the call still succeeds.
+      operationId: deleteMyProfessorRating
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Delete the student's own rating of a professor
+      tags:
+        - study
     put:
       description: One rating per student; rating again replaces the previous one. A professor who left the POL-on list cannot be rated.
       operationId: rateProfessor

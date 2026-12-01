@@ -143,15 +143,15 @@ func (r *professorRepository) lock(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (r *professorRepository) getRating(ctx context.Context, professorID, userID uuid.UUID) (int, bool, error) {
+func (r *professorRepository) getRating(ctx context.Context, professorID, userID uuid.UUID) (*int, bool, error) {
 	const query = `SELECT rating FROM professor_ratings WHERE professor_id = $1 AND user_id = $2`
-	var rating int
+	var rating *int
 	err := r.db.Conn(ctx).QueryRow(ctx, query, professorID, userID).Scan(&rating)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, false, nil
+		return nil, false, nil
 	}
 	if err != nil {
-		return 0, false, fmt.Errorf("get professor rating: %w", err)
+		return nil, false, fmt.Errorf("get professor rating: %w", err)
 	}
 	return rating, true, nil
 }
@@ -167,7 +167,12 @@ func (r *professorRepository) saveRating(ctx context.Context, professorID, userI
 }
 
 func (r *professorRepository) deleteRating(ctx context.Context, professorID, userID uuid.UUID) (int, bool, error) {
-	const query = `DELETE FROM professor_ratings WHERE professor_id = $1 AND user_id = $2 RETURNING rating`
+	const query = `
+		UPDATE professor_ratings r SET rating = NULL
+		FROM professor_ratings old
+		WHERE r.professor_id = $1 AND r.user_id = $2 AND r.rating IS NOT NULL
+		  AND old.professor_id = r.professor_id AND old.user_id = r.user_id
+		RETURNING old.rating`
 	var rating int
 	err := r.db.Conn(ctx).QueryRow(ctx, query, professorID, userID).Scan(&rating)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -188,7 +193,7 @@ func (r *professorRepository) addToRating(ctx context.Context, id uuid.UUID, cou
 }
 
 func (r *professorRepository) ratedBy(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
-	const query = `SELECT professor_id FROM professor_ratings WHERE user_id = $1 ORDER BY professor_id`
+	const query = `SELECT professor_id FROM professor_ratings WHERE user_id = $1 AND rating IS NOT NULL ORDER BY professor_id`
 	rows, err := r.db.Conn(ctx).Query(ctx, query, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list rated professors: %w", err)

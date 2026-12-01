@@ -2,6 +2,7 @@ package study
 
 import (
 	"context"
+	"errors"
 
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
@@ -246,8 +247,11 @@ func (m Module) rateCourse(ctx context.Context, userID, id uuid.UUID, rating int
 		if err := m.courses.saveRating(ctx, id, userID, rating); err != nil {
 			return err
 		}
-		if found {
-			return m.courses.addToRating(ctx, id, 0, rating-old)
+		switch {
+		case old != nil:
+			return m.courses.addToRating(ctx, id, 0, rating-*old)
+		case found:
+			return m.courses.addToRating(ctx, id, 1, rating)
 		}
 		if err := m.courses.addToRating(ctx, id, 1, rating); err != nil {
 			return err
@@ -263,7 +267,9 @@ func (m Module) rateCourse(ctx context.Context, userID, id uuid.UUID, rating int
 
 func (m Module) removeCourseRating(ctx context.Context, userID, id uuid.UUID) error {
 	return m.tx.WithTx(ctx, func(ctx context.Context) error {
-		if err := m.courses.lock(ctx, id); err != nil {
+		if err := m.courses.lock(ctx, id); errors.Is(err, ErrNotFound) {
+			return nil
+		} else if err != nil {
 			return err
 		}
 		old, found, err := m.courses.deleteRating(ctx, id, userID)
