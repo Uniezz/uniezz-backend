@@ -311,13 +311,21 @@ func (m Module) markRead(ctx context.Context, userID uuid.UUID, c readChange) (*
 			return err
 		}
 		notes, err = m.readNotifications(ctx, locked, userID, read)
-		return err
+		if err != nil {
+			return err
+		}
+		badges, err := m.members.countUnreadMany(ctx, []uuid.UUID{userID})
+		if err != nil {
+			return err
+		}
+		return m.push.NotifyRead(ctx, userID, c.ConversationID, badges[userID])
 	})
 	if err != nil {
 		return nil, err
 	}
 
 	m.publish(ctx, notes)
+	m.push.Wake()
 	return read, nil
 }
 

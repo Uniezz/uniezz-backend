@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/google/uuid"
 )
 
@@ -399,6 +400,40 @@ func TestReadPositions(t *testing.T) {
 		}
 		if stored != raw {
 			t.Errorf("unread_count = %d, raw count = %d", stored, raw)
+		}
+	})
+}
+
+func TestReadClearsNotifications(t *testing.T) {
+	e := newTestEnv(t)
+
+	readPushes := func(userID, conversationID uuid.UUID) []push.SendArgs {
+		var out []push.SendArgs
+		for _, n := range e.push.notices() {
+			if n.Event == push.EventRead && n.RecipientIDs[0] == userID && *n.ConversationID == conversationID {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+
+	t.Run("reading new messages tells the reader's devices the new badge, reading nothing new sends nothing", func(t *testing.T) {
+		a, b := e.friends(t)
+		other := e.befriend(t, b)
+		e.send(t, other, e.direct(t, other, b).ID, "elsewhere")
+		conversation := e.direct(t, a, b)
+		e.send(t, a, conversation.ID, "one")
+		last := e.send(t, a, conversation.ID, "two")
+		path := "/chat/conversations/" + conversation.ID.String() + "/read"
+
+		for range 2 {
+			if rec := e.api.Put(path, b.bearer, map[string]any{"seq": last.Seq}); rec.Code != http.StatusOK {
+				t.Fatalf("read = %d: %s", rec.Code, rec.Body.String())
+			}
+		}
+		got := readPushes(b.id, conversation.ID)
+		if len(got) != 1 || got[0].Badges[b.id] != 1 {
+			t.Errorf("read pushes = %+v, want one with badge 1", got)
 		}
 	})
 }

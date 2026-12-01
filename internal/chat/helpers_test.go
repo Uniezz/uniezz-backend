@@ -423,6 +423,13 @@ func (f *fakePush) Notify(_ context.Context, args push.SendArgs) error {
 	return nil
 }
 
+func (f *fakePush) NotifyRead(_ context.Context, userID, conversationID uuid.UUID, badge int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sent = append(f.sent, push.SendArgs{Event: push.EventRead, RecipientIDs: []uuid.UUID{userID}, ConversationID: &conversationID, Badges: map[uuid.UUID]int{userID: badge}})
+	return nil
+}
+
 func (f *fakePush) Wake() {}
 
 func (f *fakePush) notices() []push.SendArgs {
