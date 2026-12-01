@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/telemetry"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 )
@@ -76,6 +77,7 @@ func (m Module) Guard(api huma.API) func(huma.Context, func(huma.Context)) {
 			_ = huma.WriteErr(api, ctx, status, "authorize role", err)
 			return
 		}
+		telemetry.SetUserID(ctx.Context(), p.userID)
 		next(huma.WithValue(ctx, principalKey{}, p))
 	}
 }
