@@ -51,6 +51,8 @@ services:
       - --entrypoints.websecure.address=:443
       - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?ACME_EMAIL is required}
       - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      # An RSA-4096 handshake costs ~5 ms of CPU here; after a deploy every chat stream reconnects at once.
+      - --certificatesresolvers.le.acme.keytype=EC256
       - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
     security_opt: [no-new-privileges:true]
     # Lets Traefik reach services in the host network, such as Netdata in deploy/monitoring.
