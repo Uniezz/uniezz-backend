@@ -83,7 +83,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	t.Helper()
 
 	pool := setupTestDB(t)
-	module, err := New(pool, "", jobs.NewRunner(pool, 1, time.Hour))
+	module, err := New(pool, fakeMedia{}, "", jobs.NewRunner(pool, 1, time.Hour))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
@@ -189,4 +189,8 @@ func expectError(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int, w
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Error != wantCode {
 		t.Errorf("error = %q (%v), want %q", body.Error, err, wantCode)
 	}
+}
+
+type fakeMedia struct {
+	mediaService
 }

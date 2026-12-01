@@ -56,16 +56,21 @@ func (r *tokenRepository) deleteMany(ctx context.Context, tokens []string) error
 	return nil
 }
 
-func (r *tokenRepository) listTargets(ctx context.Context, userIDs []uuid.UUID) ([]targetRow, error) {
+func (r *tokenRepository) listTargets(ctx context.Context, userIDs []uuid.UUID, c category) ([]targetRow, error) {
 	const query = `
 		SELECT t.user_id, t.token, l.language
 		FROM push_tokens t
 		JOIN active_sessions s ON s.id = t.session_id
 		JOIN user_languages l ON l.id = t.user_id
 		LEFT JOIN push_settings p ON p.user_id = t.user_id
-		WHERE t.user_id = ANY($1) AND COALESCE(p.enabled, TRUE)
+		WHERE t.user_id = ANY($1) AND COALESCE(p.enabled, TRUE) AND CASE $2::text
+			WHEN $3 THEN COALESCE(p.messages, TRUE)
+			WHEN $4 THEN COALESCE(p.matches, TRUE)
+			WHEN $5 THEN COALESCE(p.social, TRUE)
+			WHEN $6 THEN COALESCE(p.rewards, TRUE)
+			ELSE TRUE END
 		ORDER BY t.user_id, t.token`
-	rows, err := r.db.Conn(ctx).Query(ctx, query, userIDs)
+	rows, err := r.db.Conn(ctx).Query(ctx, query, userIDs, c, categoryMessages, categoryMatches, categorySocial, categoryRewards)
 	if err != nil {
 		return nil, fmt.Errorf("list push targets: %w", err)
 	}

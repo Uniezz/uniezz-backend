@@ -70,6 +70,37 @@ components:
       required:
         - matched
       type: object
+    Actor:
+      additionalProperties: false
+      properties:
+        avatarUrl:
+          description: Null when the student has no avatar
+          type:
+            - string
+            - "null"
+        firstName:
+          description: Null when the student has not set it
+          examples:
+            - Anna
+          type:
+            - string
+            - "null"
+        id:
+          format: uuid
+          type: string
+        lastName:
+          description: Null when the student has not set it
+          examples:
+            - Kowalska
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - firstName
+        - lastName
+        - avatarUrl
+      type: object
     AddChatMembersInputBody:
       additionalProperties: false
       properties:
@@ -2086,6 +2117,24 @@ components:
         - items
         - nextCursor
       type: object
+    ListMyPushNotificationsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Notification"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Pass as cursor to get older notifications; null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
     ListPendingProposalsOutputBody:
       additionalProperties: false
       properties:
@@ -2603,14 +2652,93 @@ components:
         - completed
         - resetsAt
       type: object
+    Notification:
+      additionalProperties: false
+      properties:
+        actor:
+          $ref: "#/components/schemas/Actor"
+          description: Who did it; for likes, the latest student
+        commentId:
+          description: The new comment of comment, reply and course_comment, or the liked comment of comment_like; null otherwise
+          format: uuid
+          type:
+            - string
+            - "null"
+        courseId:
+          description: The course of course_comment; null otherwise
+          format: uuid
+          type:
+            - string
+            - "null"
+        event:
+          description: More events may be added; skip an unknown one
+          type: string
+          x-extensible-enum:
+            - match
+            - comment
+            - reply
+            - follow
+            - post_like
+            - comment_like
+            - course_comment
+            - referral
+        id:
+          format: uuid
+          type: string
+        others:
+          description: How many other students liked it as well; 0 for other events
+          format: int64
+          type: integer
+        postId:
+          description: The post of comment, reply, post_like and comment_like; null otherwise
+          format: uuid
+          type:
+            - string
+            - "null"
+        preview:
+          description: The first 150 characters of the comment; null for events without text
+          type:
+            - string
+            - "null"
+        updatedAt:
+          description: When it last happened
+          format: date-time
+          type: string
+      required:
+        - id
+        - event
+        - actor
+        - others
+        - postId
+        - commentId
+        - courseId
+        - preview
+        - updatedAt
+      type: object
     NotificationSettings:
       additionalProperties: false
       properties:
         enabled:
           description: false stops every push notification to the student's devices
           type: boolean
+        matches:
+          description: New matches
+          type: boolean
+        messages:
+          description: Messages, chat requests, reactions to the student's messages and being added to a group
+          type: boolean
+        rewards:
+          description: Friends who joined with the student's invite
+          type: boolean
+        social:
+          description: Comments, replies, likes, new followers and comments on the student's courses
+          type: boolean
       required:
         - enabled
+        - messages
+        - matches
+        - social
+        - rewards
       type: object
     OpenDirectConversationInputBody:
       additionalProperties: false
@@ -4606,6 +4734,18 @@ components:
       properties:
         enabled:
           description: false stops every push notification to the student's devices
+          type: boolean
+        matches:
+          description: New matches
+          type: boolean
+        messages:
+          description: Messages, chat requests, reactions and group invites
+          type: boolean
+        rewards:
+          description: Friends who joined with the student's invite
+          type: boolean
+        social:
+          description: Comments, replies, likes, followers and course comments
           type: boolean
       type: object
     UpdatePostInputBody:
@@ -11119,6 +11259,126 @@ paths:
       summary: List profiles followed by a student
       tags:
         - profile
+  /push/notifications/me:
+    delete:
+      description: Call it when the student has seen the whole list.
+      operationId: deleteMyPushNotifications
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Remove all of the logged-in student's notifications
+      tags:
+        - push
+    get:
+      description: Newest first. Likes of one post or comment and repeated follows by one student share a single entry that moves to the top. Entries are kept until removed or for 30 days; chat messages are not listed here.
+      operationId: listMyPushNotifications
+      parameters:
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListMyPushNotificationsOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: "List the logged-in student's notifications: matches, comments, replies, likes, followers and invites"
+      tags:
+        - push
+  /push/notifications/{id}:
+    delete:
+      description: Call it when the student opens the notification, from the list or from the push (data.notificationId). Removing one that is already gone succeeds.
+      operationId: deleteMyPushNotification
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Remove one of the logged-in student's notifications
+      tags:
+        - push
   /push/settings/me:
     get:
       operationId: getMyPushSettings
@@ -11147,7 +11407,7 @@ paths:
       tags:
         - push
     patch:
-      description: Fields left out keep their value.
+      description: Fields left out keep their value. A category only matters while enabled is true; the in-app notification list is kept either way.
       operationId: updateMyPushSettings
       requestBody:
         content:

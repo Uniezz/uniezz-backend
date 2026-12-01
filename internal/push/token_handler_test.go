@@ -16,6 +16,9 @@ func TestEveryOperationRequiresASession(t *testing.T) {
 		{"delete token", func() int { return e.api.Delete("/push/tokens/me").Code }},
 		{"get settings", func() int { return e.api.Get("/push/settings/me").Code }},
 		{"update settings", func() int { return e.api.Patch("/push/settings/me", map[string]any{"enabled": false}).Code }},
+		{"list notifications", func() int { return e.api.Get("/push/notifications/me").Code }},
+		{"delete notifications", func() int { return e.api.Delete("/push/notifications/me").Code }},
+		{"delete notification", func() int { return e.api.Delete("/push/notifications/00000000-0000-0000-0000-000000000001").Code }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

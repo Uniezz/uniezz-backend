@@ -14,7 +14,11 @@ type settingsHandler struct {
 }
 
 type NotificationSettings struct {
-	Enabled bool `json:"enabled" doc:"false stops every push notification to the student's devices"`
+	Enabled  bool `json:"enabled" doc:"false stops every push notification to the student's devices"`
+	Messages bool `json:"messages" doc:"Messages, chat requests, reactions to the student's messages and being added to a group"`
+	Matches  bool `json:"matches" doc:"New matches"`
+	Social   bool `json:"social" doc:"Comments, replies, likes, new followers and comments on the student's courses"`
+	Rewards  bool `json:"rewards" doc:"Friends who joined with the student's invite"`
 }
 
 type getMyPushSettingsOutput struct {
@@ -44,7 +48,11 @@ func (h *settingsHandler) getSettings(ctx context.Context, _ *struct{}) (*getMyP
 
 type updateMyPushSettingsInput struct {
 	Body struct {
-		Enabled *bool `json:"enabled,omitempty" doc:"false stops every push notification to the student's devices"`
+		Enabled  *bool `json:"enabled,omitempty" doc:"false stops every push notification to the student's devices"`
+		Messages *bool `json:"messages,omitempty" doc:"Messages, chat requests, reactions and group invites"`
+		Matches  *bool `json:"matches,omitempty" doc:"New matches"`
+		Social   *bool `json:"social,omitempty" doc:"Comments, replies, likes, followers and course comments"`
+		Rewards  *bool `json:"rewards,omitempty" doc:"Friends who joined with the student's invite"`
 	}
 }
 
@@ -57,7 +65,7 @@ var updateMyPushSettingsOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodPatch,
 	Path:        "/push/settings/me",
 	Summary:     "Update the logged-in student's push notification settings",
-	Description: "Fields left out keep their value.",
+	Description: "Fields left out keep their value. A category only matters while enabled is true; the in-app notification list is kept either way.",
 	Tags:        []string{"push"},
 })
 
@@ -67,7 +75,13 @@ func (h *settingsHandler) updateSettings(ctx context.Context, in *updateMyPushSe
 		return nil, httpapi.Unauthorized()
 	}
 
-	settings, err := h.push.updateSettings(ctx, userID, settingsChange{Enabled: in.Body.Enabled})
+	settings, err := h.push.updateSettings(ctx, userID, settingsChange{
+		Enabled:  in.Body.Enabled,
+		Messages: in.Body.Messages,
+		Matches:  in.Body.Matches,
+		Social:   in.Body.Social,
+		Rewards:  in.Body.Rewards,
+	})
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}

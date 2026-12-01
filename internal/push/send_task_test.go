@@ -2,6 +2,7 @@ package push
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
@@ -59,7 +60,7 @@ func TestSend(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := e.expo.to(token)
-		if len(got) != 1 || got[0].Body != matchBodies["en"] || got[0].Data["userId"] != liker.id.String() {
+		if len(got) != 1 || got[0].Body != phrase(EventMatch, "en") || got[0].Data["userId"] != liker.id.String() {
 			t.Errorf("messages = %+v", got)
 		}
 	})
@@ -70,7 +71,7 @@ func TestSend(t *testing.T) {
 		offToken, expiredToken := newToken(), newToken()
 		e.register(t, off, offToken)
 		e.register(t, expired, expiredToken)
-		if err := e.module.settings.setEnabled(ctx, off.id, false); err != nil {
+		if _, err := e.module.settings.update(ctx, off.id, settingsFields{Enabled: new(false)}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := e.pool.Exec(ctx, "UPDATE sessions SET expires_at = $2 WHERE id = $1", expired.sessionID, time.Now().Add(-time.Minute)); err != nil {
@@ -98,6 +99,100 @@ func TestSend(t *testing.T) {
 		}
 		if len(e.tokensOf(t, recipient.id)) != 0 {
 			t.Errorf("unregistered token was kept")
+		}
+	})
+}
+
+func TestSendEvents(t *testing.T) {
+	e := newTestEnv(t)
+	ctx := context.Background()
+
+	t.Run("a like with others names the latest student and how many more", func(t *testing.T) {
+		liker, author := e.user(t, "ru"), e.user(t, "ru")
+		token := newToken()
+		e.register(t, author, token)
+		postID, notificationID := uuid.New(), uuid.New()
+
+		args := SendArgs{Event: EventPostLike, RecipientIDs: []uuid.UUID{author.id}, ActorID: liker.id, PostID: &postID, Others: 4, Notifications: map[uuid.UUID]uuid.UUID{author.id: notificationID}}
+		if err := e.module.send(ctx, args); err != nil {
+			t.Fatal(err)
+		}
+		got := e.expo.to(token)
+		if len(got) != 1 || got[0].Title != "Jan и ещё 4" || got[0].Body != "Нравится ваш пост" ||
+			got[0].Data["postId"] != postID.String() || got[0].Data["notificationId"] != notificationID.String() || got[0].Data["userId"] != liker.id.String() {
+			t.Errorf("messages = %+v", got)
+		}
+	})
+
+	t.Run("a reaction in a group names the group, the student, the emoji and the message", func(t *testing.T) {
+		reactor, author := e.user(t, "en"), e.user(t, "en")
+		token := newToken()
+		e.register(t, author, token)
+		conversationID, messageID := uuid.New(), uuid.New()
+		group := "Maths"
+
+		args := SendArgs{Event: EventReaction, RecipientIDs: []uuid.UUID{author.id}, ActorID: reactor.id, ConversationID: &conversationID, MessageID: &messageID, GroupName: &group, Emoji: "🔥", Preview: "notes"}
+		if err := e.module.send(ctx, args); err != nil {
+			t.Fatal(err)
+		}
+		got := e.expo.to(token)
+		if len(got) != 1 || got[0].Title != group || got[0].Body != "Jan: Reacted 🔥 to “notes”" || got[0].Badge != nil || got[0].ThreadID != conversationID.String() {
+			t.Errorf("messages = %+v", got)
+		}
+	})
+
+	t.Run("a turned off category stops only its own pushes", func(t *testing.T) {
+		actor, recipient := e.user(t, "pl"), e.user(t, "pl")
+		token := newToken()
+		e.register(t, recipient, token)
+		if _, err := e.module.settings.update(ctx, recipient.id, settingsFields{Social: new(false)}); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, event := range []Event{EventFollow, EventMatch} {
+			if err := e.module.send(ctx, SendArgs{Event: event, RecipientIDs: []uuid.UUID{recipient.id}, ActorID: actor.id}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got := e.expo.to(token)
+		if len(got) != 1 || got[0].Data["event"] != string(EventMatch) {
+			t.Errorf("messages = %+v, want only the match", got)
+		}
+	})
+
+	t.Run("a read conversation sends a silent push with the new badge", func(t *testing.T) {
+		reader := e.user(t, "pl")
+		token := newToken()
+		e.register(t, reader, token)
+		conversationID := uuid.New()
+
+		if err := e.module.send(ctx, SendArgs{Event: EventRead, RecipientIDs: []uuid.UUID{reader.id}, ActorID: reader.id, ConversationID: &conversationID, Badges: map[uuid.UUID]int{reader.id: 2}}); err != nil {
+			t.Fatal(err)
+		}
+		got := e.expo.to(token)
+		if len(got) != 1 || got[0].Title != "" || got[0].Body != "" || got[0].Sound != "" || !got[0].ContentAvailable ||
+			got[0].Data["conversationId"] != conversationID.String() || got[0].Badge == nil || *got[0].Badge != 2 {
+			t.Errorf("messages = %+v", got)
+		}
+	})
+}
+
+func TestNotificationSettings(t *testing.T) {
+	e := newTestEnv(t)
+
+	t.Run("categories start on and change one at a time", func(t *testing.T) {
+		u := e.user(t, "pl")
+		got := decode[NotificationSettings](t, e.api.Get("/push/settings/me", u.bearer), http.StatusOK)
+		if !got.Enabled || !got.Messages || !got.Matches || !got.Social || !got.Rewards {
+			t.Fatalf("defaults = %+v", got)
+		}
+		got = decode[NotificationSettings](t, e.api.Patch("/push/settings/me", u.bearer, map[string]any{"social": false}), http.StatusOK)
+		if !got.Enabled || !got.Messages || !got.Matches || got.Social || !got.Rewards {
+			t.Errorf("after social off = %+v", got)
+		}
+		got = decode[NotificationSettings](t, e.api.Patch("/push/settings/me", u.bearer, map[string]any{"rewards": false}), http.StatusOK)
+		if got.Social || got.Rewards || !got.Messages {
+			t.Errorf("after rewards off = %+v", got)
 		}
 	})
 }

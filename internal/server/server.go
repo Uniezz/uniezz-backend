@@ -61,7 +61,7 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 
-	pushModule, err := push.New(db, cfg.ExpoAccessToken, runner)
+	pushModule, err := push.New(db, mediaModule, cfg.ExpoAccessToken, runner)
 	if err != nil {
 		return Modules{}, err
 	}
