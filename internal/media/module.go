@@ -44,6 +44,7 @@ type objectStore interface {
 	presignGet(ctx context.Context, key string) (string, error)
 	publicURL(key string) (string, error)
 	putObject(ctx context.Context, key, contentType string, body []byte) error
+	copyObject(ctx context.Context, sourceKey, key string) error
 	deleteObject(ctx context.Context, key string) error
 }
 

@@ -15,6 +15,15 @@ type fakeObjects struct {
 	deleted   []string
 	deleteErr error
 	put       map[string][]byte
+	copied    map[string]string
+}
+
+func (f *fakeObjects) copyObject(_ context.Context, sourceKey, key string) error {
+	if f.copied == nil {
+		f.copied = map[string]string{}
+	}
+	f.copied[key] = sourceKey
+	return nil
 }
 
 func (f *fakeObjects) deleteObject(_ context.Context, key string) error {
