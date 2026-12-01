@@ -1919,6 +1919,24 @@ components:
         - nextCursor
         - newerCursor
       type: object
+    ListChatReactionsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Reaction"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Pass as cursor to get earlier reactions; null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
     ListChatRequestsOutputBody:
       additionalProperties: false
       properties:
@@ -2522,6 +2540,13 @@ components:
         poll:
           $ref: "#/components/schemas/Poll"
           description: Set when kind is poll and the message is not deleted
+        reactions:
+          description: Emojis students reacted with, most used first; empty for deleted messages
+          items:
+            $ref: "#/components/schemas/ReactionCount"
+          type:
+            - array
+            - "null"
         replyTo:
           $ref: "#/components/schemas/ReplyPreview"
           description: Set when the message answers another message of the conversation
@@ -2542,6 +2567,7 @@ components:
         - payload
         - clientId
         - attachments
+        - reactions
         - createdAt
         - deletedAt
       type: object
@@ -3807,6 +3833,100 @@ components:
           type: integer
       required:
         - rating
+      type: object
+    ReactToChatMessageInputBody:
+      additionalProperties: false
+      properties:
+        emoji:
+          description: Replaces the viewer's earlier reaction to this message
+          enum:
+            - 👍
+            - 👎
+            - ❤️
+            - 🔥
+            - 😂
+            - 😮
+            - 😢
+            - 🙏
+            - 👏
+            - 🎉
+            - 🤔
+            - 💯
+          type: string
+          x-extensible-enum:
+            - 👍
+            - 👎
+            - ❤️
+            - 🔥
+            - 😂
+            - 😮
+            - 😢
+            - 🙏
+            - 👏
+            - 🎉
+            - 🤔
+            - 💯
+      required:
+        - emoji
+      type: object
+    Reaction:
+      additionalProperties: false
+      properties:
+        emoji:
+          type: string
+          x-extensible-enum:
+            - 👍
+            - 👎
+            - ❤️
+            - 🔥
+            - 😂
+            - 😮
+            - 😢
+            - 🙏
+            - 👏
+            - 🎉
+            - 🤔
+            - 💯
+        reactedAt:
+          format: date-time
+          type: string
+        student:
+          $ref: "#/components/schemas/Student"
+      required:
+        - student
+        - emoji
+        - reactedAt
+      type: object
+    ReactionCount:
+      additionalProperties: false
+      properties:
+        count:
+          description: Students who reacted with this emoji
+          format: int64
+          type: integer
+        emoji:
+          description: More emojis may be added; skip an unknown one
+          type: string
+          x-extensible-enum:
+            - 👍
+            - 👎
+            - ❤️
+            - 🔥
+            - 😂
+            - 😮
+            - 😢
+            - 🙏
+            - 👏
+            - 🎉
+            - 🤔
+            - 💯
+        mine:
+          description: True when it is the viewer's reaction; false in stream events, so keep the value from your own reaction
+          type: boolean
+      required:
+        - emoji
+        - count
+        - mine
       type: object
     RedeemInviteInputBody:
       additionalProperties: false
@@ -6710,6 +6830,212 @@ paths:
       security:
         - bearer: []
       summary: Vote in a poll message, change the vote or take it back
+      tags:
+        - chat
+  /chat/messages/{id}/reaction:
+    delete:
+      description: Taking back a missing reaction succeeds.
+      operationId: deleteMyChatReaction
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Take back the viewer's reaction to a message
+      tags:
+        - chat
+    put:
+      description: One reaction per student and message; sending the current emoji again changes nothing. The message's author gets a push. At most 60 reactions per minute.
+      operationId: reactToChatMessage
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReactToChatMessageInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Set the viewer's reaction to a message
+      tags:
+        - chat
+  /chat/messages/{id}/reactions:
+    get:
+      description: Latest reaction first. Students blocked either way or banned are left out here but still counted in the message's reactions.
+      operationId: listChatReactions
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: Only students who reacted with this emoji
+          explode: false
+          in: query
+          name: emoji
+          schema:
+            description: Only students who reacted with this emoji
+            enum:
+              - 👍
+              - 👎
+              - ❤️
+              - 🔥
+              - 😂
+              - 😮
+              - 😢
+              - 🙏
+              - 👏
+              - 🎉
+              - 🤔
+              - 💯
+            type: string
+            x-extensible-enum:
+              - 👍
+              - 👎
+              - ❤️
+              - 🔥
+              - 😂
+              - 😮
+              - 😢
+              - 🙏
+              - 👏
+              - 🎉
+              - 🤔
+              - 💯
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListChatReactionsOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: List who reacted to a message
       tags:
         - chat
   /chat/messages/{id}/rsvp:
