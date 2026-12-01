@@ -5,12 +5,12 @@ import (
 	"time"
 )
 
-const collapseWindow = 30 * time.Second
+const groupCollapseWindow = 5 * time.Second
 
 func (m Module) Notify(ctx context.Context, args SendArgs) error {
 	args.Preview = shortPreview(args.Preview)
-	if args.Event == EventMessage && args.ConversationID != nil {
-		allowed, err := m.deliveries.claim(ctx, args.RecipientIDs, *args.ConversationID, collapseWindow)
+	if args.Event == EventMessage && args.ConversationID != nil && args.GroupName != nil {
+		allowed, err := m.deliveries.claim(ctx, args.RecipientIDs, *args.ConversationID, groupCollapseWindow)
 		if err != nil {
 			return err
 		}

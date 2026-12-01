@@ -15,12 +15,13 @@ const (
 )
 
 type SendArgs struct {
-	Event          Event       `json:"event"`
-	RecipientIDs   []uuid.UUID `json:"recipientIds"`
-	ActorID        uuid.UUID   `json:"actorId"`
-	ConversationID *uuid.UUID  `json:"conversationId,omitempty"`
-	GroupName      *string     `json:"groupName,omitempty"`
-	Preview        string      `json:"preview,omitempty"`
+	Event          Event             `json:"event"`
+	RecipientIDs   []uuid.UUID       `json:"recipientIds"`
+	ActorID        uuid.UUID         `json:"actorId"`
+	ConversationID *uuid.UUID        `json:"conversationId,omitempty"`
+	GroupName      *string           `json:"groupName,omitempty"`
+	Preview        string            `json:"preview,omitempty"`
+	Badges         map[uuid.UUID]int `json:"badges,omitempty"`
 }
 
 func (SendArgs) Kind() string { return "push.send.v1" }
@@ -58,8 +59,14 @@ func message(args SendArgs, name *string, t targetRow) expoMessage {
 		body = photoPreview
 	}
 	data := map[string]string{"event": string(args.Event)}
+	threadID := ""
 	if args.ConversationID != nil {
 		data["conversationId"] = args.ConversationID.String()
+		threadID = args.ConversationID.String()
+	}
+	var badge *int
+	if n, ok := args.Badges[t.UserID]; ok {
+		badge = &n
 	}
 
 	switch args.Event {
@@ -72,5 +79,5 @@ func message(args SendArgs, name *string, t targetRow) expoMessage {
 			title = *args.GroupName
 		}
 	}
-	return expoMessage{To: t.Token, Title: title, Body: body, Data: data, Sound: "default", ChannelID: "default"}
+	return expoMessage{To: t.Token, Title: title, Body: body, Data: data, Sound: "default", ChannelID: "default", ThreadID: threadID, Badge: badge}
 }
