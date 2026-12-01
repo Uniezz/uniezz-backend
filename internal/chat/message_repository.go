@@ -35,6 +35,9 @@ type messageRow struct {
 	ClientID       *uuid.UUID
 	CreatedAt      time.Time
 	DeletedAt      *time.Time
+	ReplyToID      *uuid.UUID
+	ForwardOfID    *uuid.UUID
+	ForwardSender  *uuid.UUID
 }
 
 type newMessage struct {
@@ -46,6 +49,9 @@ type newMessage struct {
 	Body           *string
 	Payload        []byte
 	ClientID       *uuid.UUID
+	ReplyToID      *uuid.UUID
+	ForwardOfID    *uuid.UUID
+	ForwardSender  *uuid.UUID
 }
 
 type attachmentRow struct {
@@ -94,11 +100,15 @@ func messageVisible(viewer, sender string) string {
 		" AND NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = " + sender + ")))"
 }
 
-const messageColumns = "msg.id, msg.conversation_id, msg.seq, msg.change_seq, msg.sender_id, msg.kind, msg.body, msg.payload, msg.client_id, msg.created_at, msg.deleted_at"
+func clearedSeq(conversation, viewer string) string {
+	return "COALESCE((SELECT cm.cleared_seq FROM chat_members cm WHERE cm.conversation_id = " + conversation + " AND cm.user_id = " + viewer + "), 0)"
+}
+
+const messageColumns = "msg.id, msg.conversation_id, msg.seq, msg.change_seq, msg.sender_id, msg.kind, msg.body, msg.payload, msg.client_id, msg.created_at, msg.deleted_at, msg.reply_to_id, msg.forward_of_id, msg.forward_sender_id"
 
 func scanMessage(row pgx.Row) (*messageRow, error) {
 	var m messageRow
-	err := row.Scan(&m.ID, &m.ConversationID, &m.Seq, &m.ChangeSeq, &m.SenderID, &m.Kind, &m.Body, &m.Payload, &m.ClientID, &m.CreatedAt, &m.DeletedAt)
+	err := row.Scan(&m.ID, &m.ConversationID, &m.Seq, &m.ChangeSeq, &m.SenderID, &m.Kind, &m.Body, &m.Payload, &m.ClientID, &m.CreatedAt, &m.DeletedAt, &m.ReplyToID, &m.ForwardOfID, &m.ForwardSender)
 	if err != nil {
 		return nil, err
 	}
@@ -128,11 +138,11 @@ func (r *messageRepository) scanMessages(ctx context.Context, what, query string
 
 func (r *messageRepository) insert(ctx context.Context, n newMessage) (*messageRow, error) {
 	const query = `
-		INSERT INTO chat_messages AS msg (conversation_id, seq, change_seq, sender_id, kind, body, payload, client_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO chat_messages AS msg (conversation_id, seq, change_seq, sender_id, kind, body, payload, client_id, reply_to_id, forward_of_id, forward_sender_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		RETURNING ` + messageColumns
 	m, err := scanMessage(r.db.Conn(ctx).QueryRow(ctx, query,
-		n.ConversationID, n.Seq, n.ChangeSeq, n.SenderID, n.Kind, n.Body, n.Payload, n.ClientID))
+		n.ConversationID, n.Seq, n.ChangeSeq, n.SenderID, n.Kind, n.Body, n.Payload, n.ClientID, n.ReplyToID, n.ForwardOfID, n.ForwardSender))
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation && pgErr.ConstraintName == clientConstraint {
 		return nil, errClientTaken
@@ -170,7 +180,7 @@ func (r *messageRepository) getVisible(ctx context.Context, viewerID, id uuid.UU
 		FROM chat_messages msg
 		JOIN chat_conversations c ON c.id = msg.conversation_id
 		JOIN chat_members m ON m.conversation_id = msg.conversation_id AND m.user_id = $1
-		WHERE msg.id = $2
+		WHERE msg.id = $2 AND msg.seq > COALESCE(m.cleared_seq, 0)
 		  AND ` + directVisible(args.Add, "$1", false) + `
 		  AND ` + messageVisible("$1", "msg.sender_id")
 	m, err := scanMessage(r.db.Conn(ctx).QueryRow(ctx, query, args...))
@@ -181,6 +191,19 @@ func (r *messageRepository) getVisible(ctx context.Context, viewerID, id uuid.UU
 		return nil, fmt.Errorf("get visible message: %w", err)
 	}
 	return m, nil
+}
+
+func (r *messageRepository) getManyVisible(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]messageRow, error) {
+	args := database.Args{viewerID, ids}
+	query := `
+		SELECT ` + messageColumns + `
+		FROM chat_messages msg
+		JOIN chat_conversations c ON c.id = msg.conversation_id
+		JOIN chat_members m ON m.conversation_id = msg.conversation_id AND m.user_id = $1
+		WHERE msg.id = ANY($2) AND msg.seq > COALESCE(m.cleared_seq, 0)
+		  AND ` + directVisible(args.Add, "$1", false) + `
+		  AND ` + messageVisible("$1", "msg.sender_id")
+	return r.scanMessages(ctx, "list visible messages", query, args...)
 }
 
 func (r *messageRepository) byClient(ctx context.Context, senderID, clientID uuid.UUID) (*messageRow, error) {
@@ -199,7 +222,7 @@ func (r *messageRepository) list(ctx context.Context, f messageFilter) ([]messag
 	args := database.Args{f.ConversationID, f.ViewerID}
 	arg := args.Add
 
-	where := "msg.conversation_id = $1 AND " + messageVisible("$2", "msg.sender_id")
+	where := "msg.conversation_id = $1 AND msg.seq > " + clearedSeq("$1", "$2") + " AND " + messageVisible("$2", "msg.sender_id")
 	order := "msg.seq DESC"
 	if f.BeforeSeq != nil {
 		where += " AND msg.seq < " + arg(*f.BeforeSeq)
@@ -230,6 +253,7 @@ func (r *messageRepository) search(ctx context.Context, f searchFilter) ([]messa
 
 	where := []string{
 		"msg.conversation_id = $1",
+		"msg.seq > " + clearedSeq("$1", "$2"),
 		"msg.body IS NOT NULL",
 		"msg.deleted_at IS NULL",
 		messageVisible("$2", "msg.sender_id"),
@@ -254,7 +278,8 @@ func (r *messageRepository) lastVisible(ctx context.Context, viewerID uuid.UUID,
 	query := `
 		SELECT DISTINCT ON (msg.conversation_id) ` + messageColumns + `
 		FROM chat_messages msg
-		WHERE msg.conversation_id = ANY($2) AND ` + messageVisible("$1", "msg.sender_id") + `
+		WHERE msg.conversation_id = ANY($2) AND msg.seq > ` + clearedSeq("msg.conversation_id", "$1") + `
+		  AND ` + messageVisible("$1", "msg.sender_id") + `
 		ORDER BY msg.conversation_id, msg.seq DESC`
 	return r.scanMessages(ctx, "list last messages", query, viewerID, conversationIDs)
 }

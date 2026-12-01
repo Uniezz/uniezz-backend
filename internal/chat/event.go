@@ -19,6 +19,8 @@ const (
 	eventConversationRemoved eventName = "conversation.removed"
 	eventReadUpdated         eventName = "read.updated"
 	eventLocationUpdated     eventName = "location.updated"
+	eventTyping              eventName = "typing"
+	eventPresenceUpdated     eventName = "presence.updated"
 	eventReconnect           eventName = "reconnect"
 	eventAuthExpired         eventName = "auth_expired"
 )
@@ -53,6 +55,17 @@ type locationEvent struct {
 	Accuracy       *int      `json:"accuracy,omitempty"`
 	Heading        *int      `json:"heading,omitempty"`
 	UpdatedAt      time.Time `json:"updatedAt"`
+}
+
+type typingEvent struct {
+	ConversationID uuid.UUID `json:"conversationId"`
+	UserID         uuid.UUID `json:"userId"`
+}
+
+type presenceEvent struct {
+	UserID     uuid.UUID  `json:"userId"`
+	Online     bool       `json:"online"`
+	LastSeenAt *time.Time `json:"lastSeenAt,omitempty"`
 }
 
 type reconnectEvent struct {

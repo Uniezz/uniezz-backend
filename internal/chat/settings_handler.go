@@ -22,7 +22,8 @@ const (
 )
 
 type Settings struct {
-	WhoCanMessage WhoCanMessage `json:"whoCanMessage" enum:"everyone,university,matches" doc:"Who may send the student a message request: everyone, students of the same university, or only Connections"`
+	WhoCanMessage   WhoCanMessage `json:"whoCanMessage" enum:"everyone,university,matches" doc:"Who may send the student a message request: everyone, students of the same university, or only Connections"`
+	LastSeenVisible bool          `json:"lastSeenVisible" doc:"Whether chat partners see when the student is online and was last seen"`
 }
 
 type getMyChatSettingsOutput struct {
@@ -52,7 +53,8 @@ func (h *settingsHandler) getSettings(ctx context.Context, _ *struct{}) (*getMyC
 
 type updateMyChatSettingsInput struct {
 	Body struct {
-		WhoCanMessage *WhoCanMessage `json:"whoCanMessage,omitempty" enum:"everyone,university,matches" doc:"Changes only new message requests; existing conversations stay"`
+		WhoCanMessage   *WhoCanMessage `json:"whoCanMessage,omitempty" enum:"everyone,university,matches" doc:"Changes only new message requests; existing conversations stay"`
+		LastSeenVisible *bool          `json:"lastSeenVisible,omitempty" doc:"false hides the online status and last seen time from every chat partner"`
 	}
 }
 
@@ -76,7 +78,7 @@ func (h *settingsHandler) updateSettings(ctx context.Context, in *updateMyChatSe
 		return nil, httpapi.Unauthorized()
 	}
 
-	settings, err := h.chat.updateSettings(ctx, userID, settingsChange{WhoCanMessage: in.Body.WhoCanMessage})
+	settings, err := h.chat.updateSettings(ctx, userID, settingsChange{WhoCanMessage: in.Body.WhoCanMessage, LastSeenVisible: in.Body.LastSeenVisible})
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}

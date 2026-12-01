@@ -133,3 +133,29 @@ func (h *professorHandler) rateProfessor(ctx context.Context, in *rateProfessorI
 	}
 	return &rateProfessorOutput{Body: *professor}, nil
 }
+
+type deleteMyProfessorRatingInput struct {
+	ID uuid.UUID `path:"id" format:"uuid"`
+}
+
+var deleteMyProfessorRatingOperation = auth.Authenticated(huma.Operation{
+	OperationID:   "deleteMyProfessorRating",
+	Method:        http.MethodDelete,
+	Path:          "/study/professors/{id}/rating",
+	Summary:       "Delete the student's own rating of a professor",
+	Description:   "Removes the rating from the professor's average, also for a professor who left the POL-on list. A rating or professor that is already gone is left as it is and the call still succeeds.",
+	Tags:          []string{"study"},
+	DefaultStatus: http.StatusNoContent,
+})
+
+func (h *professorHandler) deleteMyProfessorRating(ctx context.Context, in *deleteMyProfessorRatingInput) (*struct{}, error) {
+	userID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	if err := h.study.removeProfessorRating(ctx, userID, in.ID); err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return nil, nil
+}

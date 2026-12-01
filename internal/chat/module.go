@@ -1,8 +1,8 @@
 // Package chat owns direct and group conversations, message requests between
 // students without a Connection, messages with ordering and catch-up
-// counters, read positions, and the live event stream. Access rules
-// are in access.go and conversation_repository.go; PostgreSQL is the only
-// source of truth, and the in-process hub only lowers latency.
+// counters, read positions, typing, presence, and the live event stream.
+// Access rules are in access.go and conversation_repository.go; PostgreSQL is
+// the only source of truth, and the in-process hub only lowers latency.
 package chat
 
 import (
@@ -56,6 +56,7 @@ type mediaService interface {
 	Delete(ctx context.Context, mediaID uuid.UUID) error
 	URLOf(ctx context.Context, ref media.Ref) (string, error)
 	Import(ctx context.Context, ownerUserID uuid.UUID, kind media.Kind, sourceURL string) (uuid.UUID, error)
+	Copy(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) (uuid.UUID, error)
 }
 
 var _ postCards = feed.Module{}
@@ -103,6 +104,7 @@ type Module struct {
 	polls         *pollRepository
 	events        *eventRepository
 	lives         *liveLocationRepository
+	presence      *presenceRepository
 	media         mediaService
 	posts         postCards
 	study         studyCards
@@ -117,6 +119,7 @@ type Module struct {
 	heartbeat     time.Duration
 	sessionCheck  time.Duration
 	closeWait     time.Duration
+	presenceGrace time.Duration
 	now           func() time.Time
 }
 
@@ -135,6 +138,7 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule postCards, stu
 		polls:         newPollRepository(db),
 		events:        newEventRepository(db),
 		lives:         newLiveLocationRepository(db),
+		presence:      newPresenceRepository(db),
 		media:         mediaModule,
 		posts:         feedModule,
 		study:         studyModule,
@@ -149,6 +153,7 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule postCards, stu
 		heartbeat:     heartbeatInterval,
 		sessionCheck:  sessionCheckEvery,
 		closeWait:     closeGrace,
+		presenceGrace: presenceGrace,
 		now:           time.Now,
 	}
 
@@ -180,12 +185,14 @@ func (m Module) Register(api huma.API) {
 	polls := &pollHandler{chat: m}
 	events := &eventHandler{chat: m}
 	locations := &locationHandler{chat: m}
+	typing := &typingHandler{chat: m}
 
 	huma.Register(api, openDirectConversationOperation, conversations.openDirectConversation)
 	huma.Register(api, createGroupConversationOperation, conversations.createGroupConversation)
 	huma.Register(api, listChatConversationsOperation, conversations.listConversations)
 	huma.Register(api, getChatConversationOperation, conversations.getConversation)
 	huma.Register(api, updateChatConversationOperation, conversations.updateConversation)
+	huma.Register(api, deleteChatConversationOperation, conversations.deleteConversation)
 	huma.Register(api, listChatMembersOperation, members.listMembers)
 	huma.Register(api, addChatMembersOperation, members.addMembers)
 	huma.Register(api, leaveChatConversationOperation, members.leaveConversation)
@@ -204,6 +211,7 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, cancelChatEventOperation, events.cancel)
 	huma.Register(api, updateChatLocationOperation, locations.update)
 	huma.Register(api, stopChatLocationOperation, locations.stop)
+	huma.Register(api, sendChatTypingOperation, typing.sendTyping)
 	huma.Register(api, openChatStreamOperation, stream.openStream)
 	huma.Register(api, listChatRequestsOperation, requests.listRequests)
 	huma.Register(api, createChatRequestOperation, requests.createRequest)
@@ -214,5 +222,6 @@ func (m Module) Register(api huma.API) {
 }
 
 func (m Module) Drain() {
+	m.flushPresence()
 	m.hub.drain(reconnectFrame)
 }

@@ -12,21 +12,23 @@ func TestSend(t *testing.T) {
 	e := newTestEnv(t)
 	ctx := context.Background()
 
-	t.Run("a direct message goes to every device of the recipient, titled with the sender's name", func(t *testing.T) {
+	t.Run("a direct message goes to every device of the recipient, titled with the sender's name and stacked by conversation", func(t *testing.T) {
 		sender, recipient := e.user(t, "pl"), e.user(t, "pl")
 		phone, tablet := newToken(), newToken()
 		e.register(t, recipient, phone)
 		e.register(t, e.session(t, recipient.id), tablet)
 		conversationID := uuid.New()
 
-		err := e.module.send(ctx, SendArgs{Event: EventMessage, RecipientIDs: []uuid.UUID{recipient.id}, ActorID: sender.id, ConversationID: &conversationID, Preview: "hej"})
+		badges := map[uuid.UUID]int{recipient.id: 7}
+		err := e.module.send(ctx, SendArgs{Event: EventMessage, RecipientIDs: []uuid.UUID{recipient.id}, ActorID: sender.id, ConversationID: &conversationID, Preview: "hej", Badges: badges})
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, token := range []string{phone, tablet} {
 			got := e.expo.to(token)
 			if len(got) != 1 || got[0].Title != "Jan" || got[0].Body != "hej" ||
-				got[0].Data["event"] != "message" || got[0].Data["conversationId"] != conversationID.String() {
+				got[0].Data["event"] != "message" || got[0].Data["conversationId"] != conversationID.String() ||
+				got[0].ThreadID != conversationID.String() || got[0].Badge == nil || *got[0].Badge != 7 {
 				t.Errorf("messages to %s = %+v", token, got)
 			}
 		}

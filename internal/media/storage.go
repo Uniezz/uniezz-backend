@@ -88,6 +88,18 @@ func (s *objectStorage) putObject(ctx context.Context, key, contentType string, 
 	return nil
 }
 
+func (s *objectStorage) copyObject(ctx context.Context, sourceKey, key string) error {
+	_, err := s.client.CopyObject(ctx, &s3.CopyObjectInput{
+		Bucket:     aws.String(s.bucket),
+		Key:        aws.String(key),
+		CopySource: aws.String(s.bucket + "/" + sourceKey),
+	})
+	if err != nil {
+		return fmt.Errorf("copy media object: %w", err)
+	}
+	return nil
+}
+
 func (s *objectStorage) deleteObject(ctx context.Context, key string) error {
 	if _, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)}); err != nil {
 		return fmt.Errorf("delete media object: %w", err)

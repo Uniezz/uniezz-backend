@@ -205,6 +205,21 @@ func (r *memberRepository) markReadThrough(ctx context.Context, conversationID, 
 	return nil
 }
 
+func (r *memberRepository) clear(ctx context.Context, conversationID, userID uuid.UUID, lastSeq int64) error {
+	const query = `
+		UPDATE chat_members
+		SET cleared_seq = GREATEST(COALESCE(cleared_seq, 0), $3), last_read_seq = GREATEST(last_read_seq, $3), unread_count = 0
+		WHERE conversation_id = $1 AND user_id = $2`
+	result, err := r.db.Conn(ctx).Exec(ctx, query, conversationID, userID, lastSeq)
+	if err != nil {
+		return fmt.Errorf("clear conversation: %w", err)
+	}
+	if result.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (r *memberRepository) markRead(ctx context.Context, conversationID, userID uuid.UUID, seq, lastSeq int64) (*readRow, error) {
 	query := `
 		UPDATE chat_members m
@@ -243,4 +258,33 @@ func (r *memberRepository) unreadTotals(ctx context.Context, viewerID uuid.UUID)
 		return 0, 0, fmt.Errorf("count unread conversations: %w", err)
 	}
 	return total, conversations, nil
+}
+
+func (r *memberRepository) countUnreadMany(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]int, error) {
+	args := database.Args{userIDs}
+	query := `
+		SELECT m.user_id, COALESCE(SUM(m.unread_count), 0)
+		FROM chat_members m
+		JOIN chat_conversations c ON c.id = m.conversation_id
+		WHERE m.user_id = ANY($1) AND ` + directVisible(args.Add, "m.user_id", true) + `
+		GROUP BY m.user_id`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("count unread messages: %w", err)
+	}
+	defer rows.Close()
+
+	totals := make(map[uuid.UUID]int, len(userIDs))
+	for rows.Next() {
+		var id uuid.UUID
+		var total int
+		if err := rows.Scan(&id, &total); err != nil {
+			return nil, fmt.Errorf("scan unread messages: %w", err)
+		}
+		totals[id] = total
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("count unread messages: %w", err)
+	}
+	return totals, nil
 }

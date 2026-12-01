@@ -34,10 +34,25 @@ func TestNotify(t *testing.T) {
 	e := newTestEnv(t)
 	ctx := context.Background()
 
-	t.Run("a burst in one conversation sends one push per recipient", func(t *testing.T) {
+	t.Run("every message of a direct conversation is pushed", func(t *testing.T) {
+		sender, recipient := e.user(t, "pl"), e.user(t, "pl")
+		conversationID := uuid.New()
+		for _, preview := range []string{"one", "two", "three"} {
+			args := SendArgs{Event: EventMessage, RecipientIDs: []uuid.UUID{recipient.id}, ActorID: sender.id, ConversationID: &conversationID, Preview: preview}
+			if err := e.module.Notify(ctx, args); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if jobs := e.queued(t, conversationID); len(jobs) != 3 {
+			t.Fatalf("queued %d jobs, want 3", len(jobs))
+		}
+	})
+
+	t.Run("a burst in one group sends one push per recipient", func(t *testing.T) {
 		sender, a, b := e.user(t, "pl"), e.user(t, "pl"), e.user(t, "pl")
 		conversationID := uuid.New()
-		args := SendArgs{Event: EventMessage, RecipientIDs: []uuid.UUID{a.id}, ActorID: sender.id, ConversationID: &conversationID, Preview: "one"}
+		group := "Informatyka"
+		args := SendArgs{Event: EventMessage, RecipientIDs: []uuid.UUID{a.id}, ActorID: sender.id, ConversationID: &conversationID, GroupName: &group, Preview: "one"}
 
 		if err := e.module.Notify(ctx, args); err != nil {
 			t.Fatal(err)

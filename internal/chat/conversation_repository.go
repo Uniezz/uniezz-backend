@@ -38,6 +38,7 @@ type conversationRow struct {
 	Origin        *Origin
 	StartedBy     *uuid.UUID
 	Connected     bool
+	ClearedSeq    int64
 }
 
 type conversationCursor struct {
@@ -104,7 +105,8 @@ const conversationSelect = `
 		COALESCE(c.last_message_at, c.created_at),
 		c.status, c.origin, c.started_by,
 		c.direct_user_low IS NOT NULL AND EXISTS (SELECT 1 FROM connected_pairs p WHERE p.user_id = $1
-			AND p.other_id = CASE WHEN c.direct_user_low = $1 THEN c.direct_user_high ELSE c.direct_user_low END)
+			AND p.other_id = CASE WHEN c.direct_user_low = $1 THEN c.direct_user_high ELSE c.direct_user_low END),
+		COALESCE(m.cleared_seq, 0)
 	FROM chat_conversations c
 	JOIN chat_members m ON m.conversation_id = c.id AND m.user_id = $1`
 
@@ -112,7 +114,7 @@ func scanConversation(row pgx.Row) (*conversationRow, error) {
 	var c conversationRow
 	err := row.Scan(&c.ID, &c.Kind, &c.Name, &c.PeerID, &c.LastSeq, &c.ChangeSeq, &c.LastMessageAt, &c.CreatedAt,
 		&c.MyRole, &c.LastReadSeq, &c.UnreadCount, &c.MemberCount, &c.SortAt,
-		&c.Status, &c.Origin, &c.StartedBy, &c.Connected)
+		&c.Status, &c.Origin, &c.StartedBy, &c.Connected, &c.ClearedSeq)
 	if err != nil {
 		return nil, err
 	}
@@ -145,6 +147,7 @@ func (r *conversationRepository) list(ctx context.Context, f conversationFilter)
 	} else {
 		where = directVisible(arg, "$1", true)
 	}
+	where += " AND (m.cleared_seq IS NULL OR c.last_seq > m.cleared_seq)"
 	if f.After != nil {
 		where += " AND (COALESCE(c.last_message_at, c.created_at), c.id) < (" + arg(f.After.SortAt) + ", " + arg(f.After.ID) + ")"
 	}

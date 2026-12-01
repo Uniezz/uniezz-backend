@@ -578,6 +578,10 @@ components:
           description: "Sync cursor: pass the highest value you hold as changedAfter to list what changed since"
           format: int64
           type: integer
+        clearedSeq:
+          description: The viewer deleted the messages up to this position for themselves; drop them from the cache. 0 when never
+          format: int64
+          type: integer
         createdAt:
           format: date-time
           type: string
@@ -634,6 +638,9 @@ components:
         peer:
           $ref: "#/components/schemas/Student"
           description: The other student of a direct conversation; omitted for groups
+        presence:
+          $ref: "#/components/schemas/Presence"
+          description: Whether the other student of a direct conversation is online; omitted for groups. presence.updated events on the stream keep it current
         status:
           description: pending until the recipient accepts or replies; a declined request still shows pending to its sender. Null for groups
           enum:
@@ -653,6 +660,7 @@ components:
         - changeSeq
         - lastReadSeq
         - unreadCount
+        - clearedSeq
         - memberCount
         - myRole
         - origin
@@ -1577,6 +1585,18 @@ components:
       required:
         - items
       type: object
+    Forward:
+      additionalProperties: false
+      properties:
+        available:
+          description: False in stream events; fetch the message to learn the original author
+          type: boolean
+        sender:
+          $ref: "#/components/schemas/Student"
+          description: Who wrote the original message; omitted when not available, when the author deleted their account, or when the author and the viewer have blocked each other
+      required:
+        - available
+      type: object
     GeoPoint:
       additionalProperties: false
       properties:
@@ -2424,6 +2444,9 @@ components:
         event:
           $ref: "#/components/schemas/Event"
           description: Set when kind is event and the message is not deleted
+        forward:
+          $ref: "#/components/schemas/Forward"
+          description: Set when the message was forwarded from another conversation
         id:
           format: uuid
           type: string
@@ -2450,6 +2473,9 @@ components:
         poll:
           $ref: "#/components/schemas/Poll"
           description: Set when kind is poll and the message is not deleted
+        replyTo:
+          $ref: "#/components/schemas/ReplyPreview"
+          description: Set when the message answers another message of the conversation
         sender:
           $ref: "#/components/schemas/Student"
         seq:
@@ -2890,6 +2916,22 @@ components:
         - birthDate
         - openTo
         - intent
+      type: object
+    Presence:
+      additionalProperties: false
+      properties:
+        lastSeenAt:
+          description: When the student was last online; null while online, when never seen, or when the student hides it (show "last seen recently")
+          format: date-time
+          type:
+            - string
+            - "null"
+        online:
+          description: true while the student has the app open
+          type: boolean
+      required:
+        - online
+        - lastSeenAt
       type: object
     Professor:
       additionalProperties: false
@@ -3690,6 +3732,42 @@ components:
       required:
         - mediaIds
       type: object
+    ReplyPreview:
+      additionalProperties: false
+      properties:
+        available:
+          description: False when the answered message was deleted or is hidden from the viewer, and in stream events; then render it from the client's cache or getChatMessage
+          type: boolean
+        body:
+          description: The first 100 characters; null for images only and when the answered message is not available
+          type:
+            - string
+            - "null"
+        id:
+          description: The answered message
+          format: uuid
+          type: string
+        kind:
+          description: Null when the answered message is not available
+          type:
+            - string
+            - "null"
+          x-extensible-enum:
+            - text
+            - system
+            - poll
+            - event
+            - location
+            - post
+        sender:
+          $ref: "#/components/schemas/Student"
+          description: Omitted when the answered message is not available
+      required:
+        - id
+        - available
+        - kind
+        - body
+      type: object
     Report:
       additionalProperties: false
       properties:
@@ -3889,6 +3967,10 @@ components:
         event:
           $ref: "#/components/schemas/EventRequest"
           description: Send an event that members answer with going, maybe or no; groups only, and body and attachmentIds must then be empty
+        forwardOfId:
+          description: "Forward this message from any conversation of the sender: text with its images, a card or a location (a live one as its last place). Body, attachments and cards must then be empty; polls, events and system messages cannot be forwarded"
+          format: uuid
+          type: string
         location:
           $ref: "#/components/schemas/LocationRequest"
           description: Send a place, or a live location for one hour; body and attachmentIds must then be empty
@@ -3898,10 +3980,17 @@ components:
         poll:
           $ref: "#/components/schemas/PollRequest"
           description: Send a poll instead of text; body and attachmentIds must then be empty
+        replyToId:
+          description: Answer this message of the same conversation (400 otherwise); a deleted message or one the sender cannot see is 404
+          format: uuid
+          type: string
       type: object
     Settings:
       additionalProperties: false
       properties:
+        lastSeenVisible:
+          description: Whether chat partners see when the student is online and was last seen
+          type: boolean
         whoCanMessage:
           description: "Who may send the student a message request: everyone, students of the same university, or only Connections"
           enum:
@@ -3911,6 +4000,7 @@ components:
           type: string
       required:
         - whoCanMessage
+        - lastSeenVisible
       type: object
     SharedCard:
       additionalProperties: false
@@ -4500,6 +4590,9 @@ components:
     UpdateMyChatSettingsInputBody:
       additionalProperties: false
       properties:
+        lastSeenVisible:
+          description: false hides the online status and last seen time from every chat partner
+          type: boolean
         whoCanMessage:
           description: Changes only new message requests; existing conversations stay
           enum:
@@ -5319,6 +5412,55 @@ paths:
       tags:
         - chat
   /chat/conversations/{id}:
+    delete:
+      description: For the caller only, the messages so far disappear and the conversation leaves the list until a new message arrives; group membership stays. forEveryone deletes a direct conversation for both students, and opening it again starts a new one; groups answer 400. A conversation that is already gone succeeds.
+      operationId: deleteChatConversation
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: Delete a direct conversation with all its messages and images for both students instead of only for the caller
+          explode: false
+          in: query
+          name: forEveryone
+          schema:
+            description: Delete a direct conversation with all its messages and images for both students instead of only for the caller
+            type: boolean
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Delete a direct or group conversation for the caller, or a direct conversation for both students
+      tags:
+        - chat
     get:
       operationId: getChatConversation
       parameters:
@@ -5844,7 +5986,7 @@ paths:
           description: Internal Server Error
       security:
         - bearer: []
-      summary: Send a text message with up to 5 images, a poll, an event, a location or a card
+      summary: Send, answer or forward a text message with up to 5 images, a poll, an event, a location or a card
       tags:
         - chat
   /chat/conversations/{id}/messages/search:
@@ -5994,6 +6136,49 @@ paths:
       security:
         - bearer: []
       summary: Set the read position in a conversation
+      tags:
+        - chat
+  /chat/conversations/{id}/typing:
+    post:
+      description: Send it about every 5 seconds while typing; other members receive a typing event and should hide the indicator 6 seconds after the last one. Nothing is stored; repeats within 3 seconds and message requests not yet accepted are ignored.
+      operationId: sendChatTyping
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Tell the other members that the caller is typing in a conversation
       tags:
         - chat
   /chat/messages/{id}:
@@ -6801,7 +6986,7 @@ paths:
         - chat
   /chat/stream:
     get:
-      description: "Server-Sent Events for every conversation of the student, without subscribing: ready, message.created, message.updated, conversation.updated, conversation.removed, read.updated, reconnect and auth_expired, plus a ping comment every 20 seconds. The stream is not a delivery guarantee: after every (re)connect, catch up through listChatConversations and listChatMessages with changedAfter. A student has at most 5 streams; opening another closes the oldest."
+      description: "Server-Sent Events for every conversation of the student, without subscribing: ready, message.created, message.updated, conversation.updated, conversation.removed, read.updated, typing, presence.updated, reconnect and auth_expired, plus a ping comment every 20 seconds. The stream is not a delivery guarantee: after every (re)connect, catch up through listChatConversations and listChatMessages with changedAfter. A student has at most 5 streams; opening another closes the oldest."
       operationId: openChatStream
       responses:
         "200":
@@ -12218,6 +12403,42 @@ paths:
       tags:
         - study
   /study/courses/{id}/rating:
+    delete:
+      description: Removes the rating from the course's average. A rating or course that is already gone is left as it is and the call still succeeds.
+      operationId: deleteMyCourseRating
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Delete the student's own rating of a course
+      tags:
+        - study
     put:
       description: One rating per student; rating again replaces the previous one. Returns the course with its new average.
       operationId: rateCourse
@@ -12578,6 +12799,42 @@ paths:
       tags:
         - study
   /study/professors/{id}/rating:
+    delete:
+      description: Removes the rating from the professor's average, also for a professor who left the POL-on list. A rating or professor that is already gone is left as it is and the call still succeeds.
+      operationId: deleteMyProfessorRating
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Delete the student's own rating of a professor
+      tags:
+        - study
     put:
       description: One rating per student; rating again replaces the previous one. A professor who left the POL-on list cannot be rated.
       operationId: rateProfessor

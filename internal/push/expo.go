@@ -21,6 +21,8 @@ type expoMessage struct {
 	Data      map[string]string `json:"data"`
 	Sound     string            `json:"sound"`
 	ChannelID string            `json:"channelId"`
+	ThreadID  string            `json:"threadId,omitempty"`
+	Badge     *int              `json:"badge,omitempty"`
 }
 
 type expoTicket struct {

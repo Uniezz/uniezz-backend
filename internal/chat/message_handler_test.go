@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/google/uuid"
 )
 
@@ -415,5 +416,28 @@ func TestMessageImages(t *testing.T) {
 			t.Errorf("replay = %s replayed=%q", again.ID, rec.Header().Get("Idempotent-Replayed"))
 		}
 		expectError(t, e.rawSend(a, conversation.ID, key, map[string]any{"body": "pic"}), http.StatusUnprocessableEntity, "idempotency_key_reused")
+	})
+}
+
+func TestSendMessagePushesUnreadBadge(t *testing.T) {
+	e := newTestEnv(t)
+
+	t.Run("each push carries the recipient's unread total across conversations", func(t *testing.T) {
+		a, b := e.friends(t)
+		c := e.befriend(t, b)
+		e.send(t, c, e.direct(t, c, b).ID, "first")
+		conversation := e.direct(t, a, b)
+		e.send(t, a, conversation.ID, "second")
+		e.send(t, a, conversation.ID, "third")
+
+		var last *push.SendArgs
+		for _, n := range e.push.notices() {
+			if n.ConversationID != nil && *n.ConversationID == conversation.ID {
+				last = &n
+			}
+		}
+		if last == nil || last.Badges[b.id] != 3 {
+			t.Errorf("last push = %+v, want badge 3 for the recipient", last)
+		}
 	})
 }

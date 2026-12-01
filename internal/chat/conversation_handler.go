@@ -53,6 +53,11 @@ type Student struct {
 	AvatarURL    *string    `json:"avatarUrl" nullable:"true"`
 }
 
+type Presence struct {
+	Online     bool       `json:"online" doc:"true while the student has the app open"`
+	LastSeenAt *time.Time `json:"lastSeenAt" nullable:"true" doc:"When the student was last online; null while online, when never seen, or when the student hides it (show \"last seen recently\")"`
+}
+
 type Conversation struct {
 	ID          uuid.UUID `json:"id" format:"uuid"`
 	Kind        Kind      `json:"kind" enum:"direct,group"`
@@ -61,8 +66,10 @@ type Conversation struct {
 	ChangeSeq   int64     `json:"changeSeq" doc:"Sync cursor: pass the highest value you hold as changedAfter to list what changed since"`
 	LastReadSeq int64     `json:"lastReadSeq"`
 	UnreadCount int       `json:"unreadCount"`
+	ClearedSeq  int64     `json:"clearedSeq" doc:"The viewer deleted the messages up to this position for themselves; drop them from the cache. 0 when never"`
 	LastMessage *Message  `json:"lastMessage,omitempty" doc:"Newest message the viewer may see; omitted when there is none"`
 	Peer        *Student  `json:"peer,omitempty" doc:"The other student of a direct conversation; omitted for groups"`
+	Presence    *Presence `json:"presence,omitempty" doc:"Whether the other student of a direct conversation is online; omitted for groups. presence.updated events on the stream keep it current"`
 	MemberCount *int      `json:"memberCount" nullable:"true" doc:"Null for direct conversations"`
 	MyRole      *Role     `json:"myRole" nullable:"true" enum:"owner,member" doc:"Null for direct conversations"`
 	Origin      *Origin   `json:"origin" nullable:"true" enum:"match,request" doc:"How the direct conversation began; request stays even after the students match. Null for groups"`
@@ -259,4 +266,32 @@ func (h *conversationHandler) updateConversation(ctx context.Context, in *update
 		return nil, errorResponses.Error(err)
 	}
 	return &updateChatConversationOutput{Body: *conversation}, nil
+}
+
+type deleteChatConversationInput struct {
+	ID          uuid.UUID `path:"id" format:"uuid"`
+	ForEveryone bool      `query:"forEveryone" doc:"Delete a direct conversation with all its messages and images for both students instead of only for the caller"`
+}
+
+var deleteChatConversationOperation = auth.Authenticated(huma.Operation{
+	OperationID:   "deleteChatConversation",
+	Method:        http.MethodDelete,
+	Path:          "/chat/conversations/{id}",
+	Summary:       "Delete a direct or group conversation for the caller, or a direct conversation for both students",
+	Description:   "For the caller only, the messages so far disappear and the conversation leaves the list until a new message arrives; group membership stays. forEveryone deletes a direct conversation for both students, and opening it again starts a new one; groups answer 400. A conversation that is already gone succeeds.",
+	Tags:          []string{"chat"},
+	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusBadRequest},
+})
+
+func (h *conversationHandler) deleteConversation(ctx context.Context, in *deleteChatConversationInput) (*struct{}, error) {
+	userID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	if err := h.chat.deleteConversationFor(ctx, userID, deleteConversationChange{ConversationID: in.ID, ForEveryone: in.ForEveryone}); err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return nil, nil
 }

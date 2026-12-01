@@ -57,4 +57,25 @@ func TestChallengeActions(t *testing.T) {
 			t.Errorf("progress = %d, want 1", got)
 		}
 	})
+
+	t.Run("rating a course again after removing the rating does not count again", func(t *testing.T) {
+		challenge := e.challenge(t, rewards.ActionCourseRated)
+		owner := e.student(t)
+		course := e.course(t, owner, nil)
+		path := "/study/courses/" + course.ID.String() + "/rating"
+
+		for range 2 {
+			decode[Course](t, e.api.Put(path, owner.bearer, map[string]any{"rating": 4}), http.StatusOK)
+			if rec := e.api.Delete(path, owner.bearer); rec.Code != http.StatusNoContent {
+				t.Fatalf("delete = %d: %s", rec.Code, rec.Body.String())
+			}
+		}
+		got := decode[Course](t, e.api.Put(path, owner.bearer, map[string]any{"rating": 2}), http.StatusOK)
+		if got.RatingCount != 1 || got.RatingAverage != 2 {
+			t.Errorf("course = count %d, average %v", got.RatingCount, got.RatingAverage)
+		}
+		if progress := e.challengeProgress(t, owner.id, challenge); progress != 1 {
+			t.Errorf("progress = %d, want 1", progress)
+		}
+	})
 }

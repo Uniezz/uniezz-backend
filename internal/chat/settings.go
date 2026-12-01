@@ -7,7 +7,12 @@ import (
 )
 
 type settingsChange struct {
-	WhoCanMessage *WhoCanMessage
+	WhoCanMessage   *WhoCanMessage
+	LastSeenVisible *bool
+}
+
+func (c settingsChange) fields() settingsFields {
+	return settingsFields(c)
 }
 
 func (w WhoCanMessage) valid() bool {
@@ -15,22 +20,21 @@ func (w WhoCanMessage) valid() bool {
 }
 
 func (m Module) getSettings(ctx context.Context, userID uuid.UUID) (*Settings, error) {
-	who, err := m.settings.get(ctx, userID, WhoEveryone)
+	row, err := m.settings.get(ctx, userID, WhoEveryone)
 	if err != nil {
 		return nil, err
 	}
-	return &Settings{WhoCanMessage: who}, nil
+	return &Settings{WhoCanMessage: row.WhoCanMessage, LastSeenVisible: row.LastSeenVisible}, nil
 }
 
 func (m Module) updateSettings(ctx context.Context, userID uuid.UUID, c settingsChange) (*Settings, error) {
-	if c.WhoCanMessage == nil {
-		return m.getSettings(ctx, userID)
-	}
-	if !c.WhoCanMessage.valid() {
+	if c.WhoCanMessage != nil && !c.WhoCanMessage.valid() {
 		return nil, ErrInvalidInput
 	}
-	if err := m.settings.setWhoCanMessage(ctx, userID, *c.WhoCanMessage); err != nil {
-		return nil, err
+	if c.WhoCanMessage != nil || c.LastSeenVisible != nil {
+		if err := m.settings.update(ctx, userID, c.fields(), WhoEveryone); err != nil {
+			return nil, err
+		}
 	}
-	return &Settings{WhoCanMessage: *c.WhoCanMessage}, nil
+	return m.getSettings(ctx, userID)
 }
