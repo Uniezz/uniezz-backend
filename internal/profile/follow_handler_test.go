@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/google/uuid"
 )
 
@@ -21,6 +22,9 @@ func TestProfileFollows(t *testing.T) {
 		if rec := e.api.Put(path, follower.bearer); rec.Code != http.StatusNoContent {
 			t.Fatalf("follow: expected 204, got %d: %s", rec.Code, rec.Body.String())
 		}
+	}
+	if got := e.push.of(push.EventFollow, followed.id); len(got) != 1 || got[0].ActorID != follower.id {
+		t.Errorf("follow pushes = %+v, want one from the follower", got)
 	}
 
 	ownProfile := decode[Profile](t, e.api.Get("/profile/me", follower.bearer), http.StatusOK)

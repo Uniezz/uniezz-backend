@@ -342,3 +342,16 @@ func (r *courseRepository) chatCards(ctx context.Context, ids []uuid.UUID) ([]Ch
 	const query = `SELECT c.id, c.name, f.name FROM courses c` + courseFaculty + ` WHERE c.id = ANY($1)`
 	return scanChatCards(ctx, r.db, "list course cards", query, ids)
 }
+
+func (r *courseRepository) author(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	const query = `SELECT author_id FROM courses WHERE id = $1`
+	var authorID *uuid.UUID
+	err := r.db.Conn(ctx).QueryRow(ctx, query, id).Scan(&authorID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get course author: %w", err)
+	}
+	return authorID, nil
+}

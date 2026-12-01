@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/google/uuid"
 )
 
@@ -26,6 +27,29 @@ func TestCourseComments(t *testing.T) {
 		}
 		if !page.Items[0].IsMine || page.Items[1].IsMine {
 			t.Errorf("isMine = %v, %v", page.Items[0].IsMine, page.Items[1].IsMine)
+		}
+	})
+
+	t.Run("notify the course's author about others' comments", func(t *testing.T) {
+		author := e.student(t)
+		other := e.student(t)
+		course := e.course(t, author, nil)
+		path := "/study/courses/" + course.ID.String() + "/comments"
+		decode[CourseComment](t, e.api.Post(path, author.bearer, map[string]any{"content": "Mine."}), http.StatusCreated)
+		comment := decode[CourseComment](t, e.api.Post(path, other.bearer, map[string]any{"content": "Fair."}), http.StatusCreated)
+
+		var got []push.SendArgs
+		for _, n := range e.push.notices() {
+			if n.CourseID != nil && *n.CourseID == course.ID {
+				got = append(got, n)
+			}
+		}
+		if len(got) != 1 {
+			t.Fatalf("pushes = %+v, want only the other student's comment", got)
+		}
+		last := got[0]
+		if last.Event != push.EventCourseComment || last.RecipientIDs[0] != author.id || last.ActorID != other.id || *last.CommentID != comment.ID || last.Preview != "Fair." {
+			t.Errorf("push = %+v", last)
 		}
 	})
 

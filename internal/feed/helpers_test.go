@@ -15,6 +15,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/google/uuid"
@@ -138,7 +139,34 @@ type testEnv struct {
 	api    humatest.TestAPI
 	media  *fakeMedia
 	module Module
+	push   *fakePush
 	users  []uuid.UUID
+}
+
+type fakePush struct {
+	mu   sync.Mutex
+	sent []push.SendArgs
+}
+
+func (f *fakePush) Notify(_ context.Context, args push.SendArgs) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sent = append(f.sent, args)
+	return nil
+}
+
+func (f *fakePush) Wake() {}
+
+func (f *fakePush) of(event push.Event, recipientID uuid.UUID) []push.SendArgs {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []push.SendArgs
+	for _, a := range f.sent {
+		if a.Event == event && len(a.RecipientIDs) == 1 && a.RecipientIDs[0] == recipientID {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 type unlimited struct{}
@@ -165,7 +193,8 @@ func buildTestEnv(t *testing.T, limited bool) *testEnv {
 	if err != nil {
 		t.Fatalf("rewards.New failed: %v", err)
 	}
-	m, err := New(pool, fm, rewardsModule, runner)
+	fp := &fakePush{}
+	m, err := New(pool, fm, rewardsModule, fp, runner)
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
@@ -182,7 +211,7 @@ func buildTestEnv(t *testing.T, limited bool) *testEnv {
 	api.UseMiddleware(authModule.Guard(api))
 	m.Register(api)
 
-	e := &testEnv{pool: pool, api: api, media: fm, module: m}
+	e := &testEnv{pool: pool, api: api, media: fm, module: m, push: fp}
 	t.Cleanup(e.cleanup)
 	return e
 }

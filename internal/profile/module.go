@@ -13,6 +13,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/feed"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/Uniezz/uniezz-backend/internal/telegram"
@@ -35,6 +36,7 @@ var (
 	_ forgetter     = chat.Module{}
 	_ rewardService = rewards.Module{}
 	_ announcer     = telegram.Thread{}
+	_ notifier      = push.Module{}
 )
 
 type mediaService interface {
@@ -51,6 +53,11 @@ type mediaService interface {
 type rewardService interface {
 	Grant(ctx context.Context, userID uuid.UUID, reason rewards.Reason, refID, actorID *uuid.UUID) (int, error)
 	Balance(ctx context.Context, userID uuid.UUID) (int, error)
+}
+
+type notifier interface {
+	Notify(ctx context.Context, args push.SendArgs) error
+	Wake()
 }
 
 type announcer interface {
@@ -84,11 +91,12 @@ type Module struct {
 	chat        forgetter
 	rewards     rewardService
 	newcomers   announcer
+	push        notifier
 	jobs        *jobs.Runner
 	now         func() time.Time
 }
 
-func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule, studyModule, chatModule forgetter, rewardsModule rewardService, newcomers announcer, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule, studyModule, chatModule forgetter, rewardsModule rewardService, newcomers announcer, pushModule notifier, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:         db,
@@ -101,6 +109,7 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule, studyModule, 
 		chat:       chatModule,
 		rewards:    rewardsModule,
 		newcomers:  newcomers,
+		push:       pushModule,
 		jobs:       runner,
 		now:        time.Now,
 	}

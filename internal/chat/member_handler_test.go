@@ -437,3 +437,40 @@ func TestReadClearsNotifications(t *testing.T) {
 		}
 	})
 }
+
+func TestGroupAddedPushes(t *testing.T) {
+	e := newTestEnv(t)
+
+	added := func(userID uuid.UUID) []push.SendArgs {
+		var out []push.SendArgs
+		for _, n := range e.push.notices() {
+			if n.Event == push.EventGroupAdded && slices.Contains(n.RecipientIDs, userID) {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+
+	t.Run("students put into a group get a push naming the group, the owner does not", func(t *testing.T) {
+		owner, a, b := e.user(t), e.user(t), e.user(t)
+		e.connect(t, owner, a)
+		e.connect(t, owner, b)
+		group := e.group(t, owner, "Maths", a)
+
+		got := added(a.id)
+		if len(got) != 1 || got[0].ActorID != owner.id || *got[0].ConversationID != group.ID || got[0].GroupName == nil || *got[0].GroupName != "Maths" || slices.Contains(got[0].RecipientIDs, owner.id) {
+			t.Errorf("pushes to a = %+v", got)
+		}
+
+		rec := e.api.Post("/chat/conversations/"+group.ID.String()+"/members", owner.bearer, map[string]any{"userIds": []uuid.UUID{a.id, b.id}})
+		if rec.Code != http.StatusOK && rec.Code != http.StatusCreated {
+			t.Fatalf("add = %d: %s", rec.Code, rec.Body.String())
+		}
+		if got := added(b.id); len(got) != 1 || len(got[0].RecipientIDs) != 1 {
+			t.Errorf("pushes to b = %+v, want one for b only", got)
+		}
+		if got := added(a.id); len(got) != 1 {
+			t.Errorf("a was pushed again: %+v", got)
+		}
+	})
+}

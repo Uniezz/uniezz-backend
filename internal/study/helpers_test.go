@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/google/uuid"
@@ -44,6 +46,7 @@ type testEnv struct {
 	api        humatest.TestAPI
 	module     Module
 	media      *fakeMedia
+	push       *fakePush
 	university string
 	faculty    uuid.UUID
 }
@@ -63,12 +66,13 @@ func newTestEnv(t *testing.T) *testEnv {
 	if err != nil {
 		t.Fatalf("rewards.New failed: %v", err)
 	}
-	module, err := New(pool, fake, rewardsModule, runner)
+	pushes := &fakePush{}
+	module, err := New(pool, fake, rewardsModule, pushes, runner)
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
 	module.Register(api)
-	e := &testEnv{pool: pool, api: api, module: module, media: fake}
+	e := &testEnv{pool: pool, api: api, module: module, media: fake, push: pushes}
 	e.university = "t-" + uuid.NewString()[:8]
 	_, err = pool.Exec(context.Background(),
 		"INSERT INTO universities (id, name, auth_type, position) VALUES ($1, 'Uczelnia Testowa', 'OTP', 1000)", e.university)
@@ -270,4 +274,24 @@ func expectError(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int, w
 	if body["error"] != wantCode {
 		t.Errorf(`expected {"error":%q}, got %s`, wantCode, rec.Body.String())
 	}
+}
+
+type fakePush struct {
+	mu   sync.Mutex
+	sent []push.SendArgs
+}
+
+func (f *fakePush) Notify(_ context.Context, args push.SendArgs) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sent = append(f.sent, args)
+	return nil
+}
+
+func (f *fakePush) Wake() {}
+
+func (f *fakePush) notices() []push.SendArgs {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]push.SendArgs(nil), f.sent...)
 }
