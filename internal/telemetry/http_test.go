@@ -1,6 +1,7 @@
 package telemetry
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -10,12 +11,15 @@ import (
 
 	"github.com/getsentry/sentry-go"
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.40.0"
 	"go.opentelemetry.io/otel/trace"
 )
 
 const testUserID = "u-7f3a9c"
+
+var testSignedInUser = uuid.MustParse("6f1c2b8e-3d4a-4f5e-9a7b-1c2d3e4f5a6b")
 
 func newTestRouter() *chi.Mux {
 	r := chi.NewRouter()
@@ -35,6 +39,10 @@ func newTestRouter() *chi.Mux {
 	r.Get("/fail", func(w http.ResponseWriter, r *http.Request) {
 		ReportError(r.Context(), "load profile", fmt.Errorf("query failed: %w", errors.New("Bearer "+secretSessionToken)))
 		w.WriteHeader(http.StatusInternalServerError)
+	})
+	r.Get("/me", func(w http.ResponseWriter, r *http.Request) {
+		SetUserID(r.Context(), testSignedInUser)
+		_, _ = w.Write([]byte("ok"))
 	})
 	r.Get("/healthz/ready", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("OK"))
@@ -147,6 +155,58 @@ func TestMiddleware_LevelByStatus(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMiddleware_ClientClosedRequest(t *testing.T) {
+	for _, tc := range []struct {
+		name, target string
+		status       float64
+		level        string
+	}{
+		{"a server error for a client that hung up is logged as 499", "/status/500", 499, "WARN"},
+		{"a success for a client that hung up keeps its status", "/status/200", 200, "INFO"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tt := setupTestTelemetry(t)
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			req := httptest.NewRequestWithContext(ctx, http.MethodGet, tc.target, nil)
+			newTestRouter().ServeHTTP(httptest.NewRecorder(), req)
+
+			logs := tt.stdout.withMsg(t, "request")
+			if len(logs) != 1 {
+				t.Fatalf("expected one request record, got %d", len(logs))
+			}
+			if logs[0]["status"] != tc.status || logs[0]["level"] != tc.level {
+				t.Errorf("expected status %v at %s, got %v at %v", tc.status, tc.level, logs[0]["status"], logs[0]["level"])
+			}
+		})
+	}
+}
+
+func TestMiddleware_UserID(t *testing.T) {
+	t.Run("a request of a signed-in student is logged with their id", func(t *testing.T) {
+		tt := setupTestTelemetry(t)
+		serve(newTestRouter(), "/me", nil)
+
+		logs := tt.stdout.withMsg(t, "request")
+		if len(logs) != 1 || logs[0]["user_id"] != testSignedInUser.String() {
+			t.Fatalf("expected one record with user_id %s, got %v", testSignedInUser, logs)
+		}
+	})
+
+	t.Run("an anonymous request is logged without a user id", func(t *testing.T) {
+		tt := setupTestTelemetry(t)
+		serve(newTestRouter(), "/users/"+testUserID, nil)
+
+		logs := tt.stdout.withMsg(t, "request")
+		if len(logs) != 1 {
+			t.Fatalf("expected one request record, got %d", len(logs))
+		}
+		if _, ok := logs[0]["user_id"]; ok {
+			t.Errorf("expected no user_id, got %v", logs[0]["user_id"])
+		}
+	})
 }
 
 func TestMiddleware_UnmatchedRoute(t *testing.T) {
