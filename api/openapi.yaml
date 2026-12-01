@@ -1335,6 +1335,19 @@ components:
       required:
         - items
       type: object
+    EditChatMessageInputBody:
+      additionalProperties: false
+      properties:
+        body:
+          description: The new text, up to 4000 characters after HTML is stripped; may be empty only when the message has images
+          maxLength: 16000
+          type: string
+        noPreview:
+          description: Do not preview the first link of the new text
+          type: boolean
+      required:
+        - body
+      type: object
     Entry:
       additionalProperties: false
       properties:
@@ -2508,6 +2521,12 @@ components:
           type:
             - string
             - "null"
+        editedAt:
+          description: When the sender last changed the text; null when it was never edited
+          format: date-time
+          type:
+            - string
+            - "null"
         event:
           $ref: "#/components/schemas/Event"
           description: Set when kind is event and the message is not deleted
@@ -2569,6 +2588,7 @@ components:
         - attachments
         - reactions
         - createdAt
+        - editedAt
         - deletedAt
       type: object
     Moderator:
@@ -6533,6 +6553,82 @@ paths:
       security:
         - bearer: []
       summary: Get one message with fresh attachment URLs
+      tags:
+        - chat
+    patch:
+      description: Text messages only, forwarded ones excluded, with no time limit; editedAt tells everyone when. Sending the current text again changes nothing. Edits count towards the 30 messages per minute.
+      operationId: editChatMessage
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditChatMessageInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Change the text of one of the caller's messages
       tags:
         - chat
   /chat/messages/{id}/event/cancel:

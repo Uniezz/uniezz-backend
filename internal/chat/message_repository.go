@@ -38,6 +38,7 @@ type messageRow struct {
 	ReplyToID      *uuid.UUID
 	ForwardOfID    *uuid.UUID
 	ForwardSender  *uuid.UUID
+	EditedAt       *time.Time
 }
 
 type newMessage struct {
@@ -104,11 +105,11 @@ func clearedSeq(conversation, viewer string) string {
 	return "COALESCE((SELECT cm.cleared_seq FROM chat_members cm WHERE cm.conversation_id = " + conversation + " AND cm.user_id = " + viewer + "), 0)"
 }
 
-const messageColumns = "msg.id, msg.conversation_id, msg.seq, msg.change_seq, msg.sender_id, msg.kind, msg.body, msg.payload, msg.client_id, msg.created_at, msg.deleted_at, msg.reply_to_id, msg.forward_of_id, msg.forward_sender_id"
+const messageColumns = "msg.id, msg.conversation_id, msg.seq, msg.change_seq, msg.sender_id, msg.kind, msg.body, msg.payload, msg.client_id, msg.created_at, msg.deleted_at, msg.reply_to_id, msg.forward_of_id, msg.forward_sender_id, msg.edited_at"
 
 func scanMessage(row pgx.Row) (*messageRow, error) {
 	var m messageRow
-	err := row.Scan(&m.ID, &m.ConversationID, &m.Seq, &m.ChangeSeq, &m.SenderID, &m.Kind, &m.Body, &m.Payload, &m.ClientID, &m.CreatedAt, &m.DeletedAt, &m.ReplyToID, &m.ForwardOfID, &m.ForwardSender)
+	err := row.Scan(&m.ID, &m.ConversationID, &m.Seq, &m.ChangeSeq, &m.SenderID, &m.Kind, &m.Body, &m.Payload, &m.ClientID, &m.CreatedAt, &m.DeletedAt, &m.ReplyToID, &m.ForwardOfID, &m.ForwardSender, &m.EditedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -339,6 +340,18 @@ func (r *messageRepository) tombstone(ctx context.Context, id uuid.UUID, changeS
 	result, err := r.db.Conn(ctx).Exec(ctx, query, id, changeSeq)
 	if err != nil {
 		return fmt.Errorf("delete message: %w", err)
+	}
+	if result.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *messageRepository) edit(ctx context.Context, id uuid.UUID, body *string) error {
+	const query = `UPDATE chat_messages SET body = $2, edited_at = NOW() WHERE id = $1 AND deleted_at IS NULL`
+	result, err := r.db.Conn(ctx).Exec(ctx, query, id, body)
+	if err != nil {
+		return fmt.Errorf("edit message: %w", err)
 	}
 	if result.RowsAffected() == 0 {
 		return ErrNotFound

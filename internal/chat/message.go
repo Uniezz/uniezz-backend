@@ -686,6 +686,7 @@ func (m Module) messageViews(ctx context.Context, viewerID uuid.UUID, rows []mes
 			Forward:        forwards[row.ID],
 			Reactions:      nonNilReactions(reactions[row.ID]),
 			CreatedAt:      row.CreatedAt,
+			EditedAt:       row.EditedAt,
 			DeletedAt:      row.DeletedAt,
 		})
 	}

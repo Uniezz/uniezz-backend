@@ -112,6 +112,7 @@ type Message struct {
 	Reactions      []ReactionCount `json:"reactions" doc:"Emojis students reacted with, most used first; empty for deleted messages"`
 	LinkPreview    *LinkPreview    `json:"linkPreview,omitempty" doc:"Preview of the first https link in the body. Omitted while it is being fetched (a message.updated event follows), when fetching failed, and when the message has no link"`
 	CreatedAt      time.Time       `json:"createdAt"`
+	EditedAt       *time.Time      `json:"editedAt" nullable:"true" doc:"When the sender last changed the text; null when it was never edited"`
 	DeletedAt      *time.Time      `json:"deletedAt" nullable:"true" doc:"Set when the sender deleted the message; body, payload and attachments are then empty"`
 }
 
@@ -301,6 +302,41 @@ func (h *messageHandler) getMessage(ctx context.Context, in *getChatMessageInput
 		return nil, errorResponses.Error(err)
 	}
 	return &getChatMessageOutput{Body: *message}, nil
+}
+
+type editChatMessageInput struct {
+	ID   uuid.UUID `path:"id" format:"uuid"`
+	Body struct {
+		Body      string `json:"body" maxLength:"16000" doc:"The new text, up to 4000 characters after HTML is stripped; may be empty only when the message has images"`
+		NoPreview bool   `json:"noPreview,omitempty" doc:"Do not preview the first link of the new text"`
+	}
+}
+
+type editChatMessageOutput struct {
+	Body Message
+}
+
+var editChatMessageOperation = auth.Authenticated(huma.Operation{
+	OperationID: "editChatMessage",
+	Method:      http.MethodPatch,
+	Path:        "/chat/messages/{id}",
+	Summary:     "Change the text of one of the caller's messages",
+	Description: "Text messages only, forwarded ones excluded, with no time limit; editedAt tells everyone when. Sending the current text again changes nothing. Edits count towards the 30 messages per minute.",
+	Tags:        []string{"chat"},
+	Errors:      []int{http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests},
+})
+
+func (h *messageHandler) editMessage(ctx context.Context, in *editChatMessageInput) (*editChatMessageOutput, error) {
+	userID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	message, err := h.chat.editMessage(ctx, userID, editChange{MessageID: in.ID, Body: in.Body.Body, NoPreview: in.Body.NoPreview})
+	if err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return &editChatMessageOutput{Body: *message}, nil
 }
 
 type deleteChatMessageInput struct {
