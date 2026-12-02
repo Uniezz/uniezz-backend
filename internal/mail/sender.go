@@ -42,3 +42,18 @@ func (s *Sender) SendOTP(ctx context.Context, to, code string) error {
 
 	return nil
 }
+
+func (s *Sender) SendText(ctx context.Context, to, subject, text string) error {
+	_, err := s.client.SendWithContext(ctx, &resend.SendEmailRequest{
+		From:    s.from,
+		To:      []string{to},
+		Subject: subject,
+		Text:    text,
+	})
+
+	if err != nil {
+		return fmt.Errorf("mail: send text: %w", err)
+	}
+
+	return nil
+}

@@ -14,6 +14,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/feed"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
+	"github.com/Uniezz/uniezz-backend/internal/mail"
 	"github.com/Uniezz/uniezz-backend/internal/profile"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
 	"github.com/Uniezz/uniezz-backend/internal/study"
@@ -36,6 +37,7 @@ var (
 	_ studyTargets     = study.Module{}
 	_ chatTargets      = chat.Module{}
 	_ staffService     = auth.Module{}
+	_ mailer           = (*mail.Sender)(nil)
 )
 
 type feedTargets interface {
@@ -73,6 +75,10 @@ type staffService interface {
 	BannedAt(ctx context.Context, userID uuid.UUID) (*time.Time, error)
 }
 
+type mailer interface {
+	SendText(ctx context.Context, to, subject, text string) error
+}
+
 type limiter interface {
 	Allow(ctx context.Context, key string) error
 }
@@ -89,10 +95,13 @@ type Module struct {
 	staff      staffService
 	moderators *moderatorRepository
 	actions    *actionRepository
+	statements *statementRepository
 	limiter    limiter
+	mail       mailer
+	runner     *jobs.Runner
 }
 
-func New(pool *pgxpool.Pool, feedModule feedTargets, profileModule profileTargets, candidates candidateTargets, studyModule studyTargets, chatModule chatTargets, staff staffService, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, feedModule feedTargets, profileModule profileTargets, candidates candidateTargets, studyModule studyTargets, chatModule chatTargets, staff staffService, mailSender mailer, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:         db,
@@ -106,13 +115,19 @@ func New(pool *pgxpool.Pool, feedModule feedTargets, profileModule profileTarget
 		staff:      staff,
 		moderators: newModeratorRepository(db),
 		actions:    newActionRepository(db),
+		statements: newStatementRepository(db),
 		limiter:    ratelimit.New(pool, "report", reportLimit, reportWindow),
+		mail:       mailSender,
+		runner:     runner,
 	}
 
 	if err := jobs.Register(runner, m.anonymiseReports, jobs.Options{Timeout: time.Minute, MaxAttempts: 3}); err != nil {
 		return Module{}, fmt.Errorf("moderation: %w", err)
 	}
 	if err := jobs.Schedule(runner, "moderation-anonymise-reports", AnonymiseReportsArgs{}, anonymiseReportsEvery); err != nil {
+		return Module{}, fmt.Errorf("moderation: %w", err)
+	}
+	if err := jobs.Register(runner, m.sendStatement, jobs.Options{Timeout: 30 * time.Second, MaxAttempts: 5}); err != nil {
 		return Module{}, fmt.Errorf("moderation: %w", err)
 	}
 	if err := jobs.Register(runner, m.pruneActions, jobs.Options{Timeout: time.Minute, MaxAttempts: 3}); err != nil {

@@ -18,6 +18,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/profile"
+	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -81,10 +82,13 @@ func (f fakeTargets) RemoveProfessorReview(_ context.Context, id uuid.UUID) erro
 	return nil
 }
 
-func (f fakeTargets) ReportTarget(_ context.Context, _ string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
+func (f fakeTargets) ReportTarget(_ context.Context, targetType string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
 	author, ok := f.authors[id]
-	if !ok {
+	if !ok && (targetType == targetPost || targetType == targetComment) {
 		return uuid.Nil, nil, feed.ErrNotFound
+	}
+	if !ok {
+		return uuid.Nil, nil, study.ErrNotFound
 	}
 	return author, map[string]any{"content": "reported text"}, nil
 }
@@ -130,6 +134,19 @@ func (f fakeProfiles) ReportTarget(_ context.Context, id uuid.UUID) (map[string]
 	return map[string]any{"firstName": "Jan"}, nil
 }
 
+type sentMail struct {
+	to, text string
+}
+
+type fakeMail struct {
+	sent *[]sentMail
+}
+
+func (f fakeMail) SendText(_ context.Context, to, _, text string) error {
+	*f.sent = append(*f.sent, sentMail{to: to, text: text})
+	return nil
+}
+
 type testEnv struct {
 	pool       *pgxpool.Pool
 	api        humatest.TestAPI
@@ -137,6 +154,7 @@ type testEnv struct {
 	users      fakeProfiles
 	candidates fakeCandidates
 	messages   fakeChat
+	mail       fakeMail
 	module     Module
 }
 
@@ -150,13 +168,14 @@ func newTestEnv(t *testing.T) *testEnv {
 		users:      fakeProfiles{users: map[uuid.UUID]bool{}},
 		candidates: fakeCandidates{users: map[uuid.UUID]uuid.UUID{}, hidden: map[uuid.UUID][]uuid.UUID{}},
 		messages:   fakeChat{authors: map[uuid.UUID]uuid.UUID{}},
+		mail:       fakeMail{sent: &[]sentMail{}},
 	}
 	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("auth.New failed: %v", err)
 	}
 
-	m, err := New(pool, e.targets, e.users, e.candidates, e.targets, e.messages, authModule, jobs.NewRunner(pool, 1, time.Minute))
+	m, err := New(pool, e.targets, e.users, e.candidates, e.targets, e.messages, authModule, e.mail, jobs.NewRunner(pool, 1, time.Minute))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
@@ -188,6 +207,7 @@ func (e *testEnv) user(t *testing.T) testUser {
 		_, _ = e.pool.Exec(context.Background(), "DELETE FROM reports WHERE reporter_id = $1 OR target_author_id = $1", id)
 		_, _ = e.pool.Exec(context.Background(), "DELETE FROM moderation_actions WHERE actor_id = $1 OR target_id = $1", id)
 		_, _ = e.pool.Exec(context.Background(), "DELETE FROM rate_limits WHERE key = $1", "report:"+id.String())
+		_, _ = e.pool.Exec(context.Background(), "DELETE FROM jobs WHERE kind = $1 AND payload->>'userId' = $2", SendStatementArgs{}.Kind(), id.String())
 		_, _ = e.pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", id)
 	})
 	e.users.users[id] = true

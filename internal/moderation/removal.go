@@ -2,13 +2,35 @@ package moderation
 
 import (
 	"context"
+	"errors"
 
+	"github.com/Uniezz/uniezz-backend/internal/feed"
+	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/google/uuid"
 )
 
 func (m Module) removeContent(ctx context.Context, actorID uuid.UUID, targetType string, id uuid.UUID) error {
 	var action ActionType
+	var authorID uuid.UUID
 	var err error
+	switch targetType {
+	case targetPost, targetComment:
+		authorID, _, err = m.feed.ReportTarget(ctx, targetType, id)
+		if errors.Is(err, feed.ErrNotFound) {
+			err = nil
+		}
+	case targetFile, targetCourse, targetCourseComment, targetProfessorReview:
+		authorID, _, err = m.study.ReportTarget(ctx, targetType, id)
+		if errors.Is(err, study.ErrNotFound) {
+			err = nil
+		}
+	default:
+		return ErrInvalidInput
+	}
+	if err != nil {
+		return err
+	}
+
 	switch targetType {
 	case targetPost:
 		action, err = ActionRemovePost, m.feed.RemovePost(ctx, id)
@@ -22,8 +44,6 @@ func (m Module) removeContent(ctx context.Context, actorID uuid.UUID, targetType
 		action, err = ActionRemoveCourseComment, m.study.RemoveCourseComment(ctx, id)
 	case targetProfessorReview:
 		action, err = ActionRemoveProfessorReview, m.study.RemoveProfessorReview(ctx, id)
-	default:
-		return ErrInvalidInput
 	}
 	if err != nil {
 		return err
@@ -31,5 +51,17 @@ func (m Module) removeContent(ctx context.Context, actorID uuid.UUID, targetType
 	if err := m.queue.resolveTarget(ctx, targetType, id, ReportReviewed); err != nil {
 		return err
 	}
-	return m.actions.create(ctx, actorID, action, id)
+	err = m.tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := m.actions.create(ctx, actorID, action, id); err != nil {
+			return err
+		}
+		if authorID == uuid.Nil {
+			return nil
+		}
+		return m.runner.Enqueue(ctx, SendStatementArgs{UserID: authorID, Action: action})
+	})
+	if err == nil && authorID != uuid.Nil {
+		m.runner.Wake()
+	}
+	return err
 }

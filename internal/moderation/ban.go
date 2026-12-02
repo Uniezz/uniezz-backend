@@ -9,7 +9,14 @@ import (
 )
 
 func (m Module) banUser(ctx context.Context, actorID, userID uuid.UUID) error {
-	err := m.staff.Ban(ctx, userID)
+	bannedAt, err := m.staff.BannedAt(ctx, userID)
+	if errors.Is(err, auth.ErrUserNotFound) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	err = m.staff.Ban(ctx, userID)
 	if errors.Is(err, auth.ErrUserNotFound) {
 		return ErrNotFound
 	}
@@ -22,7 +29,19 @@ func (m Module) banUser(ctx context.Context, actorID, userID uuid.UUID) error {
 	if err := m.queue.resolveUser(ctx, userID, ReportReviewed); err != nil {
 		return err
 	}
-	return m.actions.create(ctx, actorID, ActionBan, userID)
+	err = m.tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := m.actions.create(ctx, actorID, ActionBan, userID); err != nil {
+			return err
+		}
+		if bannedAt != nil {
+			return nil
+		}
+		return m.runner.Enqueue(ctx, SendStatementArgs{UserID: userID, Action: ActionBan})
+	})
+	if err == nil && bannedAt == nil {
+		m.runner.Wake()
+	}
+	return err
 }
 
 func (m Module) unbanUser(ctx context.Context, actorID, userID uuid.UUID) error {
