@@ -94,6 +94,18 @@ func TestUpdateMyConversation(t *testing.T) {
 		}
 	})
 
+	t.Run("a pinned conversation deleted for the caller no longer counts toward the pin limit", func(t *testing.T) {
+		me := e.user(t)
+		ids := chats(t, me, 4)
+		for _, id := range ids[:3] {
+			decode[Conversation](t, update(me, id, map[string]any{"pinned": true}), http.StatusOK)
+		}
+		if rec := e.api.Delete("/chat/conversations/"+ids[0].String(), me.bearer); rec.Code != http.StatusNoContent {
+			t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+		}
+		decode[Conversation](t, update(me, ids[3], map[string]any{"pinned": true}), http.StatusOK)
+	})
+
 	t.Run("a muted chat sends no push but still counts as unread, until the mute ends", func(t *testing.T) {
 		a, b := e.friends(t)
 		conversation := e.direct(t, a, b)

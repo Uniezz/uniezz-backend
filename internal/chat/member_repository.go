@@ -290,9 +290,15 @@ func (r *memberRepository) lockMemberships(ctx context.Context, userID uuid.UUID
 }
 
 func (r *memberRepository) countOtherPinned(ctx context.Context, userID, conversationID uuid.UUID) (int, error) {
-	const query = `SELECT COUNT(*) FROM chat_members WHERE user_id = $1 AND conversation_id <> $2 AND pinned_at IS NOT NULL`
+	args := database.Args{userID, conversationID}
+	query := `
+		SELECT COUNT(*) FROM chat_members m
+		JOIN chat_conversations c ON c.id = m.conversation_id
+		WHERE m.user_id = $1 AND m.conversation_id <> $2 AND m.pinned_at IS NOT NULL
+		  AND (m.cleared_seq IS NULL OR c.last_seq > m.cleared_seq)
+		  AND ` + directVisible(args.Add, "$1", true)
 	var n int
-	if err := r.db.Conn(ctx).QueryRow(ctx, query, userID, conversationID).Scan(&n); err != nil {
+	if err := r.db.Conn(ctx).QueryRow(ctx, query, args...).Scan(&n); err != nil {
 		return 0, fmt.Errorf("count pinned conversations: %w", err)
 	}
 	return n, nil
