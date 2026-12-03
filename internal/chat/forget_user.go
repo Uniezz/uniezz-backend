@@ -14,7 +14,8 @@ func (m Module) ForgetUser(ctx context.Context, userID uuid.UUID) error {
 		return err
 	}
 	for _, id := range messageIDs {
-		if err := ignoreGone(m.forgetMessage(ctx, id)); err != nil {
+		_, err := m.removeMessage(ctx, id)
+		if err := ignoreGone(err); err != nil {
 			return err
 		}
 	}
@@ -39,31 +40,6 @@ func (m Module) ForgetUser(ctx context.Context, userID uuid.UUID) error {
 		}
 	}
 	return m.settings.delete(ctx, userID)
-}
-
-func (m Module) forgetMessage(ctx context.Context, id uuid.UUID) error {
-	row, err := m.messages.get(ctx, id)
-	if err != nil {
-		return err
-	}
-
-	var released []uuid.UUID
-	var notes []notification
-	err = m.tx.WithTx(ctx, func(ctx context.Context) error {
-		if _, err := m.conversations.lock(ctx, row.ConversationID); err != nil {
-			return err
-		}
-		var err error
-		released, notes, err = m.tombstone(ctx, id, nil)
-		return err
-	})
-	if err != nil {
-		return err
-	}
-
-	m.releaseMedia(ctx, released)
-	m.publish(ctx, notes)
-	return nil
 }
 
 func (m Module) forgetDirect(ctx context.Context, userID, conversationID uuid.UUID) error {

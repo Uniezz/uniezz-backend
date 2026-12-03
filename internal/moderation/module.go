@@ -65,6 +65,7 @@ type studyTargets interface {
 
 type chatTargets interface {
 	ReportTarget(ctx context.Context, reporterID, messageID uuid.UUID) (uuid.UUID, map[string]any, error)
+	RemoveMessage(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 }
 
 type staffService interface {
@@ -155,6 +156,7 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, removeCourseOperation, removals.removeCourse)
 	huma.Register(api, removeCourseCommentOperation, removals.removeCourseComment)
 	huma.Register(api, removeProfessorReviewOperation, removals.removeProfessorReview)
+	huma.Register(api, removeChatMessageOperation, removals.removeChatMessage)
 
 	moderators := &moderatorHandler{moderation: m}
 	huma.Register(api, listModeratorsOperation, moderators.listModerators)

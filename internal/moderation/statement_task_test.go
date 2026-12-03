@@ -48,6 +48,20 @@ func TestStatements(t *testing.T) {
 		}
 	})
 
+	t.Run("removing a chat message queues a statement for its sender, a deleted one none", func(t *testing.T) {
+		moderator, sender := e.staff(t, auth.RoleModerator), e.user(t)
+		message, deleted := uuid.New(), uuid.New()
+		e.messages.authors[message] = sender.id
+		for _, id := range []uuid.UUID{message, deleted} {
+			if rec := e.api.Delete("/moderation/messages/"+id.String(), moderator.bearer); rec.Code != http.StatusNoContent {
+				t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+			}
+		}
+		if got := statements(t, sender.id); len(got) != 1 || got[0] != ActionRemoveMessage {
+			t.Errorf("statements = %v, want [remove_message]", got)
+		}
+	})
+
 	t.Run("removing a post queues a statement for its author", func(t *testing.T) {
 		moderator, author := e.staff(t, auth.RoleModerator), e.user(t)
 		post := uuid.New()

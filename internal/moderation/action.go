@@ -17,6 +17,7 @@ const (
 	ActionRemoveCourse          ActionType = "remove_course"
 	ActionRemoveCourseComment   ActionType = "remove_course_comment"
 	ActionRemoveProfessorReview ActionType = "remove_professor_review"
+	ActionRemoveMessage         ActionType = "remove_message"
 	ActionGrantModerator        ActionType = "grant_moderator"
 	ActionRevokeModerator       ActionType = "revoke_moderator"
 	ActionBan                   ActionType = "ban"

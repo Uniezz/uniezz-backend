@@ -113,7 +113,7 @@ type Message struct {
 	LinkPreview    *LinkPreview    `json:"linkPreview,omitempty" doc:"Preview of the first https link in the body. Omitted while it is being fetched (a message.updated event follows), when fetching failed, and when the message has no link"`
 	CreatedAt      time.Time       `json:"createdAt"`
 	EditedAt       *time.Time      `json:"editedAt" nullable:"true" doc:"When the sender last changed the text; null when it was never edited"`
-	DeletedAt      *time.Time      `json:"deletedAt" nullable:"true" doc:"Set when the sender deleted the message; body, payload and attachments are then empty"`
+	DeletedAt      *time.Time      `json:"deletedAt" nullable:"true" doc:"Set when the sender or a moderator deleted the message; body, payload and attachments are then empty"`
 }
 
 type listChatMessagesInput struct {

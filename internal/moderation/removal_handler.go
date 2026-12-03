@@ -149,3 +149,25 @@ func (h *removalHandler) removeProfessorReview(ctx context.Context, in *removeCo
 	}
 	return nil, nil
 }
+
+var removeChatMessageOperation = auth.Authorized(huma.Operation{
+	OperationID:   "removeChatMessage",
+	Method:        http.MethodDelete,
+	Path:          "/moderation/messages/{id}",
+	Summary:       "Remove any student's chat message",
+	Description:   "Leaves an empty tombstone in place of the message, as a sender delete does, and marks its pending reports reviewed. Removing a message that is already deleted succeeds. Moderators and admins only.",
+	Tags:          []string{"moderation"},
+	DefaultStatus: http.StatusNoContent,
+}, auth.RoleModerator, auth.RoleAdmin)
+
+func (h *removalHandler) removeChatMessage(ctx context.Context, in *removeContentInput) (*struct{}, error) {
+	userID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	if err := h.moderation.removeContent(ctx, userID, targetMessage, in.ID); err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return nil, nil
+}

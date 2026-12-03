@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Uniezz/uniezz-backend/internal/chat"
 	"github.com/Uniezz/uniezz-backend/internal/feed"
 	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/google/uuid"
@@ -19,6 +20,7 @@ func (m Module) removeContent(ctx context.Context, actorID uuid.UUID, targetType
 		if errors.Is(err, feed.ErrNotFound) {
 			err = nil
 		}
+	case targetMessage:
 	case targetFile, targetCourse, targetCourseComment, targetProfessorReview:
 		authorID, _, err = m.study.ReportTarget(ctx, targetType, id)
 		if errors.Is(err, study.ErrNotFound) {
@@ -44,6 +46,12 @@ func (m Module) removeContent(ctx context.Context, actorID uuid.UUID, targetType
 		action, err = ActionRemoveCourseComment, m.study.RemoveCourseComment(ctx, id)
 	case targetProfessorReview:
 		action, err = ActionRemoveProfessorReview, m.study.RemoveProfessorReview(ctx, id)
+	case targetMessage:
+		action = ActionRemoveMessage
+		authorID, err = m.chat.RemoveMessage(ctx, id)
+		if errors.Is(err, chat.ErrNotFound) {
+			err = nil
+		}
 	}
 	if err != nil {
 		return err

@@ -18,6 +18,7 @@ var statementActions = map[ActionType][2]string{
 	ActionRemoveCourse:          {"usunął dodany przez Ciebie przedmiot", "removed a course you added"},
 	ActionRemoveCourseComment:   {"usunął Twój komentarz do przedmiotu", "removed your comment on a course"},
 	ActionRemoveProfessorReview: {"usunął Twoją opinię o prowadzącym", "removed your review of a lecturer"},
+	ActionRemoveMessage:         {"usunął wysłaną przez Ciebie wiadomość na czacie", "removed a chat message you sent"},
 }
 
 // SendStatementArgs emails a student the statement of reasons for a moderation
