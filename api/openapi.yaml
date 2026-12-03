@@ -252,6 +252,16 @@ components:
           type:
             - string
             - "null"
+        roles:
+          description: Staff roles of the student; empty for students without one. Set by Uniezz, never by the student
+          items:
+            type: string
+            x-extensible-enum:
+              - moderator
+              - admin
+          type:
+            - array
+            - "null"
         universityId:
           examples:
             - umcs
@@ -262,6 +272,7 @@ components:
         - lastName
         - universityId
         - avatarUrl
+        - roles
       type: object
     Ban:
       additionalProperties: false
@@ -1923,6 +1934,24 @@ components:
         items:
           items:
             $ref: "#/components/schemas/Conversation"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Pass as cursor to get the next page; null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
+    ListChatMemberCandidatesOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Student"
           type:
             - array
             - "null"
@@ -4404,6 +4433,16 @@ components:
           type:
             - string
             - "null"
+        roles:
+          description: Staff roles of the student; empty for students without one and for deleted students. Set by Uniezz, never by the student
+          items:
+            type: string
+            x-extensible-enum:
+              - moderator
+              - admin
+          type:
+            - array
+            - "null"
         universityId:
           examples:
             - umcs
@@ -4417,6 +4456,7 @@ components:
         - lastName
         - universityId
         - avatarUrl
+        - roles
       type: object
     TextsRequest:
       additionalProperties: false
@@ -6605,6 +6645,90 @@ paths:
       security:
         - bearer: []
       summary: Tell the other members that the caller is typing in a conversation
+      tags:
+        - chat
+  /chat/members/candidates:
+    get:
+      description: "The students createGroupConversation and addChatMembers accept from the caller: their Connections, and students they follow who follow them back, whose whoCanMessage lets the caller message them and who are not minors while the caller is an adult. Blocked and banned students are left out, and a full group still lists candidates but rejects them with 409 group_full. The order is stable but not alphabetical."
+      operationId: listChatMemberCandidates
+      parameters:
+        - description: Up to 5 words of at least 3 characters; every word must appear in the student's first or last name, case and accents ignored
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: Up to 5 words of at least 3 characters; every word must appear in the student's first or last name, case and accents ignored
+            examples:
+              - Jan
+            maxLength: 200
+            type: string
+        - description: Leave out the members of this group; omitted when picking students for a new group. A conversation the caller is not in answers 404, a direct conversation 400
+          explode: false
+          in: query
+          name: conversationId
+          schema:
+            description: Leave out the members of this group; omitted when picking students for a new group. A conversation the caller is not in answers 404, a direct conversation 400
+            format: uuid
+            type: string
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListChatMemberCandidatesOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: List the students the logged-in student may add to a group conversation
       tags:
         - chat
   /chat/messages/{id}:

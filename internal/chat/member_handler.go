@@ -60,6 +60,46 @@ func (h *memberHandler) listMembers(ctx context.Context, in *listChatMembersInpu
 	return out, nil
 }
 
+type listChatMemberCandidatesInput struct {
+	Q              string    `query:"q" maxLength:"200" example:"Jan" doc:"Up to 5 words of at least 3 characters; every word must appear in the student's first or last name, case and accents ignored"`
+	ConversationID uuid.UUID `query:"conversationId" format:"uuid" doc:"Leave out the members of this group; omitted when picking students for a new group. A conversation the caller is not in answers 404, a direct conversation 400"`
+	httpapi.PageQuery
+}
+
+type listChatMemberCandidatesOutput struct {
+	Body struct {
+		Items      []Student `json:"items"`
+		NextCursor *string   `json:"nextCursor" nullable:"true" doc:"Pass as cursor to get the next page; null on the last page"`
+	}
+}
+
+var listChatMemberCandidatesOperation = auth.Authenticated(huma.Operation{
+	OperationID: "listChatMemberCandidates",
+	Method:      http.MethodGet,
+	Path:        "/chat/members/candidates",
+	Summary:     "List the students the logged-in student may add to a group conversation",
+	Description: "The students createGroupConversation and addChatMembers accept from the caller: their Connections, and students they follow who follow them back, whose whoCanMessage lets the caller message them and who are not minors while the caller is an adult. Blocked and banned students are left out, and a full group still lists candidates but rejects them with 409 group_full. The order is stable but not alphabetical.",
+	Tags:        []string{"chat"},
+	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
+})
+
+func (h *memberHandler) listCandidates(ctx context.Context, in *listChatMemberCandidatesInput) (*listChatMemberCandidatesOutput, error) {
+	userID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	items, next, err := h.chat.listCandidates(ctx, candidateQuery{ViewerID: userID, ConversationID: in.ConversationID, Search: in.Q, Cursor: in.Cursor, Limit: in.Limit})
+	if err != nil {
+		return nil, errorResponses.Error(err)
+	}
+
+	out := &listChatMemberCandidatesOutput{}
+	out.Body.Items = items
+	out.Body.NextCursor = next
+	return out, nil
+}
+
 type addChatMembersInput struct {
 	ID   uuid.UUID `path:"id" format:"uuid"`
 	Body struct {

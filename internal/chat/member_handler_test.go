@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/google/uuid"
 )
@@ -535,6 +536,124 @@ func TestGroupAddedPushes(t *testing.T) {
 		}
 		if got := added(a.id); len(got) != 1 {
 			t.Errorf("a was pushed again: %+v", got)
+		}
+	})
+}
+
+type candidatePage struct {
+	Items      []Student
+	NextCursor *string
+}
+
+func candidateIDs(t *testing.T, rec *httptest.ResponseRecorder) []uuid.UUID {
+	t.Helper()
+	var ids []uuid.UUID
+	for _, s := range decode[candidatePage](t, rec, http.StatusOK).Items {
+		ids = append(ids, *s.ID)
+	}
+	return sortedIDs(ids)
+}
+
+func userIDs(users ...testUser) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(users))
+	for _, u := range users {
+		ids = append(ids, u.id)
+	}
+	return sortedIDs(ids)
+}
+
+func TestMemberCandidates(t *testing.T) {
+	e := newTestEnv(t)
+
+	t.Run("lists exactly the students a group accepts from the caller", func(t *testing.T) {
+		owner, friend := e.friends(t)
+		mutual, following, closed, blocked := e.user(t), e.user(t), e.user(t), e.user(t)
+		e.follow(t, owner, mutual)
+		e.follow(t, mutual, owner)
+		e.follow(t, owner, following)
+		e.follow(t, owner, closed)
+		e.follow(t, closed, owner)
+		decode[Settings](t, e.api.Patch("/chat/settings/me", closed.bearer, map[string]any{"whoCanMessage": WhoMatches}), http.StatusOK)
+		e.connect(t, owner, blocked)
+		e.block(t, owner, blocked)
+
+		got := candidateIDs(t, e.api.Get("/chat/members/candidates", owner.bearer))
+		if want := userIDs(friend, mutual); !slices.Equal(got, want) {
+			t.Errorf("candidates = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("q matches first and last names", func(t *testing.T) {
+		owner, friend := e.friends(t)
+		other := e.befriend(t, owner)
+		if _, err := e.pool.Exec(context.Background(), "UPDATE users SET first_name = 'Zofia', last_name = 'Wójcik' WHERE id = $1", friend.id); err != nil {
+			t.Fatal(err)
+		}
+
+		if got := candidateIDs(t, e.api.Get("/chat/members/candidates?q=zof+wojc", owner.bearer)); !slices.Equal(got, userIDs(friend)) {
+			t.Errorf("q=zof wojc = %v, want only %s", got, friend.id)
+		}
+		if got := candidateIDs(t, e.api.Get("/chat/members/candidates?q=kowal", owner.bearer)); !slices.Equal(got, userIDs(other)) {
+			t.Errorf("q=kowal = %v, want only %s", got, other.id)
+		}
+	})
+
+	t.Run("conversationId leaves out the group's members and needs the caller in the group", func(t *testing.T) {
+		owner, inside := e.friends(t)
+		outside := e.befriend(t, owner)
+		group := e.group(t, owner, "Group", inside)
+
+		got := candidateIDs(t, e.api.Get("/chat/members/candidates?conversationId="+group.ID.String(), owner.bearer))
+		if !slices.Equal(got, userIDs(outside)) {
+			t.Errorf("candidates = %v, want only %s", got, outside.id)
+		}
+		stranger := e.user(t)
+		expectError(t, e.api.Get("/chat/members/candidates?conversationId="+group.ID.String(), stranger.bearer), http.StatusNotFound, "not_found")
+	})
+
+	t.Run("pages by cursor without repeating a student", func(t *testing.T) {
+		owner, a := e.friends(t)
+		b := e.befriend(t, owner)
+
+		first := decode[candidatePage](t, e.api.Get("/chat/members/candidates?limit=1", owner.bearer), http.StatusOK)
+		if len(first.Items) != 1 || first.NextCursor == nil {
+			t.Fatalf("first page = %+v", first)
+		}
+		second := decode[candidatePage](t, e.api.Get("/chat/members/candidates?limit=1&cursor="+*first.NextCursor, owner.bearer), http.StatusOK)
+		if len(second.Items) != 1 || second.NextCursor != nil {
+			t.Fatalf("second page = %+v", second)
+		}
+		got := sortedIDs([]uuid.UUID{*first.Items[0].ID, *second.Items[0].ID})
+		if !slices.Equal(got, userIDs(a, b)) {
+			t.Errorf("pages = %v, want %v", got, userIDs(a, b))
+		}
+	})
+
+	t.Run("a student carries their staff roles and others an empty list", func(t *testing.T) {
+		owner, staff := e.friends(t)
+		plain := e.befriend(t, owner)
+		if _, err := e.pool.Exec(context.Background(), "INSERT INTO user_roles (user_id, role) VALUES ($1, $2)", staff.id, auth.RoleModerator); err != nil {
+			t.Fatal(err)
+		}
+
+		items := decode[candidatePage](t, e.api.Get("/chat/members/candidates", owner.bearer), http.StatusOK).Items
+		if len(items) != 2 {
+			t.Fatalf("candidates = %+v, want %s and %s", items, staff.id, plain.id)
+		}
+		for _, s := range items {
+			want := []auth.Role{}
+			if *s.ID == staff.id {
+				want = []auth.Role{auth.RoleModerator}
+			}
+			if s.Roles == nil || !slices.Equal(s.Roles, want) {
+				t.Errorf("roles of %s = %v, want %v", *s.ID, s.Roles, want)
+			}
+		}
+	})
+
+	t.Run("without a session it answers 401", func(t *testing.T) {
+		if rec := e.api.Get("/chat/members/candidates"); rec.Code != http.StatusUnauthorized {
+			t.Errorf("status = %d, want 401", rec.Code)
 		}
 	})
 }

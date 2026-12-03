@@ -16,11 +16,12 @@ type postHandler struct {
 }
 
 type Author struct {
-	ID           uuid.UUID `json:"id" format:"uuid"`
-	FirstName    *string   `json:"firstName" nullable:"true" example:"Jan"`
-	LastName     *string   `json:"lastName" nullable:"true" example:"Kowalski"`
-	UniversityID string    `json:"universityId" example:"umcs"`
-	AvatarURL    *string   `json:"avatarUrl" nullable:"true"`
+	ID           uuid.UUID   `json:"id" format:"uuid"`
+	FirstName    *string     `json:"firstName" nullable:"true" example:"Jan"`
+	LastName     *string     `json:"lastName" nullable:"true" example:"Kowalski"`
+	UniversityID string      `json:"universityId" example:"umcs"`
+	AvatarURL    *string     `json:"avatarUrl" nullable:"true"`
+	Roles        []auth.Role `json:"roles" doc:"Staff roles of the student; empty for students without one. Set by Uniezz, never by the student"`
 }
 
 type Post struct {

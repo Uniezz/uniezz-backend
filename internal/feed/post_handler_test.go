@@ -4,11 +4,13 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/google/uuid"
 )
@@ -708,4 +710,28 @@ func TestSameMediaInOppositeOrder(t *testing.T) {
 	if created != 1 {
 		t.Errorf("%d posts got the same media, want 1", created)
 	}
+}
+
+func TestAuthorRoles(t *testing.T) {
+	e := newTestEnv(t)
+
+	t.Run("posts and comments carry the author's staff roles and others an empty list", func(t *testing.T) {
+		staff, plain := e.user(t), e.user(t)
+		if _, err := e.pool.Exec(context.Background(), "INSERT INTO user_roles (user_id, role) VALUES ($1, $2)", staff.id, auth.RoleModerator); err != nil {
+			t.Fatal(err)
+		}
+
+		post := e.createPost(t, staff, nil)
+		if !slices.Equal(post.Author.Roles, []auth.Role{auth.RoleModerator}) {
+			t.Errorf("post author roles = %v, want [moderator]", post.Author.Roles)
+		}
+		comment := e.comment(t, plain, post.ID, nil, "Is it still free?")
+		if comment.Author == nil || comment.Author.Roles == nil || len(comment.Author.Roles) != 0 {
+			t.Errorf("comment author = %+v, want empty roles", comment.Author)
+		}
+		got := decode[Post](t, e.api.Get("/feed/posts/"+post.ID.String(), plain.bearer), http.StatusOK)
+		if !slices.Equal(got.Author.Roles, []auth.Role{auth.RoleModerator}) {
+			t.Errorf("read post author roles = %v, want [moderator]", got.Author.Roles)
+		}
+	})
 }
