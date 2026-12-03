@@ -15,9 +15,9 @@ type removalHandler struct {
 }
 
 type removeContentInput struct {
-	ID     uuid.UUID      `path:"id" format:"uuid"`
-	Reason DecisionReason `query:"reason" required:"true" doc:"The ground of the decision, named in the statement of reasons the author gets"`
-	Note   string         `query:"note" maxLength:"2000" doc:"Optional explanation for the author; up to 500 characters after HTML is stripped" example:"Links to a paid exam answers service."`
+	ID     uuid.UUID `path:"id" format:"uuid"`
+	Reason string    `query:"reason" required:"true" enum:"spam,harassment,hate_speech,sexual_content,csae,illegal_content,impersonation,intellectual_property,other" doc:"The ground of the decision, named in the statement of reasons the author gets"`
+	Note   string    `query:"note" maxLength:"2000" doc:"Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data" example:"Links to a paid exam answers service."`
 }
 
 var removePostOperation = auth.Authorized(huma.Operation{
@@ -37,7 +37,7 @@ func (h *removalHandler) removePost(ctx context.Context, in *removeContentInput)
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.removeContent(ctx, userID, targetPost, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
+	if err := h.moderation.removeContent(ctx, userID, targetPost, in.ID, decision{Reason: DecisionReason(in.Reason), Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
@@ -60,7 +60,7 @@ func (h *removalHandler) removeComment(ctx context.Context, in *removeContentInp
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.removeContent(ctx, userID, targetComment, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
+	if err := h.moderation.removeContent(ctx, userID, targetComment, in.ID, decision{Reason: DecisionReason(in.Reason), Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
@@ -83,7 +83,7 @@ func (h *removalHandler) removeFile(ctx context.Context, in *removeContentInput)
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.removeContent(ctx, userID, targetFile, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
+	if err := h.moderation.removeContent(ctx, userID, targetFile, in.ID, decision{Reason: DecisionReason(in.Reason), Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
@@ -106,7 +106,7 @@ func (h *removalHandler) removeCourse(ctx context.Context, in *removeContentInpu
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.removeContent(ctx, userID, targetCourse, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
+	if err := h.moderation.removeContent(ctx, userID, targetCourse, in.ID, decision{Reason: DecisionReason(in.Reason), Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
@@ -129,7 +129,7 @@ func (h *removalHandler) removeCourseComment(ctx context.Context, in *removeCont
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.removeContent(ctx, userID, targetCourseComment, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
+	if err := h.moderation.removeContent(ctx, userID, targetCourseComment, in.ID, decision{Reason: DecisionReason(in.Reason), Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
@@ -152,7 +152,7 @@ func (h *removalHandler) removeProfessorReview(ctx context.Context, in *removeCo
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.removeContent(ctx, userID, targetProfessorReview, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
+	if err := h.moderation.removeContent(ctx, userID, targetProfessorReview, in.ID, decision{Reason: DecisionReason(in.Reason), Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
@@ -175,7 +175,7 @@ func (h *removalHandler) removeChatMessage(ctx context.Context, in *removeConten
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.removeContent(ctx, userID, targetMessage, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
+	if err := h.moderation.removeContent(ctx, userID, targetMessage, in.ID, decision{Reason: DecisionReason(in.Reason), Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil

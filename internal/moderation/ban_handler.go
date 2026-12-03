@@ -25,9 +25,9 @@ type banInput struct {
 }
 
 type banUserInput struct {
-	ID     uuid.UUID      `path:"id" format:"uuid"`
-	Reason DecisionReason `query:"reason" required:"true" doc:"The ground of the ban, named in the statement of reasons the student gets"`
-	Note   string         `query:"note" maxLength:"2000" doc:"Optional explanation for the student; up to 500 characters after HTML is stripped" example:"Repeated insults in chats after a warning."`
+	ID     uuid.UUID `path:"id" format:"uuid"`
+	Reason string    `query:"reason" required:"true" enum:"spam,harassment,hate_speech,sexual_content,csae,illegal_content,impersonation,intellectual_property,other" doc:"The ground of the ban, named in the statement of reasons the student gets"`
+	Note   string    `query:"note" maxLength:"2000" doc:"Optional explanation for the student; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data" example:"Repeated insults in chats after a warning."`
 }
 
 type getBanOutput struct {
@@ -69,7 +69,7 @@ func (h *banHandler) banUser(ctx context.Context, in *banUserInput) (*struct{}, 
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.banUser(ctx, userID, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
+	if err := h.moderation.banUser(ctx, userID, in.ID, decision{Reason: DecisionReason(in.Reason), Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil

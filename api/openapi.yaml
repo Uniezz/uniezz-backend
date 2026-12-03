@@ -10078,8 +10078,7 @@ paths:
           required: true
           schema:
             description: The ground of the decision, named in the statement of reasons the author gets
-            type: string
-            x-extensible-enum:
+            enum:
               - spam
               - harassment
               - hate_speech
@@ -10089,12 +10088,13 @@ paths:
               - impersonation
               - intellectual_property
               - other
-        - description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
           explode: false
           in: query
           name: note
           schema:
-            description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
             examples:
               - Links to a paid exam answers service.
             maxLength: 2000
@@ -10157,8 +10157,7 @@ paths:
           required: true
           schema:
             description: The ground of the decision, named in the statement of reasons the author gets
-            type: string
-            x-extensible-enum:
+            enum:
               - spam
               - harassment
               - hate_speech
@@ -10168,12 +10167,13 @@ paths:
               - impersonation
               - intellectual_property
               - other
-        - description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
           explode: false
           in: query
           name: note
           schema:
-            description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
             examples:
               - Links to a paid exam answers service.
             maxLength: 2000
@@ -10236,8 +10236,7 @@ paths:
           required: true
           schema:
             description: The ground of the decision, named in the statement of reasons the author gets
-            type: string
-            x-extensible-enum:
+            enum:
               - spam
               - harassment
               - hate_speech
@@ -10247,12 +10246,13 @@ paths:
               - impersonation
               - intellectual_property
               - other
-        - description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
           explode: false
           in: query
           name: note
           schema:
-            description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
             examples:
               - Links to a paid exam answers service.
             maxLength: 2000
@@ -10314,8 +10314,7 @@ paths:
           required: true
           schema:
             description: The ground of the decision, named in the statement of reasons the author gets
-            type: string
-            x-extensible-enum:
+            enum:
               - spam
               - harassment
               - hate_speech
@@ -10325,12 +10324,13 @@ paths:
               - impersonation
               - intellectual_property
               - other
-        - description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
           explode: false
           in: query
           name: note
           schema:
-            description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
             examples:
               - Links to a paid exam answers service.
             maxLength: 2000
@@ -10393,8 +10393,7 @@ paths:
           required: true
           schema:
             description: The ground of the decision, named in the statement of reasons the author gets
-            type: string
-            x-extensible-enum:
+            enum:
               - spam
               - harassment
               - hate_speech
@@ -10404,12 +10403,13 @@ paths:
               - impersonation
               - intellectual_property
               - other
-        - description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
           explode: false
           in: query
           name: note
           schema:
-            description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
             examples:
               - Links to a paid exam answers service.
             maxLength: 2000
@@ -10632,8 +10632,7 @@ paths:
           required: true
           schema:
             description: The ground of the decision, named in the statement of reasons the author gets
-            type: string
-            x-extensible-enum:
+            enum:
               - spam
               - harassment
               - hate_speech
@@ -10643,12 +10642,13 @@ paths:
               - impersonation
               - intellectual_property
               - other
-        - description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
           explode: false
           in: query
           name: note
           schema:
-            description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
             examples:
               - Links to a paid exam answers service.
             maxLength: 2000
@@ -10711,8 +10711,7 @@ paths:
           required: true
           schema:
             description: The ground of the decision, named in the statement of reasons the author gets
-            type: string
-            x-extensible-enum:
+            enum:
               - spam
               - harassment
               - hate_speech
@@ -10722,12 +10721,13 @@ paths:
               - impersonation
               - intellectual_property
               - other
-        - description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
           explode: false
           in: query
           name: note
           schema:
-            description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
             examples:
               - Links to a paid exam answers service.
             maxLength: 2000
@@ -11077,8 +11077,7 @@ paths:
           required: true
           schema:
             description: The ground of the ban, named in the statement of reasons the student gets
-            type: string
-            x-extensible-enum:
+            enum:
               - spam
               - harassment
               - hate_speech
@@ -11088,12 +11087,13 @@ paths:
               - impersonation
               - intellectual_property
               - other
-        - description: Optional explanation for the student; up to 500 characters after HTML is stripped
+            type: string
+        - description: Optional explanation for the student; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
           explode: false
           in: query
           name: note
           schema:
-            description: Optional explanation for the student; up to 500 characters after HTML is stripped
+            description: Optional explanation for the student; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
             examples:
               - Repeated insults in chats after a warning.
             maxLength: 2000
