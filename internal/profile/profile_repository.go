@@ -33,6 +33,7 @@ type profileRow struct {
 	CreatedAt     time.Time
 	OnboardedAt   *time.Time
 	SearchRank    int
+	Roles         []auth.Role
 }
 
 type newcomerRow struct {
@@ -50,7 +51,8 @@ type connectionPreferencesRow struct {
 
 const profileColumns = `
 	u.id, u.university_id, u.email, u.first_name, u.last_name, u.avatar_media_id,
-	u.bio, u.song_url, u.interests, u.privacy, u.created_at, u.gender, u.language, avatar.kind, avatar.object_key`
+	u.bio, u.song_url, u.interests, u.privacy, u.created_at, u.gender, u.language, avatar.kind, avatar.object_key,
+	ARRAY(SELECT s.role FROM staff_roles s WHERE s.user_id = u.id ORDER BY s.role)`
 
 const profileFrom = `
 	FROM users u
@@ -60,7 +62,7 @@ func scanProfile(row pgx.Row, extra ...any) (*profileRow, error) {
 	var p profileRow
 	var avatarKind, avatarKey *string
 	dest := []any{&p.ID, &p.UniversityID, &p.Email, &p.FirstName, &p.LastName, &p.AvatarMediaID,
-		&p.Bio, &p.SongURL, &p.Interests, &p.Privacy, &p.CreatedAt, &p.Gender, &p.Language, &avatarKind, &avatarKey}
+		&p.Bio, &p.SongURL, &p.Interests, &p.Privacy, &p.CreatedAt, &p.Gender, &p.Language, &avatarKind, &avatarKey, &p.Roles}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return nil, err
 	}

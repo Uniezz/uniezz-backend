@@ -3440,6 +3440,16 @@ components:
           type:
             - string
             - "null"
+        roles:
+          description: Staff roles of the student; empty for students without one. Set by Uniezz, never by the student
+          items:
+            type: string
+            x-extensible-enum:
+              - moderator
+              - admin
+          type:
+            - array
+            - "null"
         universityId:
           examples:
             - umcs
@@ -3451,6 +3461,7 @@ components:
         - gender
         - universityId
         - avatarUrl
+        - roles
       type: object
     Programme:
       additionalProperties: false
@@ -3661,6 +3672,16 @@ components:
           type:
             - array
             - "null"
+        roles:
+          description: Staff roles of the student; empty for students without one. Set by Uniezz, never by the student
+          items:
+            type: string
+            x-extensible-enum:
+              - moderator
+              - admin
+          type:
+            - array
+            - "null"
         songUrl:
           description: Link to the song the student associates with themselves. Null when unset. Always visible, with no privacy toggle.
           type:
@@ -3688,6 +3709,7 @@ components:
         - followersCount
         - followingCount
         - followedByMe
+        - roles
       type: object
     PublicProgramme:
       additionalProperties: false
