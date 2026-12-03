@@ -48,30 +48,18 @@ func TestNotify(t *testing.T) {
 		}
 	})
 
-	t.Run("a burst in one group sends one push per recipient", func(t *testing.T) {
-		sender, a, b := e.user(t, "pl"), e.user(t, "pl"), e.user(t, "pl")
+	t.Run("every message of a group is pushed", func(t *testing.T) {
+		sender, recipient := e.user(t, "pl"), e.user(t, "pl")
 		conversationID := uuid.New()
 		group := "Informatyka"
-		args := SendArgs{Event: EventMessage, RecipientIDs: []uuid.UUID{a.id}, ActorID: sender.id, ConversationID: &conversationID, GroupName: &group, Preview: "one"}
-
-		if err := e.module.Notify(ctx, args); err != nil {
-			t.Fatal(err)
+		for _, preview := range []string{"one", "two", "three"} {
+			args := SendArgs{Event: EventMessage, RecipientIDs: []uuid.UUID{recipient.id}, ActorID: sender.id, ConversationID: &conversationID, GroupName: &group, Preview: preview}
+			if err := e.module.Notify(ctx, args); err != nil {
+				t.Fatal(err)
+			}
 		}
-		args.Preview = "two"
-		if err := e.module.Notify(ctx, args); err != nil {
-			t.Fatal(err)
-		}
-		args.RecipientIDs = []uuid.UUID{a.id, b.id}
-		if err := e.module.Notify(ctx, args); err != nil {
-			t.Fatal(err)
-		}
-
-		jobs := e.queued(t, conversationID)
-		if len(jobs) != 2 {
-			t.Fatalf("queued %d jobs, want 2", len(jobs))
-		}
-		if strings.Contains(jobs[1].Preview, a.id.String()) {
-			t.Errorf("second job still targets a: %s", jobs[1].Preview)
+		if jobs := e.queued(t, conversationID); len(jobs) != 3 {
+			t.Fatalf("queued %d jobs, want 3", len(jobs))
 		}
 	})
 

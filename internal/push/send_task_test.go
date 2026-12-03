@@ -35,6 +35,25 @@ func TestSend(t *testing.T) {
 		}
 	})
 
+	t.Run("a quiet recipient gets the message without a sound on the quiet channel, the others as usual", func(t *testing.T) {
+		sender, quiet, loud := e.user(t, "pl"), e.user(t, "pl"), e.user(t, "pl")
+		quietToken, loudToken := newToken(), newToken()
+		e.register(t, quiet, quietToken)
+		e.register(t, loud, loudToken)
+		conversationID := uuid.New()
+
+		err := e.module.send(ctx, SendArgs{Event: EventMessage, RecipientIDs: []uuid.UUID{quiet.id, loud.id}, ActorID: sender.id, ConversationID: &conversationID, Preview: "hej", Quiet: []uuid.UUID{quiet.id}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := e.expo.to(quietToken); len(got) != 1 || got[0].Body != "hej" || got[0].Sound != "" || got[0].ChannelID != quietChannel {
+			t.Errorf("quiet = %+v", got)
+		}
+		if got := e.expo.to(loudToken); len(got) != 1 || got[0].Sound != "default" || got[0].ChannelID != "default" {
+			t.Errorf("loud = %+v", got)
+		}
+	})
+
 	t.Run("a group message names the group and the sender, a photo shows as an icon", func(t *testing.T) {
 		sender, recipient := e.user(t, "pl"), e.user(t, "pl")
 		token := newToken()

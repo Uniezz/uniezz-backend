@@ -263,6 +263,10 @@ func (m Module) notifyMessage(ctx context.Context, senderID uuid.UUID, a *access
 	if err != nil {
 		return err
 	}
+	quiet, err := m.members.withEarlierUnread(ctx, in.ConversationID, recipients)
+	if err != nil {
+		return err
+	}
 	return m.push.Notify(ctx, push.SendArgs{
 		Event:          event,
 		RecipientIDs:   recipients,
@@ -271,6 +275,7 @@ func (m Module) notifyMessage(ctx context.Context, senderID uuid.UUID, a *access
 		GroupName:      conversation.Name,
 		Preview:        pushPreview(in.Kind, &in.Body),
 		Badges:         badges,
+		Quiet:          quiet,
 	})
 }
 

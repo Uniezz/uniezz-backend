@@ -276,6 +276,14 @@ func (r *memberRepository) unreadTotals(ctx context.Context, viewerID uuid.UUID)
 	return total, conversations, nil
 }
 
+func (r *memberRepository) withEarlierUnread(ctx context.Context, conversationID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {
+	const query = `
+		SELECT user_id FROM chat_members
+		WHERE conversation_id = $1 AND user_id = ANY($2) AND unread_count > 1
+		ORDER BY user_id`
+	return scanUUIDs(ctx, r.db, "list members with earlier unread", query, conversationID, userIDs)
+}
+
 func (r *memberRepository) countUnreadMany(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]int, error) {
 	args := database.Args{userIDs}
 	query := `

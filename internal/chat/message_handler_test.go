@@ -441,3 +441,45 @@ func TestSendMessagePushesUnreadBadge(t *testing.T) {
 		}
 	})
 }
+
+func TestSendMessageQuietFollowUps(t *testing.T) {
+	e := newTestEnv(t)
+
+	quietOf := func(conversationID uuid.UUID) [][]uuid.UUID {
+		var out [][]uuid.UUID
+		for _, n := range e.push.notices() {
+			if n.Event == push.EventMessage && n.ConversationID != nil && *n.ConversationID == conversationID {
+				out = append(out, n.Quiet)
+			}
+		}
+		return out
+	}
+
+	t.Run("only the first unread message sounds, and reading the chat makes the next one sound again", func(t *testing.T) {
+		a, b := e.friends(t)
+		conversation := e.direct(t, a, b)
+		e.send(t, a, conversation.ID, "one")
+		e.send(t, a, conversation.ID, "two")
+		e.api.Put("/chat/conversations/"+conversation.ID.String()+"/read", b.bearer, map[string]any{"seq": 2})
+		e.send(t, a, conversation.ID, "three")
+
+		got := quietOf(conversation.ID)
+		if len(got) != 3 || len(got[0]) != 0 || !slices.Equal(got[1], []uuid.UUID{b.id}) || len(got[2]) != 0 {
+			t.Errorf("quiet recipients per push = %v, want [] [b] []", got)
+		}
+	})
+
+	t.Run("in a group each member's sound follows their own unread count", func(t *testing.T) {
+		owner, reader := e.friends(t)
+		idle := e.befriend(t, owner)
+		group := e.group(t, owner, "Group", reader, idle)
+		e.send(t, owner, group.ID, "one")
+		e.api.Put("/chat/conversations/"+group.ID.String()+"/read", reader.bearer, map[string]any{"seq": e.conversation(t, reader, group.ID).LastSeq})
+		e.send(t, owner, group.ID, "two")
+
+		got := quietOf(group.ID)
+		if len(got) != 2 || len(got[0]) != 0 || !slices.Equal(got[1], []uuid.UUID{idle.id}) {
+			t.Errorf("quiet recipients per push = %v, want [] [idle]", got)
+		}
+	})
+}

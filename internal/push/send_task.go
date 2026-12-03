@@ -3,9 +3,13 @@ package push
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 )
+
+// quietChannel is the Android channel without sound that the app creates for follow-up chat messages.
+const quietChannel = "quiet"
 
 type Event string
 
@@ -39,6 +43,7 @@ type SendArgs struct {
 	Emoji          string                  `json:"emoji,omitempty"`
 	Others         int                     `json:"others,omitempty"`
 	Badges         map[uuid.UUID]int       `json:"badges,omitempty"`
+	Quiet          []uuid.UUID             `json:"quiet,omitempty"`
 	Notifications  map[uuid.UUID]uuid.UUID `json:"notifications,omitempty"`
 }
 
@@ -126,7 +131,11 @@ func message(args SendArgs, name *string, t targetRow) expoMessage {
 		body = title + ": " + body
 		title = *args.GroupName
 	}
-	return expoMessage{To: t.Token, Title: title, Body: body, Data: data, Sound: "default", ChannelID: "default", ThreadID: threadID, Badge: badge}
+	msg := expoMessage{To: t.Token, Title: title, Body: body, Data: data, Sound: "default", ChannelID: "default", ThreadID: threadID, Badge: badge}
+	if slices.Contains(args.Quiet, t.UserID) {
+		msg.Sound, msg.ChannelID = "", quietChannel
+	}
+	return msg
 }
 
 func orPhoto(preview string) string {

@@ -9,7 +9,6 @@ import (
 )
 
 const (
-	groupCollapseWindow    = 5 * time.Second
 	reactionCollapseWindow = time.Minute
 	likeCollapseWindow     = time.Hour
 	followCollapseWindow   = 24 * time.Hour
@@ -78,10 +77,6 @@ func groupKey(args SendArgs) *uuid.UUID {
 
 func collapseKey(args SendArgs) (*uuid.UUID, time.Duration) {
 	switch args.Event {
-	case EventMessage:
-		if args.GroupName != nil {
-			return args.ConversationID, groupCollapseWindow
-		}
 	case EventReaction:
 		return args.MessageID, reactionCollapseWindow
 	case EventPostLike:
