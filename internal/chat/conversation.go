@@ -103,15 +103,16 @@ func (m Module) conversationViews(ctx context.Context, viewerID uuid.UUID, rows 
 	items := make([]Conversation, 0, len(rows))
 	for _, row := range rows {
 		item := Conversation{
-			ID:          row.ID,
-			Kind:        row.Kind,
-			Name:        row.Name,
-			LastSeq:     row.LastSeq,
-			ChangeSeq:   row.ChangeSeq,
-			LastReadSeq: row.LastReadSeq,
-			UnreadCount: row.UnreadCount,
-			ClearedSeq:  row.ClearedSeq,
-			CreatedAt:   row.CreatedAt,
+			ID:              row.ID,
+			Kind:            row.Kind,
+			Name:            row.Name,
+			LastSeq:         row.LastSeq,
+			ChangeSeq:       row.ChangeSeq,
+			LastReadSeq:     row.LastReadSeq,
+			PeerLastReadSeq: row.PeerLastReadSeq,
+			UnreadCount:     row.UnreadCount,
+			ClearedSeq:      row.ClearedSeq,
+			CreatedAt:       row.CreatedAt,
 		}
 		if last, ok := lastByConversation[row.ID]; ok {
 			item.LastMessage = &last

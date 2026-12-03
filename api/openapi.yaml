@@ -669,6 +669,12 @@ components:
         peer:
           $ref: "#/components/schemas/Student"
           description: The other student of a direct conversation; omitted for groups
+        peerLastReadSeq:
+          description: Newest position the other student of a direct conversation has read; read.updated events keep it current. Null for groups and when the other student deleted their account
+          format: int64
+          type:
+            - integer
+            - "null"
         presence:
           $ref: "#/components/schemas/Presence"
           description: Whether the other student of a direct conversation is online; omitted for groups. presence.updated events on the stream keep it current
@@ -690,6 +696,7 @@ components:
         - lastSeq
         - changeSeq
         - lastReadSeq
+        - peerLastReadSeq
         - unreadCount
         - clearedSeq
         - memberCount

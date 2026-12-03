@@ -350,6 +350,31 @@ func TestReadPositions(t *testing.T) {
 		expectError(t, read(e.user(t), conversation.ID, 0), http.StatusNotFound, "not_found")
 	})
 
+	t.Run("a direct conversation carries the other student's read position, a group none", func(t *testing.T) {
+		a, b := e.friends(t)
+		conversation := e.direct(t, a, b)
+		e.send(t, a, conversation.ID, "one")
+		e.send(t, a, conversation.ID, "two")
+		if got := e.conversation(t, a, conversation.ID).PeerLastReadSeq; got == nil || *got != 0 {
+			t.Fatalf("before reading = %v, want 0", got)
+		}
+
+		decode[readResult](t, read(b, conversation.ID, 2), http.StatusOK)
+		if got := e.conversation(t, a, conversation.ID).PeerLastReadSeq; got == nil || *got != 2 {
+			t.Errorf("get after the other student read = %v, want 2", got)
+		}
+		list := decode[struct{ Items []Conversation }](t, e.api.Get("/chat/conversations", a.bearer), http.StatusOK)
+		i := slices.IndexFunc(list.Items, func(c Conversation) bool { return c.ID == conversation.ID })
+		if i < 0 || list.Items[i].PeerLastReadSeq == nil || *list.Items[i].PeerLastReadSeq != 2 {
+			t.Errorf("list does not carry the read position: %+v", list.Items)
+		}
+
+		group := e.group(t, a, "Group", b)
+		if got := e.conversation(t, a, group.ID).PeerLastReadSeq; got != nil {
+			t.Errorf("group = %d, want null", *got)
+		}
+	})
+
 	t.Run("totals add up over the visible conversations only", func(t *testing.T) {
 		me := e.user(t)
 		var friends []testUser
