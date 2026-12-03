@@ -114,6 +114,19 @@ func TestCreateGroup(t *testing.T) {
 		}
 	})
 
+	t.Run("a mutual follower who takes messages only from Connections cannot be put into a group", func(t *testing.T) {
+		owner, mutual := e.user(t), e.user(t)
+		e.follow(t, owner, mutual)
+		e.follow(t, mutual, owner)
+		decode[Settings](t, e.api.Patch("/chat/settings/me", mutual.bearer, map[string]any{"whoCanMessage": WhoMatches}), http.StatusOK)
+
+		rec := e.api.Post("/chat/conversations/groups", owner.bearer, map[string]any{"name": "Friends", "memberIds": []uuid.UUID{mutual.id}})
+		expectError(t, rec, http.StatusBadRequest, "invalid_member")
+		e.connect(t, owner, mutual)
+		rec = e.api.Post("/chat/conversations/groups", owner.bearer, map[string]any{"name": "Friends", "memberIds": []uuid.UUID{mutual.id}})
+		decode[Conversation](t, rec, http.StatusCreated)
+	})
+
 	t.Run("a retry with the same key returns the group and another input is rejected", func(t *testing.T) {
 		owner, b := e.friends(t)
 		c := e.befriend(t, owner)

@@ -146,19 +146,31 @@ func (r *memberRepository) connected(ctx context.Context, viewerID uuid.UUID, us
 }
 
 func (r *memberRepository) groupable(ctx context.Context, viewerID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {
+	// A mutual follower who is not a Connection is added only when they would accept a message request from the viewer.
 	const query = `
 		SELECT p.other_id
 		FROM (
 			SELECT other_id FROM connected_pairs WHERE user_id = $1
 			UNION
-			SELECT other_id FROM mutual_follows WHERE user_id = $1
+			SELECT f.other_id
+			FROM mutual_follows f
+			JOIN public_profiles o ON o.id = f.other_id
+			JOIN public_profiles v ON v.id = $1
+			LEFT JOIN chat_settings s ON s.user_id = o.id
+			LEFT JOIN connection_preferences vp ON vp.user_id = v.id
+			LEFT JOIN connection_preferences op ON op.user_id = o.id
+			WHERE f.user_id = $1
+			  AND (COALESCE(s.who_can_message, $3) = $3 OR (s.who_can_message = $4 AND o.university_id = v.university_id))
+			  AND NOT COALESCE(
+			      vp.birth_date <= CURRENT_DATE - make_interval(years => $5)
+			      AND op.birth_date > CURRENT_DATE - make_interval(years => $5), false)
 		) p
 		JOIN public_profiles u ON u.id = p.other_id
 		WHERE p.other_id = ANY($2)
 		  AND NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = $1 AND b.other_id = p.other_id)
 		  AND NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = p.other_id)
 		ORDER BY p.other_id`
-	return scanUUIDs(ctx, r.db, "list groupable students", query, viewerID, userIDs)
+	return scanUUIDs(ctx, r.db, "list groupable students", query, viewerID, userIDs, WhoEveryone, WhoUniversity, adultAge)
 }
 
 func (r *memberRepository) delete(ctx context.Context, conversationID, userID uuid.UUID) error {
