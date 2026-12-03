@@ -16,6 +16,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/mail"
 	"github.com/Uniezz/uniezz-backend/internal/profile"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
 	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/danielgtaylor/huma/v2"
@@ -38,6 +39,7 @@ var (
 	_ chatTargets      = chat.Module{}
 	_ staffService     = auth.Module{}
 	_ mailer           = (*mail.Sender)(nil)
+	_ notifier         = push.Module{}
 )
 
 type feedTargets interface {
@@ -80,6 +82,11 @@ type mailer interface {
 	SendText(ctx context.Context, to, subject, text string) error
 }
 
+type notifier interface {
+	Notify(ctx context.Context, args push.SendArgs) error
+	Wake()
+}
+
 type limiter interface {
 	Allow(ctx context.Context, key string) error
 }
@@ -99,10 +106,11 @@ type Module struct {
 	statements *statementRepository
 	limiter    limiter
 	mail       mailer
+	push       notifier
 	runner     *jobs.Runner
 }
 
-func New(pool *pgxpool.Pool, feedModule feedTargets, profileModule profileTargets, candidates candidateTargets, studyModule studyTargets, chatModule chatTargets, staff staffService, mailSender mailer, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, feedModule feedTargets, profileModule profileTargets, candidates candidateTargets, studyModule studyTargets, chatModule chatTargets, staff staffService, mailSender mailer, pushModule notifier, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:         db,
@@ -119,6 +127,7 @@ func New(pool *pgxpool.Pool, feedModule feedTargets, profileModule profileTarget
 		statements: newStatementRepository(db),
 		limiter:    ratelimit.New(pool, "report", reportLimit, reportWindow),
 		mail:       mailSender,
+		push:       pushModule,
 		runner:     runner,
 	}
 

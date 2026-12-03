@@ -91,7 +91,7 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 
-	moderationModule, err := moderation.New(db, feedModule, profileModule, connectionsModule, studyModule, chatModule, authModule, mailModule, runner)
+	moderationModule, err := moderation.New(db, feedModule, profileModule, connectionsModule, studyModule, chatModule, authModule, mailModule, pushModule, runner)
 	if err != nil {
 		return Modules{}, err
 	}

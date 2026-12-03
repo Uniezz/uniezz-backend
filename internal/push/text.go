@@ -16,6 +16,15 @@ const (
 var tokenPattern = regexp.MustCompile(`^Expo(nent)?PushToken\[[A-Za-z0-9_-]{1,190}\]$`)
 
 var phrases = map[Event]map[string]string{
+	EventModeration: {
+		"pl": "Moderacja podjęła decyzję dotyczącą Twojego konta. Szczegóły są w e-mailu.",
+		"en": "A moderation decision was taken about your account. Check your email for details.",
+		"uk": "Модерація ухвалила рішення щодо вашого акаунта. Подробиці в електронному листі.",
+		"ru": "Модерация приняла решение по вашему аккаунту. Подробности в письме.",
+		"be": "Мадэрацыя прыняла рашэнне наконт вашага акаўнта. Падрабязнасці ў лісце.",
+		"de": "Die Moderation hat eine Entscheidung zu deinem Konto getroffen. Details stehen in der E-Mail.",
+		"es": "La moderación ha tomado una decisión sobre tu cuenta. Revisa tu correo para ver los detalles.",
+	},
 	EventMatch: {
 		"pl": "Macie dopasowanie! Przywitaj się.",
 		"en": "It's a match! Say hi.",

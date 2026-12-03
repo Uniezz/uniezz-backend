@@ -15,7 +15,9 @@ type removalHandler struct {
 }
 
 type removeContentInput struct {
-	ID uuid.UUID `path:"id" format:"uuid"`
+	ID     uuid.UUID      `path:"id" format:"uuid"`
+	Reason DecisionReason `query:"reason" required:"true" doc:"The ground of the decision, named in the statement of reasons the author gets"`
+	Note   string         `query:"note" maxLength:"2000" doc:"Optional explanation for the author; up to 500 characters after HTML is stripped" example:"Links to a paid exam answers service."`
 }
 
 var removePostOperation = auth.Authorized(huma.Operation{
@@ -26,6 +28,7 @@ var removePostOperation = auth.Authorized(huma.Operation{
 	Description:   "Deletes the post with its comments, likes and media, and marks its pending reports reviewed. Removing a post that is already gone succeeds. Moderators and admins only.",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusBadRequest},
 }, auth.RoleModerator, auth.RoleAdmin)
 
 func (h *removalHandler) removePost(ctx context.Context, in *removeContentInput) (*struct{}, error) {
@@ -34,7 +37,7 @@ func (h *removalHandler) removePost(ctx context.Context, in *removeContentInput)
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.removeContent(ctx, userID, targetPost, in.ID); err != nil {
+	if err := h.moderation.removeContent(ctx, userID, targetPost, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
@@ -48,6 +51,7 @@ var removeCommentOperation = auth.Authorized(huma.Operation{
 	Description:   "Deletes the comment, or leaves an anonymous placeholder when it still has replies, and marks its pending reports reviewed. Removing a comment that is already gone succeeds. Moderators and admins only.",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusBadRequest},
 }, auth.RoleModerator, auth.RoleAdmin)
 
 func (h *removalHandler) removeComment(ctx context.Context, in *removeContentInput) (*struct{}, error) {
@@ -56,7 +60,7 @@ func (h *removalHandler) removeComment(ctx context.Context, in *removeContentInp
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.removeContent(ctx, userID, targetComment, in.ID); err != nil {
+	if err := h.moderation.removeContent(ctx, userID, targetComment, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
@@ -70,6 +74,7 @@ var removeFileOperation = auth.Authorized(huma.Operation{
 	Description:   "Deletes the file and marks its pending reports reviewed. Removing a file that is already gone succeeds. Moderators and admins only.",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusBadRequest},
 }, auth.RoleModerator, auth.RoleAdmin)
 
 func (h *removalHandler) removeFile(ctx context.Context, in *removeContentInput) (*struct{}, error) {
@@ -78,7 +83,7 @@ func (h *removalHandler) removeFile(ctx context.Context, in *removeContentInput)
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.removeContent(ctx, userID, targetFile, in.ID); err != nil {
+	if err := h.moderation.removeContent(ctx, userID, targetFile, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
@@ -92,6 +97,7 @@ var removeCourseOperation = auth.Authorized(huma.Operation{
 	Description:   "Deletes the course with every student's files and comments on it, and marks its pending reports reviewed. Removing a course that is already gone succeeds. Admins only.",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusBadRequest},
 }, auth.RoleAdmin)
 
 func (h *removalHandler) removeCourse(ctx context.Context, in *removeContentInput) (*struct{}, error) {
@@ -100,7 +106,7 @@ func (h *removalHandler) removeCourse(ctx context.Context, in *removeContentInpu
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.removeContent(ctx, userID, targetCourse, in.ID); err != nil {
+	if err := h.moderation.removeContent(ctx, userID, targetCourse, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
@@ -114,6 +120,7 @@ var removeCourseCommentOperation = auth.Authorized(huma.Operation{
 	Description:   "Deletes the comment and marks its pending reports reviewed. Removing a comment that is already gone succeeds. Moderators and admins only.",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusBadRequest},
 }, auth.RoleModerator, auth.RoleAdmin)
 
 func (h *removalHandler) removeCourseComment(ctx context.Context, in *removeContentInput) (*struct{}, error) {
@@ -122,7 +129,7 @@ func (h *removalHandler) removeCourseComment(ctx context.Context, in *removeCont
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.removeContent(ctx, userID, targetCourseComment, in.ID); err != nil {
+	if err := h.moderation.removeContent(ctx, userID, targetCourseComment, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
@@ -136,6 +143,7 @@ var removeProfessorReviewOperation = auth.Authorized(huma.Operation{
 	Description:   "Deletes the review and marks its pending reports reviewed. Removing a review that is already gone succeeds. Moderators and admins only.",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusBadRequest},
 }, auth.RoleModerator, auth.RoleAdmin)
 
 func (h *removalHandler) removeProfessorReview(ctx context.Context, in *removeContentInput) (*struct{}, error) {
@@ -144,7 +152,7 @@ func (h *removalHandler) removeProfessorReview(ctx context.Context, in *removeCo
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.removeContent(ctx, userID, targetProfessorReview, in.ID); err != nil {
+	if err := h.moderation.removeContent(ctx, userID, targetProfessorReview, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
@@ -158,6 +166,7 @@ var removeChatMessageOperation = auth.Authorized(huma.Operation{
 	Description:   "Leaves an empty tombstone in place of the message, as a sender delete does, and marks its pending reports reviewed. Removing a message that is already deleted succeeds. Moderators and admins only.",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusBadRequest},
 }, auth.RoleModerator, auth.RoleAdmin)
 
 func (h *removalHandler) removeChatMessage(ctx context.Context, in *removeContentInput) (*struct{}, error) {
@@ -166,7 +175,7 @@ func (h *removalHandler) removeChatMessage(ctx context.Context, in *removeConten
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.removeContent(ctx, userID, targetMessage, in.ID); err != nil {
+	if err := h.moderation.removeContent(ctx, userID, targetMessage, in.ID, decision{Reason: in.Reason, Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil

@@ -8,7 +8,11 @@ import (
 	"github.com/google/uuid"
 )
 
-func (m Module) banUser(ctx context.Context, actorID, userID uuid.UUID) error {
+func (m Module) banUser(ctx context.Context, actorID, userID uuid.UUID, d decision) error {
+	d, err := d.clean()
+	if err != nil {
+		return err
+	}
 	bannedAt, err := m.staff.BannedAt(ctx, userID)
 	if errors.Is(err, auth.ErrUserNotFound) {
 		return ErrNotFound
@@ -30,25 +34,43 @@ func (m Module) banUser(ctx context.Context, actorID, userID uuid.UUID) error {
 		return err
 	}
 	err = m.tx.WithTx(ctx, func(ctx context.Context) error {
-		if err := m.actions.create(ctx, actorID, ActionBan, userID); err != nil {
+		if err := m.actions.createDecision(ctx, actorID, ActionBan, userID, d); err != nil {
 			return err
 		}
 		if bannedAt != nil {
 			return nil
 		}
-		return m.runner.Enqueue(ctx, SendStatementArgs{UserID: userID, Action: ActionBan})
+		return m.queueStatement(ctx, SendStatementArgs{UserID: userID, Action: ActionBan, Reason: d.Reason, Note: d.Note})
 	})
 	if err == nil && bannedAt == nil {
 		m.runner.Wake()
+		m.push.Wake()
 	}
 	return err
 }
 
 func (m Module) unbanUser(ctx context.Context, actorID, userID uuid.UUID) error {
+	bannedAt, err := m.staff.BannedAt(ctx, userID)
+	if err != nil && !errors.Is(err, auth.ErrUserNotFound) {
+		return err
+	}
 	if err := m.staff.Unban(ctx, userID); err != nil {
 		return err
 	}
-	return m.actions.create(ctx, actorID, ActionUnban, userID)
+	err = m.tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := m.actions.create(ctx, actorID, ActionUnban, userID); err != nil {
+			return err
+		}
+		if bannedAt == nil {
+			return nil
+		}
+		return m.queueStatement(ctx, SendStatementArgs{UserID: userID, Action: ActionUnban})
+	})
+	if err == nil && bannedAt != nil {
+		m.runner.Wake()
+		m.push.Wake()
+	}
+	return err
 }
 
 func (m Module) ban(ctx context.Context, userID uuid.UUID) (*Ban, error) {

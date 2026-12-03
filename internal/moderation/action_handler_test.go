@@ -69,8 +69,8 @@ func TestListActionsHandler(t *testing.T) {
 		t.Cleanup(func() { _, _ = e.pool.Exec(context.Background(), "DELETE FROM reports WHERE id = $1", report) })
 
 		noContent(t, http.MethodPatch, "/moderation/reports/"+report.String(), moderator, map[string]any{"status": "dismissed"})
-		noContent(t, http.MethodDelete, "/moderation/posts/"+post.String(), moderator)
-		noContent(t, http.MethodPut, "/moderation/users/"+student.id.String()+"/ban", moderator)
+		noContent(t, http.MethodDelete, "/moderation/posts/"+post.String()+"?reason=spam", moderator)
+		noContent(t, http.MethodPut, "/moderation/users/"+student.id.String()+"/ban?reason=spam", moderator)
 		noContent(t, http.MethodDelete, "/moderation/users/"+student.id.String()+"/ban", admin)
 		noContent(t, http.MethodPut, "/moderation/moderators/"+candidate.id.String(), admin)
 		noContent(t, http.MethodDelete, "/moderation/moderators/"+candidate.id.String(), admin)
@@ -91,7 +91,7 @@ func TestListActionsHandler(t *testing.T) {
 	t.Run("a refused action is not listed", func(t *testing.T) {
 		admin, moderator := e.staff(t, auth.RoleAdmin), e.staff(t, auth.RoleModerator)
 
-		expectError(t, e.api.Put("/moderation/users/"+admin.id.String()+"/ban", moderator.bearer), http.StatusConflict, "target_is_staff")
+		expectError(t, e.api.Put("/moderation/users/"+admin.id.String()+"/ban?reason=spam", moderator.bearer), http.StatusConflict, "target_is_staff")
 		if got := listed(t, admin, moderator); len(got) != 0 {
 			t.Errorf("listed = %v, want nothing", got)
 		}

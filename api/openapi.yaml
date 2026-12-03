@@ -33,6 +33,26 @@ components:
         id:
           format: uuid
           type: string
+        note:
+          description: The explanation given to the student; null when there was none
+          type:
+            - string
+            - "null"
+        reason:
+          description: The ground given for a removal or ban; null for other actions and for ones taken before grounds were recorded
+          type:
+            - string
+            - "null"
+          x-extensible-enum:
+            - spam
+            - harassment
+            - hate_speech
+            - sexual_content
+            - csae
+            - illegal_content
+            - impersonation
+            - intellectual_property
+            - other
         targetId:
           format: uuid
           type: string
@@ -59,6 +79,8 @@ components:
         - type
         - targetId
         - createdAt
+        - reason
+        - note
       type: object
     ActionResult:
       additionalProperties: false
@@ -10049,9 +10071,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            type: string
+            x-extensible-enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:
@@ -10094,9 +10150,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            type: string
+            x-extensible-enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:
@@ -10139,9 +10229,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            type: string
+            x-extensible-enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:
@@ -10183,9 +10307,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            type: string
+            x-extensible-enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:
@@ -10228,9 +10386,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            type: string
+            x-extensible-enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:
@@ -10433,9 +10625,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            type: string
+            x-extensible-enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:
@@ -10478,9 +10704,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            type: string
+            x-extensible-enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:
@@ -10703,7 +10963,7 @@ paths:
         - moderation
   /moderation/users/{id}/ban:
     delete:
-      description: The student can sign in again, and sessions from before the ban work again until they expire. Unbanning a student who is not banned succeeds.
+      description: The student can sign in again, sessions from before the ban work again until they expire, and the student is told by email. Unbanning a student who is not banned succeeds and tells nobody.
       operationId: unbanUser
       parameters:
         - in: path
@@ -10810,9 +11070,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the ban, named in the statement of reasons the student gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the ban, named in the statement of reasons the student gets
+            type: string
+            x-extensible-enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+        - description: Optional explanation for the student; up to 500 characters after HTML is stripped
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the student; up to 500 characters after HTML is stripped
+            examples:
+              - Repeated insults in chats after a warning.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:

@@ -27,6 +27,7 @@ const (
 	EventCourseComment Event = "course_comment"
 	EventReferral      Event = "referral"
 	EventRead          Event = "read"
+	EventModeration    Event = "moderation"
 )
 
 type SendArgs struct {
@@ -114,6 +115,8 @@ func message(args SendArgs, name *string, t targetRow) expoMessage {
 		body = fmt.Sprintf(phrase(args.Event, t.Language), args.Emoji, orPhoto(args.Preview))
 	case EventGroupAdded:
 		body = fmt.Sprintf(phrase(args.Event, t.Language), actor)
+	case EventModeration:
+		title, body = fallbackTitle, phrase(args.Event, t.Language)
 	default:
 		data["userId"] = args.ActorID.String()
 		if args.Others > 0 {

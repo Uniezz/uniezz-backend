@@ -13,7 +13,7 @@ func TestBanHandlers(t *testing.T) {
 	e := newTestEnv(t)
 	ctx := context.Background()
 
-	path := func(id uuid.UUID) string { return "/moderation/users/" + id.String() + "/ban" }
+	path := func(id uuid.UUID) string { return "/moderation/users/" + id.String() + "/ban?reason=spam" }
 	expectNoContent := func(t *testing.T, method, p string, caller testUser) {
 		t.Helper()
 		if rec := e.api.Do(method, p, caller.bearer); rec.Code != http.StatusNoContent {

@@ -160,6 +160,19 @@ func TestSendEvents(t *testing.T) {
 		}
 	})
 
+	t.Run("a moderation decision comes from Uniezz in the student's language", func(t *testing.T) {
+		student := e.user(t, "en")
+		token := newToken()
+		e.register(t, student, token)
+		if err := e.module.send(ctx, SendArgs{Event: EventModeration, RecipientIDs: []uuid.UUID{student.id}}); err != nil {
+			t.Fatal(err)
+		}
+		got := e.expo.to(token)
+		if len(got) != 1 || got[0].Title != fallbackTitle || got[0].Body != phrases[EventModeration]["en"] {
+			t.Errorf("messages = %+v", got)
+		}
+	})
+
 	t.Run("a turned off category stops only its own pushes", func(t *testing.T) {
 		actor, recipient := e.user(t, "pl"), e.user(t, "pl")
 		token := newToken()
