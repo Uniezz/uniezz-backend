@@ -119,7 +119,7 @@ func (m Module) addMembers(ctx context.Context, userID uuid.UUID, c addChange) (
 			return nil
 		}
 
-		connected, err := m.members.connected(ctx, userID, fresh)
+		connected, err := m.members.groupable(ctx, userID, fresh)
 		if err != nil {
 			return err
 		}

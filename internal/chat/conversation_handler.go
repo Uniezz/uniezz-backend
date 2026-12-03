@@ -121,7 +121,7 @@ func (h *conversationHandler) openDirectConversation(ctx context.Context, in *op
 
 type groupRequest struct {
 	Name      string      `json:"name" maxLength:"400" doc:"1–80 characters after HTML is stripped" example:"Informatyka rok 2"`
-	MemberIDs []uuid.UUID `json:"memberIds" minItems:"1" maxItems:"49" uniqueItems:"true" doc:"Students to add, each one of your Connections you have not blocked"`
+	MemberIDs []uuid.UUID `json:"memberIds" minItems:"1" maxItems:"49" uniqueItems:"true" doc:"Students to add, each one of your Connections or students you and they follow, not blocked"`
 }
 
 type createGroupConversationInput struct {

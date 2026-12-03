@@ -145,6 +145,22 @@ func (r *memberRepository) connected(ctx context.Context, viewerID uuid.UUID, us
 	return scanUUIDs(ctx, r.db, "list connected students", query, viewerID, userIDs)
 }
 
+func (r *memberRepository) groupable(ctx context.Context, viewerID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {
+	const query = `
+		SELECT p.other_id
+		FROM (
+			SELECT other_id FROM connected_pairs WHERE user_id = $1
+			UNION
+			SELECT other_id FROM mutual_follows WHERE user_id = $1
+		) p
+		JOIN public_profiles u ON u.id = p.other_id
+		WHERE p.other_id = ANY($2)
+		  AND NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = $1 AND b.other_id = p.other_id)
+		  AND NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = p.other_id)
+		ORDER BY p.other_id`
+	return scanUUIDs(ctx, r.db, "list groupable students", query, viewerID, userIDs)
+}
+
 func (r *memberRepository) delete(ctx context.Context, conversationID, userID uuid.UUID) error {
 	const query = `DELETE FROM chat_members WHERE conversation_id = $1 AND user_id = $2`
 	result, err := r.db.Conn(ctx).Exec(ctx, query, conversationID, userID)

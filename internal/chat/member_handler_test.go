@@ -88,6 +88,32 @@ func TestCreateGroup(t *testing.T) {
 		expectError(t, create("  ", friend.id), http.StatusBadRequest, "invalid_input")
 	})
 
+	t.Run("mutual followers can be put into a group, one-way followers cannot", func(t *testing.T) {
+		owner, mutual, following, follower := e.user(t), e.user(t), e.user(t), e.user(t)
+		e.follow(t, owner, mutual)
+		e.follow(t, mutual, owner)
+		e.follow(t, owner, following)
+		e.follow(t, follower, owner)
+		create := func(ids ...uuid.UUID) *httptest.ResponseRecorder {
+			return e.api.Post("/chat/conversations/groups", owner.bearer, map[string]any{"name": "Friends", "memberIds": ids})
+		}
+
+		expectError(t, create(following.id), http.StatusBadRequest, "invalid_member")
+		expectError(t, create(follower.id), http.StatusBadRequest, "invalid_member")
+		group := decode[Conversation](t, create(mutual.id), http.StatusCreated)
+
+		later := e.user(t)
+		e.follow(t, owner, later)
+		add := func(u testUser) *httptest.ResponseRecorder {
+			return e.api.Post("/chat/conversations/"+group.ID.String()+"/members", owner.bearer, map[string]any{"userIds": []uuid.UUID{u.id}})
+		}
+		expectError(t, add(later), http.StatusBadRequest, "invalid_member")
+		e.follow(t, later, owner)
+		if rec := add(later); rec.Code != http.StatusCreated {
+			t.Errorf("add a mutual follower = %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
 	t.Run("a retry with the same key returns the group and another input is rejected", func(t *testing.T) {
 		owner, b := e.friends(t)
 		c := e.befriend(t, owner)

@@ -105,7 +105,7 @@ components:
       additionalProperties: false
       properties:
         userIds:
-          description: Students to add, each one of your own Connections you have not blocked; members already in the group are skipped
+          description: Students to add, each one of your own Connections or students you and they follow, not blocked; members already in the group are skipped
           items:
             type: string
           maxItems: 49
@@ -1686,7 +1686,7 @@ components:
       additionalProperties: false
       properties:
         memberIds:
-          description: Students to add, each one of your Connections you have not blocked
+          description: Students to add, each one of your Connections or students you and they follow, not blocked
           items:
             type: string
           maxItems: 49
@@ -5930,7 +5930,7 @@ paths:
       tags:
         - chat
     post:
-      description: Any member may add their own Connections. A group holds at most 50 members.
+      description: Any member may add their own Connections and students they follow who follow them back. A group holds at most 50 members.
       operationId: addChatMembers
       parameters:
         - in: path

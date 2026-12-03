@@ -12,7 +12,7 @@ var (
 	ErrInvalidInput      = errors.New("invalid input")
 	ErrContentNotAllowed = errors.New("content not allowed")
 	ErrForbidden         = errors.New("only the group owner may do this")
-	ErrInvalidMember     = errors.New("members must be your own unblocked connections")
+	ErrInvalidMember     = errors.New("members must be your own unblocked connections or mutual followers")
 	ErrGroupFull         = errors.New("the group is full")
 	ErrInvalidMedia      = errors.New("attachment is missing, not owned by the user or not uploaded")
 	ErrKeyReused         = errors.New("idempotency key was used with a different request")

@@ -243,7 +243,7 @@ func (m Module) createGroup(ctx context.Context, creatorID uuid.UUID, c groupCha
 		return nil, false, err
 	}
 
-	connected, err := m.members.connected(ctx, creatorID, memberIDs)
+	connected, err := m.members.groupable(ctx, creatorID, memberIDs)
 	if err != nil {
 		return nil, false, err
 	}

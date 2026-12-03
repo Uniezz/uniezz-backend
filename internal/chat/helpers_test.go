@@ -223,6 +223,16 @@ func (e *testEnv) disconnect(a, b testUser) {
 		"DELETE FROM connections WHERE user_low = LEAST($1::uuid, $2::uuid) AND user_high = GREATEST($1::uuid, $2::uuid)", a.id, b.id)
 }
 
+func (e *testEnv) follow(t *testing.T, follower, followed testUser) {
+	t.Helper()
+	if _, err := e.pool.Exec(context.Background(), "INSERT INTO profile_follows (follower_id, followed_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", follower.id, followed.id); err != nil {
+		t.Fatalf("follow: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = e.pool.Exec(context.Background(), "DELETE FROM profile_follows WHERE follower_id = $1 AND followed_id = $2", follower.id, followed.id)
+	})
+}
+
 func (e *testEnv) block(t *testing.T, blocker, blocked testUser) {
 	t.Helper()
 	if _, err := e.pool.Exec(context.Background(), "INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", blocker.id, blocked.id); err != nil {
