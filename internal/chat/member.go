@@ -6,12 +6,21 @@ import (
 
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/push"
+	"github.com/Uniezz/uniezz-backend/internal/text"
 	"github.com/google/uuid"
 )
 
 type memberQuery struct {
 	ViewerID       uuid.UUID
 	ConversationID uuid.UUID
+	Cursor         string
+	Limit          int
+}
+
+type candidateQuery struct {
+	ViewerID       uuid.UUID
+	ConversationID uuid.UUID
+	Search         string
 	Cursor         string
 	Limit          int
 }
@@ -63,6 +72,52 @@ func (m Module) listMembers(ctx context.Context, q memberQuery) ([]Member, *stri
 	items, err := m.memberViews(ctx, rows)
 	if err != nil {
 		return nil, nil, err
+	}
+	return items, next, nil
+}
+
+func (m Module) listCandidates(ctx context.Context, q candidateQuery) ([]Student, *string, error) {
+	words, err := text.SearchWords(q.Search)
+	if err != nil {
+		return nil, nil, ErrInvalidInput
+	}
+	if q.ConversationID != uuid.Nil {
+		a, err := m.conversations.access(ctx, q.ViewerID, q.ConversationID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := a.groupOnly(); err != nil {
+			return nil, nil, err
+		}
+	}
+
+	filter := candidateFilter{ViewerID: q.ViewerID, ConversationID: q.ConversationID, Words: words, Limit: q.Limit + 1}
+	if q.Cursor != "" {
+		var after candidateCursor
+		if err := httpapi.DecodeCursor(q.Cursor, &after); err != nil {
+			return nil, nil, err
+		}
+		filter.After = &after
+	}
+
+	ids, err := m.members.listCandidates(ctx, filter)
+	if err != nil {
+		return nil, nil, err
+	}
+	ids, next, err := httpapi.Page(ids, q.Limit, func(last uuid.UUID) any {
+		return candidateCursor{ID: last}
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+
+	students, err := m.studentMap(ctx, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	items := make([]Student, 0, len(ids))
+	for _, id := range ids {
+		items = append(items, studentOf(students, &id))
 	}
 	return items, next, nil
 }
