@@ -59,24 +59,27 @@ type Presence struct {
 }
 
 type Conversation struct {
-	ID              uuid.UUID `json:"id" format:"uuid"`
-	Kind            Kind      `json:"kind" enum:"direct,group"`
-	Name            *string   `json:"name" nullable:"true" doc:"Null for direct conversations"`
-	LastSeq         int64     `json:"lastSeq" doc:"Position of the newest message"`
-	ChangeSeq       int64     `json:"changeSeq" doc:"Sync cursor: pass the highest value you hold as changedAfter to list what changed since"`
-	LastReadSeq     int64     `json:"lastReadSeq"`
-	PeerLastReadSeq *int64    `json:"peerLastReadSeq" nullable:"true" doc:"Newest position the other student of a direct conversation has read; read.updated events keep it current. Null for groups and when the other student deleted their account"`
-	UnreadCount     int       `json:"unreadCount"`
-	ClearedSeq      int64     `json:"clearedSeq" doc:"The viewer deleted the messages up to this position for themselves; drop them from the cache. 0 when never"`
-	LastMessage     *Message  `json:"lastMessage,omitempty" doc:"Newest message the viewer may see; omitted when there is none"`
-	Peer            *Student  `json:"peer,omitempty" doc:"The other student of a direct conversation; omitted for groups"`
-	Presence        *Presence `json:"presence,omitempty" doc:"Whether the other student of a direct conversation is online; omitted for groups. presence.updated events on the stream keep it current"`
-	MemberCount     *int      `json:"memberCount" nullable:"true" doc:"Null for direct conversations"`
-	MyRole          *Role     `json:"myRole" nullable:"true" enum:"owner,member" doc:"Null for direct conversations"`
-	Origin          *Origin   `json:"origin" nullable:"true" enum:"match,request" doc:"How the direct conversation began; request stays even after the students match. Null for groups"`
-	Status          *Status   `json:"status" nullable:"true" enum:"pending,approved" doc:"pending until the recipient accepts or replies; a declined request still shows pending to its sender. Null for groups"`
-	Incoming        *bool     `json:"incoming" nullable:"true" doc:"true when the other student started the direct conversation. Null for groups"`
-	CreatedAt       time.Time `json:"createdAt"`
+	ID              uuid.UUID  `json:"id" format:"uuid"`
+	Kind            Kind       `json:"kind" enum:"direct,group"`
+	Name            *string    `json:"name" nullable:"true" doc:"Null for direct conversations"`
+	LastSeq         int64      `json:"lastSeq" doc:"Position of the newest message"`
+	ChangeSeq       int64      `json:"changeSeq" doc:"Sync cursor: pass the highest value you hold as changedAfter to list what changed since"`
+	LastReadSeq     int64      `json:"lastReadSeq"`
+	PeerLastReadSeq *int64     `json:"peerLastReadSeq" nullable:"true" doc:"Newest position the other student of a direct conversation has read; read.updated events keep it current. Null for groups and when the other student deleted their account"`
+	UnreadCount     int        `json:"unreadCount"`
+	Pinned          bool       `json:"pinned" doc:"The caller pinned the conversation; pinned conversations come first in the caller's list"`
+	Muted           bool       `json:"muted" doc:"The caller muted the conversation: its messages send the caller no push, but still count as unread"`
+	MutedUntil      *time.Time `json:"mutedUntil" nullable:"true" doc:"When the caller's mute ends; null when not muted or muted until unmuted"`
+	ClearedSeq      int64      `json:"clearedSeq" doc:"The viewer deleted the messages up to this position for themselves; drop them from the cache. 0 when never"`
+	LastMessage     *Message   `json:"lastMessage,omitempty" doc:"Newest message the viewer may see; omitted when there is none"`
+	Peer            *Student   `json:"peer,omitempty" doc:"The other student of a direct conversation; omitted for groups"`
+	Presence        *Presence  `json:"presence,omitempty" doc:"Whether the other student of a direct conversation is online; omitted for groups. presence.updated events on the stream keep it current"`
+	MemberCount     *int       `json:"memberCount" nullable:"true" doc:"Null for direct conversations"`
+	MyRole          *Role      `json:"myRole" nullable:"true" enum:"owner,member" doc:"Null for direct conversations"`
+	Origin          *Origin    `json:"origin" nullable:"true" enum:"match,request" doc:"How the direct conversation began; request stays even after the students match. Null for groups"`
+	Status          *Status    `json:"status" nullable:"true" enum:"pending,approved" doc:"pending until the recipient accepts or replies; a declined request still shows pending to its sender. Null for groups"`
+	Incoming        *bool      `json:"incoming" nullable:"true" doc:"true when the other student started the direct conversation. Null for groups"`
+	CreatedAt       time.Time  `json:"createdAt"`
 }
 
 type openDirectConversationInput struct {
@@ -267,6 +270,47 @@ func (h *conversationHandler) updateConversation(ctx context.Context, in *update
 		return nil, errorResponses.Error(err)
 	}
 	return &updateChatConversationOutput{Body: *conversation}, nil
+}
+
+type updateMyChatConversationInput struct {
+	ID   uuid.UUID `path:"id" format:"uuid"`
+	Body struct {
+		Pinned     *bool      `json:"pinned,omitempty" doc:"true pins the conversation at the top of the caller's list, at most 3 at a time; false unpins it"`
+		Muted      *bool      `json:"muted,omitempty" doc:"true stops pushes for its messages, false turns them back on"`
+		MutedUntil *time.Time `json:"mutedUntil,omitempty" doc:"With muted true, the time pushes come back by themselves; must be in the future. Left out, the mute lasts until unmuted"`
+	}
+}
+
+type updateMyChatConversationOutput struct {
+	Body Conversation
+}
+
+var updateMyChatConversationOperation = auth.Authenticated(huma.Operation{
+	OperationID: "updateMyChatConversation",
+	Method:      http.MethodPatch,
+	Path:        "/chat/conversations/{id}/me",
+	Summary:     "Pin or mute a direct or group conversation for the caller",
+	Description: "Changes only the caller's own view: other members see nothing. Pinning a 4th conversation answers 409 pin_limit_reached; sending the current value again changes nothing.",
+	Tags:        []string{"chat"},
+	Errors:      []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict},
+})
+
+func (h *conversationHandler) updateMyConversation(ctx context.Context, in *updateMyChatConversationInput) (*updateMyChatConversationOutput, error) {
+	userID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	conversation, err := h.chat.updateMyConversation(ctx, userID, myConversationChange{
+		ConversationID: in.ID,
+		Pinned:         in.Body.Pinned,
+		Muted:          in.Body.Muted,
+		MutedUntil:     in.Body.MutedUntil,
+	})
+	if err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return &updateMyChatConversationOutput{Body: *conversation}, nil
 }
 
 type deleteChatConversationInput struct {

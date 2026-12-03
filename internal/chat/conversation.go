@@ -56,7 +56,7 @@ func (m Module) listConversations(ctx context.Context, q conversationQuery) ([]C
 		return nil, nil, err
 	}
 	rows, next, err := httpapi.Page(rows, q.Limit, func(last conversationRow) any {
-		return conversationCursor{SortAt: last.SortAt, ID: last.ID}
+		return conversationCursor{Pinned: last.Pinned, SortAt: last.SortAt, ID: last.ID}
 	})
 	if err != nil {
 		return nil, nil, err
@@ -110,6 +110,9 @@ func (m Module) conversationViews(ctx context.Context, viewerID uuid.UUID, rows 
 			ChangeSeq:       row.ChangeSeq,
 			LastReadSeq:     row.LastReadSeq,
 			PeerLastReadSeq: row.PeerLastReadSeq,
+			Pinned:          row.Pinned,
+			Muted:           row.Muted,
+			MutedUntil:      row.MutedUntil,
 			UnreadCount:     row.UnreadCount,
 			ClearedSeq:      row.ClearedSeq,
 			CreatedAt:       row.CreatedAt,

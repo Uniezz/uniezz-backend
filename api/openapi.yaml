@@ -646,6 +646,15 @@ components:
           type:
             - integer
             - "null"
+        muted:
+          description: "The caller muted the conversation: its messages send the caller no push, but still count as unread"
+          type: boolean
+        mutedUntil:
+          description: When the caller's mute ends; null when not muted or muted until unmuted
+          format: date-time
+          type:
+            - string
+            - "null"
         myRole:
           description: Null for direct conversations
           enum:
@@ -676,6 +685,9 @@ components:
           type:
             - integer
             - "null"
+        pinned:
+          description: The caller pinned the conversation; pinned conversations come first in the caller's list
+          type: boolean
         presence:
           $ref: "#/components/schemas/Presence"
           description: Whether the other student of a direct conversation is online; omitted for groups. presence.updated events on the stream keep it current
@@ -699,6 +711,9 @@ components:
         - lastReadSeq
         - peerLastReadSeq
         - unreadCount
+        - pinned
+        - muted
+        - mutedUntil
         - clearedSeq
         - memberCount
         - myRole
@@ -4885,6 +4900,20 @@ components:
         - onboardedAt
         - createdAt
       type: object
+    UpdateMyChatConversationInputBody:
+      additionalProperties: false
+      properties:
+        muted:
+          description: true stops pushes for its messages, false turns them back on
+          type: boolean
+        mutedUntil:
+          description: With muted true, the time pushes come back by themselves; must be in the future. Left out, the mute lasts until unmuted
+          format: date-time
+          type: string
+        pinned:
+          description: true pins the conversation at the top of the caller's list, at most 3 at a time; false unpins it
+          type: boolean
+      type: object
     UpdateMyChatSettingsInputBody:
       additionalProperties: false
       properties:
@@ -5878,6 +5907,71 @@ paths:
       security:
         - bearer: []
       summary: Rename a group conversation
+      tags:
+        - chat
+  /chat/conversations/{id}/me:
+    patch:
+      description: "Changes only the caller's own view: other members see nothing. Pinning a 4th conversation answers 409 pin_limit_reached; sending the current value again changes nothing."
+      operationId: updateMyChatConversation
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMyChatConversationInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Pin or mute a direct or group conversation for the caller
       tags:
         - chat
   /chat/conversations/{id}/members:

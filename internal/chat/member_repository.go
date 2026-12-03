@@ -276,6 +276,57 @@ func (r *memberRepository) unreadTotals(ctx context.Context, viewerID uuid.UUID)
 	return total, conversations, nil
 }
 
+func (r *memberRepository) lockMemberships(ctx context.Context, userID uuid.UUID) error {
+	const query = `SELECT conversation_id FROM chat_members WHERE user_id = $1 ORDER BY conversation_id FOR NO KEY UPDATE`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, userID)
+	if err != nil {
+		return fmt.Errorf("lock memberships: %w", err)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("lock memberships: %w", err)
+	}
+	return nil
+}
+
+func (r *memberRepository) countOtherPinned(ctx context.Context, userID, conversationID uuid.UUID) (int, error) {
+	const query = `SELECT COUNT(*) FROM chat_members WHERE user_id = $1 AND conversation_id <> $2 AND pinned_at IS NOT NULL`
+	var n int
+	if err := r.db.Conn(ctx).QueryRow(ctx, query, userID, conversationID).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count pinned conversations: %w", err)
+	}
+	return n, nil
+}
+
+func (r *memberRepository) setPinned(ctx context.Context, conversationID, userID uuid.UUID, pinned bool) error {
+	const query = `
+		UPDATE chat_members SET pinned_at = CASE WHEN $3 THEN NOW() END
+		WHERE conversation_id = $1 AND user_id = $2 AND (pinned_at IS NOT NULL) <> $3`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, conversationID, userID, pinned); err != nil {
+		return fmt.Errorf("set pinned: %w", err)
+	}
+	return nil
+}
+
+func (r *memberRepository) setMuted(ctx context.Context, conversationID, userID uuid.UUID, muted bool, until *time.Time) (bool, error) {
+	const query = `
+		UPDATE chat_members SET muted = $3, muted_until = $4
+		WHERE conversation_id = $1 AND user_id = $2 AND ($4::timestamptz IS NULL OR $4 > NOW())`
+	result, err := r.db.Conn(ctx).Exec(ctx, query, conversationID, userID, muted, until)
+	if err != nil {
+		return false, fmt.Errorf("set muted: %w", err)
+	}
+	return result.RowsAffected() > 0, nil
+}
+
+func (r *memberRepository) muted(ctx context.Context, conversationID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {
+	const query = `
+		SELECT user_id FROM chat_members
+		WHERE conversation_id = $1 AND user_id = ANY($2) AND muted AND (muted_until IS NULL OR muted_until > NOW())
+		ORDER BY user_id`
+	return scanUUIDs(ctx, r.db, "list muted members", query, conversationID, userIDs)
+}
+
 func (r *memberRepository) withEarlierUnread(ctx context.Context, conversationID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {
 	const query = `
 		SELECT user_id FROM chat_members

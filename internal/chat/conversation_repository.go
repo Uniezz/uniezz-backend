@@ -40,9 +40,13 @@ type conversationRow struct {
 	Connected       bool
 	ClearedSeq      int64
 	PeerLastReadSeq *int64
+	Pinned          bool
+	Muted           bool
+	MutedUntil      *time.Time
 }
 
 type conversationCursor struct {
+	Pinned bool      `json:"p,omitempty"`
 	SortAt time.Time `json:"t"`
 	ID     uuid.UUID `json:"i"`
 }
@@ -109,7 +113,10 @@ const conversationSelect = `
 			AND p.other_id = CASE WHEN c.direct_user_low = $1 THEN c.direct_user_high ELSE c.direct_user_low END),
 		COALESCE(m.cleared_seq, 0),
 		(SELECT p.last_read_seq FROM chat_members p
-			WHERE c.direct_user_low IS NOT NULL AND p.conversation_id = c.id AND p.user_id <> $1)
+			WHERE c.direct_user_low IS NOT NULL AND p.conversation_id = c.id AND p.user_id <> $1),
+		m.pinned_at IS NOT NULL,
+		m.muted AND (m.muted_until IS NULL OR m.muted_until > NOW()),
+		CASE WHEN m.muted_until > NOW() THEN m.muted_until END
 	FROM chat_conversations c
 	JOIN chat_members m ON m.conversation_id = c.id AND m.user_id = $1`
 
@@ -117,7 +124,8 @@ func scanConversation(row pgx.Row) (*conversationRow, error) {
 	var c conversationRow
 	err := row.Scan(&c.ID, &c.Kind, &c.Name, &c.PeerID, &c.LastSeq, &c.ChangeSeq, &c.LastMessageAt, &c.CreatedAt,
 		&c.MyRole, &c.LastReadSeq, &c.UnreadCount, &c.MemberCount, &c.SortAt,
-		&c.Status, &c.Origin, &c.StartedBy, &c.Connected, &c.ClearedSeq, &c.PeerLastReadSeq)
+		&c.Status, &c.Origin, &c.StartedBy, &c.Connected, &c.ClearedSeq, &c.PeerLastReadSeq,
+		&c.Pinned, &c.Muted, &c.MutedUntil)
 	if err != nil {
 		return nil, err
 	}
@@ -152,11 +160,12 @@ func (r *conversationRepository) list(ctx context.Context, f conversationFilter)
 	}
 	where += " AND (m.cleared_seq IS NULL OR c.last_seq > m.cleared_seq)"
 	if f.After != nil {
-		where += " AND (COALESCE(c.last_message_at, c.created_at), c.id) < (" + arg(f.After.SortAt) + ", " + arg(f.After.ID) + ")"
+		where += " AND (m.pinned_at IS NOT NULL, COALESCE(c.last_message_at, c.created_at), c.id) < (" +
+			arg(f.After.Pinned) + ", " + arg(f.After.SortAt) + ", " + arg(f.After.ID) + ")"
 	}
 	query := conversationSelect + `
 	WHERE ` + where + `
-	ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.id DESC
+	ORDER BY m.pinned_at IS NOT NULL DESC, COALESCE(c.last_message_at, c.created_at) DESC, c.id DESC
 	LIMIT ` + arg(f.Limit)
 
 	rows, err := r.db.Conn(ctx).Query(ctx, query, args...)
