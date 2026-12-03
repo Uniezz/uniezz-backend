@@ -27,6 +27,9 @@ func (m Module) removeMessage(ctx context.Context, id uuid.UUID) (*messageRow, e
 			return err
 		}
 		var err error
+		if row, err = m.messages.get(ctx, id); err != nil {
+			return err
+		}
 		released, notes, err = m.tombstone(ctx, id, nil)
 		return err
 	})
