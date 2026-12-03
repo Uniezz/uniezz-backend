@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
@@ -148,6 +149,27 @@ func TestStatements(t *testing.T) {
 		sent := *e.mail.sent
 		if text := sent[len(sent)-1].text; !strings.Contains(text, "lifted the ban on your account") {
 			t.Errorf("unban statement = %s", text)
+		}
+	})
+
+	t.Run("two lifts of one ban at once tell the student once", func(t *testing.T) {
+		moderator, admin, student := e.staff(t, auth.RoleModerator), e.staff(t, auth.RoleAdmin), e.user(t)
+		ban := "/moderation/users/" + student.id.String() + "/ban"
+		if rec := e.api.Put(ban+"?reason=spam", moderator.bearer); rec.Code != http.StatusNoContent {
+			t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+		}
+
+		var wg sync.WaitGroup
+		for range 2 {
+			wg.Go(func() {
+				if rec := e.api.Delete(ban, admin.bearer); rec.Code != http.StatusNoContent {
+					t.Errorf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+				}
+			})
+		}
+		wg.Wait()
+		if got := statements(t, student.id); !slices.Equal(got, []ActionType{ActionBan, ActionUnban}) {
+			t.Errorf("statements = %v, want [ban unban]", got)
 		}
 	})
 

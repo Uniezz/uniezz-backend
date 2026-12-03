@@ -7,18 +7,18 @@ import (
 	"github.com/google/uuid"
 )
 
-func (m Module) Ban(ctx context.Context, userID uuid.UUID) error {
-	staff, err := m.bans.ban(ctx, userID)
+func (m Module) Ban(ctx context.Context, userID uuid.UUID) (bool, error) {
+	staff, banned, err := m.bans.ban(ctx, userID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if staff {
-		return ErrStaff
+		return false, ErrStaff
 	}
-	return nil
+	return banned, nil
 }
 
-func (m Module) Unban(ctx context.Context, userID uuid.UUID) error {
+func (m Module) Unban(ctx context.Context, userID uuid.UUID) (bool, error) {
 	return m.bans.unban(ctx, userID)
 }
 

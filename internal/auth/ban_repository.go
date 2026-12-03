@@ -19,7 +19,7 @@ func newBanRepository(db database.DB) *banRepository {
 	return &banRepository{db: db}
 }
 
-func (r *banRepository) ban(ctx context.Context, userID uuid.UUID) (bool, error) {
+func (r *banRepository) ban(ctx context.Context, userID uuid.UUID) (staff, banned bool, err error) {
 	// The lock orders a ban against a role granted at the same time, so staff
 	// are never banned.
 	const query = `
@@ -32,25 +32,26 @@ func (r *banRepository) ban(ctx context.Context, userID uuid.UUID) (bool, error)
 		banned AS (
 			UPDATE users SET banned_at = NOW()
 			WHERE id IN (SELECT id FROM target WHERE NOT staff) AND banned_at IS NULL
+			RETURNING id
 		)
-		SELECT staff FROM target`
-	var staff bool
-	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&staff)
+		SELECT staff, EXISTS (SELECT 1 FROM banned) FROM target`
+	err = r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&staff, &banned)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, ErrUserNotFound
+		return false, false, ErrUserNotFound
 	}
 	if err != nil {
-		return false, fmt.Errorf("ban user: %w", err)
+		return false, false, fmt.Errorf("ban user: %w", err)
 	}
-	return staff, nil
+	return staff, banned, nil
 }
 
-func (r *banRepository) unban(ctx context.Context, userID uuid.UUID) error {
-	const query = `UPDATE users SET banned_at = NULL WHERE id = $1`
-	if _, err := r.db.Conn(ctx).Exec(ctx, query, userID); err != nil {
-		return fmt.Errorf("unban user: %w", err)
+func (r *banRepository) unban(ctx context.Context, userID uuid.UUID) (bool, error) {
+	const query = `UPDATE users SET banned_at = NULL WHERE id = $1 AND banned_at IS NOT NULL`
+	result, err := r.db.Conn(ctx).Exec(ctx, query, userID)
+	if err != nil {
+		return false, fmt.Errorf("unban user: %w", err)
 	}
-	return nil
+	return result.RowsAffected() > 0, nil
 }
 
 func (r *banRepository) bannedAt(ctx context.Context, userID uuid.UUID) (*time.Time, error) {

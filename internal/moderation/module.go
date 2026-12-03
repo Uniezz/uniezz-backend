@@ -73,8 +73,8 @@ type chatTargets interface {
 type staffService interface {
 	GrantRole(ctx context.Context, userID uuid.UUID, role auth.Role) error
 	RevokeRole(ctx context.Context, userID uuid.UUID, role auth.Role) error
-	Ban(ctx context.Context, userID uuid.UUID) error
-	Unban(ctx context.Context, userID uuid.UUID) error
+	Ban(ctx context.Context, userID uuid.UUID) (bool, error)
+	Unban(ctx context.Context, userID uuid.UUID) (bool, error)
 	BannedAt(ctx context.Context, userID uuid.UUID) (*time.Time, error)
 }
 
