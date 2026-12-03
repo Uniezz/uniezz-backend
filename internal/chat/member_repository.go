@@ -184,26 +184,30 @@ func groupableSelect(arg func(any) string, viewer string) string {
 }
 
 func (r *memberRepository) groupable(ctx context.Context, viewerID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {
-	args := database.Args{viewerID}
-	query := groupableSelect(args.Add, "$1") + `
+	var args database.Args
+	query := groupableSelect(args.Add, args.Add(viewerID)) + `
 		  AND p.other_id = ANY(` + args.Add(userIDs) + `)
 		ORDER BY p.other_id`
 	return scanUUIDs(ctx, r.db, "list groupable students", query, args...)
 }
 
 func (r *memberRepository) listCandidates(ctx context.Context, f candidateFilter) ([]uuid.UUID, error) {
-	args := database.Args{f.ViewerID}
+	var args database.Args
 	arg := args.Add
 
-	query := groupableSelect(arg, "$1")
+	query := groupableSelect(arg, arg(f.ViewerID))
+	var where []string
 	for _, word := range f.Words {
-		query += " AND u.name_search LIKE " + database.SearchPattern(arg(word))
+		where = append(where, "u.name_search LIKE "+database.SearchPattern(arg(word)))
 	}
 	if f.ConversationID != uuid.Nil {
-		query += " AND NOT EXISTS (SELECT 1 FROM chat_members m WHERE m.conversation_id = " + arg(f.ConversationID) + " AND m.user_id = p.other_id)"
+		where = append(where, "NOT EXISTS (SELECT 1 FROM chat_members m WHERE m.conversation_id = "+arg(f.ConversationID)+" AND m.user_id = p.other_id)")
 	}
 	if f.After != nil {
-		query += " AND p.other_id > " + arg(f.After.ID)
+		where = append(where, "p.other_id > "+arg(f.After.ID))
+	}
+	if len(where) > 0 {
+		query += " AND " + joinAnd(where)
 	}
 	query += `
 		ORDER BY p.other_id

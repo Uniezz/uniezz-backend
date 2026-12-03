@@ -117,7 +117,9 @@ func (m Module) listCandidates(ctx context.Context, q candidateQuery) ([]Student
 	}
 	items := make([]Student, 0, len(ids))
 	for _, id := range ids {
-		items = append(items, studentOf(students, &id))
+		if s, ok := students[id]; ok {
+			items = append(items, s)
+		}
 	}
 	return items, next, nil
 }
