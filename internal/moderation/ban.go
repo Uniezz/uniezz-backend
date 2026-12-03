@@ -40,11 +40,11 @@ func (m Module) banUser(ctx context.Context, actorID, userID uuid.UUID, d decisi
 		if bannedAt != nil {
 			return nil
 		}
-		return m.queueStatement(ctx, SendStatementArgs{UserID: userID, Action: ActionBan, Reason: d.Reason, Note: d.Note})
+		// No push: a banned student has no active session to receive it.
+		return m.runner.Enqueue(ctx, SendStatementArgs{UserID: userID, Action: ActionBan, Reason: d.Reason, Note: d.Note})
 	})
 	if err == nil && bannedAt == nil {
 		m.runner.Wake()
-		m.push.Wake()
 	}
 	return err
 }

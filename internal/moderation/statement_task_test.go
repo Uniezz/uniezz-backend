@@ -39,7 +39,7 @@ func TestStatements(t *testing.T) {
 		return got
 	}
 
-	t.Run("banning a student twice queues one statement", func(t *testing.T) {
+	t.Run("banning a student twice queues one statement and no push", func(t *testing.T) {
 		moderator, student := e.staff(t, auth.RoleModerator), e.user(t)
 		for range 2 {
 			if rec := e.api.Put("/moderation/users/"+student.id.String()+"/ban?reason=spam", moderator.bearer); rec.Code != http.StatusNoContent {
@@ -48,6 +48,9 @@ func TestStatements(t *testing.T) {
 		}
 		if got := statements(t, student.id); len(got) != 1 || got[0] != ActionBan {
 			t.Errorf("statements = %v, want [ban]", got)
+		}
+		if n := e.push.to(student.id); n != 0 {
+			t.Errorf("moderation pushes = %d, want 0", n)
 		}
 	})
 
