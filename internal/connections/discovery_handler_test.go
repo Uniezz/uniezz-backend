@@ -149,6 +149,9 @@ func TestMatch(t *testing.T) {
 	if matches != 1 {
 		t.Errorf("match pushes to b = %d, want 1", matches)
 	}
+	if n := e.chats.openedFor(b.id); n != 1 {
+		t.Errorf("chats opened for the match = %d, want 1", n)
+	}
 
 	expectError(t, e.act(b, cardOfB.CandidateID, ModeFriends, "like"), http.StatusNotFound, "not_found")
 	expectError(t, e.act(a, cardOfB.CandidateID, ModeFriends, "like"), http.StatusNotFound, "not_found")
