@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/google/uuid"
@@ -15,6 +16,7 @@ type studentRow struct {
 	LastName     *string
 	UniversityID string
 	Avatar       *media.Ref
+	Roles        []auth.Role
 }
 
 type studentRepository struct {
@@ -27,7 +29,8 @@ func newStudentRepository(db database.DB) *studentRepository {
 
 func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]studentRow, error) {
 	const query = `
-		SELECT u.id, u.first_name, u.last_name, u.university_id, a.kind, a.object_key
+		SELECT u.id, u.first_name, u.last_name, u.university_id, a.kind, a.object_key,
+			ARRAY(SELECT s.role FROM staff_roles s WHERE s.user_id = u.id ORDER BY s.role)
 		FROM public_profiles u
 		LEFT JOIN ready_media a ON a.id = u.avatar_media_id
 		WHERE u.id = ANY($1)`
@@ -41,7 +44,7 @@ func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]stu
 	for rows.Next() {
 		var s studentRow
 		var kind, key *string
-		if err := rows.Scan(&s.ID, &s.FirstName, &s.LastName, &s.UniversityID, &kind, &key); err != nil {
+		if err := rows.Scan(&s.ID, &s.FirstName, &s.LastName, &s.UniversityID, &kind, &key, &s.Roles); err != nil {
 			return nil, fmt.Errorf("scan student: %w", err)
 		}
 		s.Avatar = media.RefOf(kind, key)

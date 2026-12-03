@@ -252,6 +252,16 @@ components:
           type:
             - string
             - "null"
+        roles:
+          description: Staff roles of the student; empty for students without one. Set by Uniezz, never by the student
+          items:
+            type: string
+            x-extensible-enum:
+              - moderator
+              - admin
+          type:
+            - array
+            - "null"
         universityId:
           examples:
             - umcs
@@ -262,6 +272,7 @@ components:
         - lastName
         - universityId
         - avatarUrl
+        - roles
       type: object
     Ban:
       additionalProperties: false
@@ -4404,6 +4415,16 @@ components:
           type:
             - string
             - "null"
+        roles:
+          description: Staff roles of the student; empty for students without one and for deleted students. Set by Uniezz, never by the student
+          items:
+            type: string
+            x-extensible-enum:
+              - moderator
+              - admin
+          type:
+            - array
+            - "null"
         universityId:
           examples:
             - umcs
@@ -4417,6 +4438,7 @@ components:
         - lastName
         - universityId
         - avatarUrl
+        - roles
       type: object
     TextsRequest:
       additionalProperties: false

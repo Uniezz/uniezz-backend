@@ -20,7 +20,10 @@ type authorRow struct {
 	LastName     *string
 	UniversityID string
 	Avatar       *media.Ref
+	Roles        []auth.Role
 }
+
+const authorRoles = `ARRAY(SELECT s.role FROM staff_roles s WHERE s.user_id = a.id ORDER BY s.role)`
 
 type postRow struct {
 	ID            uuid.UUID
@@ -45,7 +48,7 @@ const postColumns = `
 		p.likes_count, p.comments_count, p.created_at, p.edited_at,
 		EXISTS (SELECT 1 FROM feed_post_likes l WHERE l.post_id = p.id AND l.user_id = $1),
 		EXISTS (SELECT 1 FROM feed_post_saves s WHERE s.post_id = p.id AND s.user_id = $1),
-		a.id, a.first_name, a.last_name, a.university_id, avatar.kind, avatar.object_key`
+		a.id, a.first_name, a.last_name, a.university_id, avatar.kind, avatar.object_key, ` + authorRoles
 
 const postFrom = `
 	FROM feed_posts p
@@ -64,7 +67,7 @@ func scanPost(row pgx.Row, extra ...any) (*postRow, error) {
 	var avatarKind, avatarKey *string
 	dest := []any{&p.ID, &p.UniversityID, &p.Type, &p.Title, &p.Content, &p.EventDate, &p.Tags,
 		&p.LikesCount, &p.CommentsCount, &p.CreatedAt, &p.EditedAt, &p.LikedByMe, &p.SavedByMe,
-		&p.Author.ID, &p.Author.FirstName, &p.Author.LastName, &p.Author.UniversityID, &avatarKind, &avatarKey}
+		&p.Author.ID, &p.Author.FirstName, &p.Author.LastName, &p.Author.UniversityID, &avatarKind, &avatarKey, &p.Author.Roles}
 	err := row.Scan(append(dest, extra...)...)
 	if err != nil {
 		return nil, err

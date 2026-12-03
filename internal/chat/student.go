@@ -4,7 +4,9 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/text"
 	"github.com/google/uuid"
 )
 
@@ -27,6 +29,7 @@ func (m Module) studentMap(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]
 			LastName:     row.LastName,
 			UniversityID: &university,
 			AvatarURL:    m.mediaURL(ctx, row.Avatar),
+			Roles:        text.NonNil(row.Roles),
 		}
 	}
 	return students, nil
@@ -34,12 +37,12 @@ func (m Module) studentMap(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]
 
 func studentOf(students map[uuid.UUID]Student, id *uuid.UUID) Student {
 	if id == nil {
-		return Student{Deleted: true}
+		return Student{Deleted: true, Roles: []auth.Role{}}
 	}
 	if s, ok := students[*id]; ok {
 		return s
 	}
-	return Student{Deleted: true}
+	return Student{Deleted: true, Roles: []auth.Role{}}
 }
 
 func (m Module) mediaURL(ctx context.Context, ref *media.Ref) *string {

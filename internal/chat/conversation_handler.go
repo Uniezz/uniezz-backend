@@ -45,12 +45,13 @@ const (
 )
 
 type Student struct {
-	ID           *uuid.UUID `json:"id" format:"uuid" nullable:"true" doc:"Null when the student deleted their account"`
-	Deleted      bool       `json:"deleted" doc:"true when the student deleted their account"`
-	FirstName    *string    `json:"firstName" nullable:"true" example:"Jan"`
-	LastName     *string    `json:"lastName" nullable:"true" example:"Kowalski"`
-	UniversityID *string    `json:"universityId" nullable:"true" example:"umcs"`
-	AvatarURL    *string    `json:"avatarUrl" nullable:"true"`
+	ID           *uuid.UUID  `json:"id" format:"uuid" nullable:"true" doc:"Null when the student deleted their account"`
+	Deleted      bool        `json:"deleted" doc:"true when the student deleted their account"`
+	FirstName    *string     `json:"firstName" nullable:"true" example:"Jan"`
+	LastName     *string     `json:"lastName" nullable:"true" example:"Kowalski"`
+	UniversityID *string     `json:"universityId" nullable:"true" example:"umcs"`
+	AvatarURL    *string     `json:"avatarUrl" nullable:"true"`
+	Roles        []auth.Role `json:"roles" doc:"Staff roles of the student; empty for students without one and for deleted students. Set by Uniezz, never by the student"`
 }
 
 type Presence struct {
