@@ -144,6 +144,18 @@ func TestUpdateMyConversation(t *testing.T) {
 		}
 	})
 
+	t.Run("a muted chat sends no push for reactions to the caller's messages", func(t *testing.T) {
+		a, b := e.friends(t)
+		conversation := e.direct(t, a, b)
+		message := e.send(t, b, conversation.ID, "mine")
+		decode[Conversation](t, update(b, conversation.ID, map[string]any{"muted": true}), http.StatusOK)
+
+		e.react(t, a, message.ID, EmojiHeart)
+		if got := e.reactionPushes(message.ID); len(got) != 0 {
+			t.Errorf("reaction pushes while muted = %d, want 0", len(got))
+		}
+	})
+
 	t.Run("a mute end in the past or without muting is invalid, and other members see nothing", func(t *testing.T) {
 		a, b := e.friends(t)
 		conversation := e.direct(t, a, b)
