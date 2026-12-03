@@ -4,8 +4,10 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/google/uuid"
 )
@@ -97,6 +99,40 @@ func TestGetProfile(t *testing.T) {
 		p := decode[PublicProfile](t, e.api.Get("/profiles/"+student.id.String(), viewer.bearer), http.StatusOK)
 		if p.BannerURL == nil || *p.BannerURL != bannerURL(banner) {
 			t.Errorf("bannerUrl = %v, want %s", p.BannerURL, bannerURL(banner))
+		}
+	})
+
+	t.Run("shows staff roles on the profile and in lists, but search does not match them", func(t *testing.T) {
+		staff := e.newUser(t, "umcs", "staff-"+uuid.NewString()+"@umcs.pl")
+		if _, err := e.pool.Exec(ctx, "INSERT INTO user_roles (user_id, role) VALUES ($1, $2), ($1, $3)", staff.id, auth.RoleModerator, auth.RoleAdmin); err != nil {
+			t.Fatal(err)
+		}
+		tag := "staff" + uuid.NewString()[:8]
+		if _, err := e.pool.Exec(ctx, "UPDATE users SET last_name = $2 WHERE id = ANY($1)", []uuid.UUID{staff.id, student.id}, tag); err != nil {
+			t.Fatal(err)
+		}
+
+		got := decode[PublicProfile](t, e.api.Get("/profiles/"+staff.id.String(), viewer.bearer), http.StatusOK)
+		if !slices.Equal(got.Roles, []auth.Role{auth.RoleAdmin, auth.RoleModerator}) {
+			t.Errorf("staff roles = %v", got.Roles)
+		}
+		plain := decode[PublicProfile](t, e.api.Get("/profiles/"+student.id.String(), viewer.bearer), http.StatusOK)
+		if plain.Roles == nil || len(plain.Roles) != 0 {
+			t.Errorf("student roles = %#v, want []", plain.Roles)
+		}
+
+		type page struct{ Items []ProfileSummary }
+		list := decode[page](t, e.api.Get("/profiles?q="+tag, viewer.bearer), http.StatusOK)
+		roles := map[uuid.UUID][]auth.Role{}
+		for _, item := range list.Items {
+			roles[item.ID] = item.Roles
+		}
+		if len(roles) != 2 || len(roles[staff.id]) != 2 || roles[student.id] == nil || len(roles[student.id]) != 0 {
+			t.Errorf("summary roles = %v", roles)
+		}
+		search := decode[page](t, e.api.Get("/profiles?q="+tag+"+moderator", viewer.bearer), http.StatusOK)
+		if len(search.Items) != 0 {
+			t.Errorf("searching a role matched %d students", len(search.Items))
 		}
 	})
 

@@ -50,10 +50,35 @@ func setupTestDB(t *testing.T) *pgxpool.Pool {
 }
 
 type testEnv struct {
-	pool *pgxpool.Pool
-	api  humatest.TestAPI
-	push *fakePush
-	tag  string
+	pool  *pgxpool.Pool
+	api   humatest.TestAPI
+	push  *fakePush
+	chats *fakeChat
+	tag   string
+}
+
+type fakeChat struct {
+	mu     sync.Mutex
+	opened [][2]uuid.UUID
+}
+
+func (f *fakeChat) OpenConnectionChat(_ context.Context, userID, otherID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.opened = append(f.opened, [2]uuid.UUID{userID, otherID})
+	return nil
+}
+
+func (f *fakeChat) openedFor(id uuid.UUID) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, pair := range f.opened {
+		if pair[0] == id || pair[1] == id {
+			n++
+		}
+	}
+	return n
 }
 
 type fakePush struct {
@@ -90,7 +115,8 @@ func newTestEnv(t *testing.T) *testEnv {
 	if err != nil {
 		t.Fatalf("profile.New failed: %v", err)
 	}
-	module, err := New(pool, profiles, rewardsModule, pushes, runner)
+	chats := &fakeChat{}
+	module, err := New(pool, profiles, rewardsModule, pushes, chats, runner)
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
@@ -108,7 +134,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	api.UseMiddleware(authModule.Guard(api))
 	profiles.Register(api)
 	module.Register(api)
-	return &testEnv{pool: pool, api: api, push: pushes, tag: "test-" + uuid.NewString()}
+	return &testEnv{pool: pool, api: api, push: pushes, chats: chats, tag: "test-" + uuid.NewString()}
 }
 
 func newRunner(pool *pgxpool.Pool) *jobs.Runner {

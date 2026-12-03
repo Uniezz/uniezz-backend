@@ -24,6 +24,7 @@ func TestEveryOperationRequiresASession(t *testing.T) {
 		{"list conversations", func() int { return e.api.Get("/chat/conversations").Code }},
 		{"get conversation", func() int { return e.api.Get("/chat/conversations/" + id).Code }},
 		{"rename conversation", func() int { return e.api.Patch("/chat/conversations/"+id, map[string]any{"name": "x"}).Code }},
+		{"pin or mute conversation", func() int { return e.api.Patch("/chat/conversations/"+id+"/me", map[string]any{"pinned": true}).Code }},
 		{"list members", func() int { return e.api.Get("/chat/conversations/" + id + "/members").Code }},
 		{"add members", func() int {
 			return e.api.Post("/chat/conversations/"+id+"/members", map[string]any{"userIds": []string{id}}).Code

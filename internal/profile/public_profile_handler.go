@@ -32,6 +32,7 @@ type PublicProfile struct {
 	FollowersCount int64             `json:"followersCount" minimum:"0"`
 	FollowingCount int64             `json:"followingCount" minimum:"0"`
 	FollowedByMe   bool              `json:"followedByMe" doc:"True when the signed-in viewer follows this student"`
+	Roles          []auth.Role       `json:"roles" doc:"Staff roles of the student; empty for students without one. Set by Uniezz, never by the student"`
 }
 
 type PublicProgramme struct {
@@ -45,12 +46,13 @@ type PublicProgramme struct {
 }
 
 type ProfileSummary struct {
-	ID           uuid.UUID `json:"id" format:"uuid"`
-	FirstName    *string   `json:"firstName" nullable:"true" example:"Jan"`
-	LastName     *string   `json:"lastName" nullable:"true" example:"Kowalski"`
-	Gender       *Gender   `json:"gender" nullable:"true" enum:"male,female" doc:"Null until set; always visible to other students, with no privacy toggle"`
-	UniversityID string    `json:"universityId" example:"umcs"`
-	AvatarURL    *string   `json:"avatarUrl" nullable:"true"`
+	ID           uuid.UUID   `json:"id" format:"uuid"`
+	FirstName    *string     `json:"firstName" nullable:"true" example:"Jan"`
+	LastName     *string     `json:"lastName" nullable:"true" example:"Kowalski"`
+	Gender       *Gender     `json:"gender" nullable:"true" enum:"male,female" doc:"Null until set; always visible to other students, with no privacy toggle"`
+	UniversityID string      `json:"universityId" example:"umcs"`
+	AvatarURL    *string     `json:"avatarUrl" nullable:"true"`
+	Roles        []auth.Role `json:"roles" doc:"Staff roles of the student; empty for students without one. Set by Uniezz, never by the student"`
 }
 
 type listProfilesInput struct {

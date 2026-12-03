@@ -8,6 +8,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
+	"github.com/Uniezz/uniezz-backend/internal/telemetry"
 	"github.com/Uniezz/uniezz-backend/internal/text"
 	"github.com/google/uuid"
 )
@@ -163,6 +164,9 @@ func (m Module) act(ctx context.Context, viewerID, candidateID uuid.UUID, mode M
 		return result, nil
 	}
 	m.push.Wake()
+	if err := m.chat.OpenConnectionChat(ctx, viewerID, targetID); err != nil {
+		telemetry.ReportError(ctx, "open connection chat", err)
+	}
 	connections, err := m.withProfiles(ctx, []connectionRow{*match})
 	if err != nil {
 		return nil, err

@@ -86,6 +86,10 @@ func (m Module) notifyReaction(ctx context.Context, userID uuid.UUID, row *messa
 	if row.SenderID == nil || *row.SenderID == userID || len(notes) == 0 || !slices.Contains(notes[0].Recipients, *row.SenderID) {
 		return nil
 	}
+	muted, err := m.members.muted(ctx, row.ConversationID, []uuid.UUID{*row.SenderID})
+	if err != nil || len(muted) > 0 {
+		return err
+	}
 	return m.push.Notify(ctx, push.SendArgs{
 		Event:          push.EventReaction,
 		RecipientIDs:   []uuid.UUID{*row.SenderID},

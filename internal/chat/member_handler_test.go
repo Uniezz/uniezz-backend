@@ -88,6 +88,45 @@ func TestCreateGroup(t *testing.T) {
 		expectError(t, create("  ", friend.id), http.StatusBadRequest, "invalid_input")
 	})
 
+	t.Run("mutual followers can be put into a group, one-way followers cannot", func(t *testing.T) {
+		owner, mutual, following, follower := e.user(t), e.user(t), e.user(t), e.user(t)
+		e.follow(t, owner, mutual)
+		e.follow(t, mutual, owner)
+		e.follow(t, owner, following)
+		e.follow(t, follower, owner)
+		create := func(ids ...uuid.UUID) *httptest.ResponseRecorder {
+			return e.api.Post("/chat/conversations/groups", owner.bearer, map[string]any{"name": "Friends", "memberIds": ids})
+		}
+
+		expectError(t, create(following.id), http.StatusBadRequest, "invalid_member")
+		expectError(t, create(follower.id), http.StatusBadRequest, "invalid_member")
+		group := decode[Conversation](t, create(mutual.id), http.StatusCreated)
+
+		later := e.user(t)
+		e.follow(t, owner, later)
+		add := func(u testUser) *httptest.ResponseRecorder {
+			return e.api.Post("/chat/conversations/"+group.ID.String()+"/members", owner.bearer, map[string]any{"userIds": []uuid.UUID{u.id}})
+		}
+		expectError(t, add(later), http.StatusBadRequest, "invalid_member")
+		e.follow(t, later, owner)
+		if rec := add(later); rec.Code != http.StatusCreated {
+			t.Errorf("add a mutual follower = %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("a mutual follower who takes messages only from Connections cannot be put into a group", func(t *testing.T) {
+		owner, mutual := e.user(t), e.user(t)
+		e.follow(t, owner, mutual)
+		e.follow(t, mutual, owner)
+		decode[Settings](t, e.api.Patch("/chat/settings/me", mutual.bearer, map[string]any{"whoCanMessage": WhoMatches}), http.StatusOK)
+
+		rec := e.api.Post("/chat/conversations/groups", owner.bearer, map[string]any{"name": "Friends", "memberIds": []uuid.UUID{mutual.id}})
+		expectError(t, rec, http.StatusBadRequest, "invalid_member")
+		e.connect(t, owner, mutual)
+		rec = e.api.Post("/chat/conversations/groups", owner.bearer, map[string]any{"name": "Friends", "memberIds": []uuid.UUID{mutual.id}})
+		decode[Conversation](t, rec, http.StatusCreated)
+	})
+
 	t.Run("a retry with the same key returns the group and another input is rejected", func(t *testing.T) {
 		owner, b := e.friends(t)
 		c := e.befriend(t, owner)
@@ -348,6 +387,31 @@ func TestReadPositions(t *testing.T) {
 		}
 		expectError(t, read(b, conversation.ID, 6), http.StatusBadRequest, "invalid_input")
 		expectError(t, read(e.user(t), conversation.ID, 0), http.StatusNotFound, "not_found")
+	})
+
+	t.Run("a direct conversation carries the other student's read position, a group none", func(t *testing.T) {
+		a, b := e.friends(t)
+		conversation := e.direct(t, a, b)
+		e.send(t, a, conversation.ID, "one")
+		e.send(t, a, conversation.ID, "two")
+		if got := e.conversation(t, a, conversation.ID).PeerLastReadSeq; got == nil || *got != 0 {
+			t.Fatalf("before reading = %v, want 0", got)
+		}
+
+		decode[readResult](t, read(b, conversation.ID, 2), http.StatusOK)
+		if got := e.conversation(t, a, conversation.ID).PeerLastReadSeq; got == nil || *got != 2 {
+			t.Errorf("get after the other student read = %v, want 2", got)
+		}
+		list := decode[struct{ Items []Conversation }](t, e.api.Get("/chat/conversations", a.bearer), http.StatusOK)
+		i := slices.IndexFunc(list.Items, func(c Conversation) bool { return c.ID == conversation.ID })
+		if i < 0 || list.Items[i].PeerLastReadSeq == nil || *list.Items[i].PeerLastReadSeq != 2 {
+			t.Errorf("list does not carry the read position: %+v", list.Items)
+		}
+
+		group := e.group(t, a, "Group", b)
+		if got := e.conversation(t, a, group.ID).PeerLastReadSeq; got != nil {
+			t.Errorf("group = %d, want null", *got)
+		}
 	})
 
 	t.Run("totals add up over the visible conversations only", func(t *testing.T) {

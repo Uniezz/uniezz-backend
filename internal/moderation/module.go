@@ -16,6 +16,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/mail"
 	"github.com/Uniezz/uniezz-backend/internal/profile"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
 	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/danielgtaylor/huma/v2"
@@ -38,6 +39,7 @@ var (
 	_ chatTargets      = chat.Module{}
 	_ staffService     = auth.Module{}
 	_ mailer           = (*mail.Sender)(nil)
+	_ notifier         = push.Module{}
 )
 
 type feedTargets interface {
@@ -65,18 +67,24 @@ type studyTargets interface {
 
 type chatTargets interface {
 	ReportTarget(ctx context.Context, reporterID, messageID uuid.UUID) (uuid.UUID, map[string]any, error)
+	RemoveMessage(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 }
 
 type staffService interface {
 	GrantRole(ctx context.Context, userID uuid.UUID, role auth.Role) error
 	RevokeRole(ctx context.Context, userID uuid.UUID, role auth.Role) error
-	Ban(ctx context.Context, userID uuid.UUID) error
-	Unban(ctx context.Context, userID uuid.UUID) error
+	Ban(ctx context.Context, userID uuid.UUID) (bool, error)
+	Unban(ctx context.Context, userID uuid.UUID) (bool, error)
 	BannedAt(ctx context.Context, userID uuid.UUID) (*time.Time, error)
 }
 
 type mailer interface {
 	SendText(ctx context.Context, to, subject, text string) error
+}
+
+type notifier interface {
+	Notify(ctx context.Context, args push.SendArgs) error
+	Wake()
 }
 
 type limiter interface {
@@ -98,10 +106,11 @@ type Module struct {
 	statements *statementRepository
 	limiter    limiter
 	mail       mailer
+	push       notifier
 	runner     *jobs.Runner
 }
 
-func New(pool *pgxpool.Pool, feedModule feedTargets, profileModule profileTargets, candidates candidateTargets, studyModule studyTargets, chatModule chatTargets, staff staffService, mailSender mailer, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, feedModule feedTargets, profileModule profileTargets, candidates candidateTargets, studyModule studyTargets, chatModule chatTargets, staff staffService, mailSender mailer, pushModule notifier, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:         db,
@@ -118,6 +127,7 @@ func New(pool *pgxpool.Pool, feedModule feedTargets, profileModule profileTarget
 		statements: newStatementRepository(db),
 		limiter:    ratelimit.New(pool, "report", reportLimit, reportWindow),
 		mail:       mailSender,
+		push:       pushModule,
 		runner:     runner,
 	}
 
@@ -155,6 +165,7 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, removeCourseOperation, removals.removeCourse)
 	huma.Register(api, removeCourseCommentOperation, removals.removeCourseComment)
 	huma.Register(api, removeProfessorReviewOperation, removals.removeProfessorReview)
+	huma.Register(api, removeChatMessageOperation, removals.removeChatMessage)
 
 	moderators := &moderatorHandler{moderation: m}
 	huma.Register(api, listModeratorsOperation, moderators.listModerators)

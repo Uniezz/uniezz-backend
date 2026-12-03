@@ -251,7 +251,11 @@ func (m Module) deliverMessage(ctx context.Context, created *messageRow, notes [
 }
 
 func (m Module) notifyMessage(ctx context.Context, senderID uuid.UUID, a *accessRow, conversation *lockedRow, in sendInput, recipients []uuid.UUID) error {
-	recipients = slices.DeleteFunc(slices.Clone(recipients), func(id uuid.UUID) bool { return id == senderID })
+	muted, err := m.members.muted(ctx, in.ConversationID, recipients)
+	if err != nil {
+		return err
+	}
+	recipients = slices.DeleteFunc(slices.Clone(recipients), func(id uuid.UUID) bool { return id == senderID || slices.Contains(muted, id) })
 	if len(recipients) == 0 {
 		return nil
 	}
@@ -263,6 +267,10 @@ func (m Module) notifyMessage(ctx context.Context, senderID uuid.UUID, a *access
 	if err != nil {
 		return err
 	}
+	quiet, err := m.members.withEarlierUnread(ctx, in.ConversationID, recipients)
+	if err != nil {
+		return err
+	}
 	return m.push.Notify(ctx, push.SendArgs{
 		Event:          event,
 		RecipientIDs:   recipients,
@@ -271,6 +279,7 @@ func (m Module) notifyMessage(ctx context.Context, senderID uuid.UUID, a *access
 		GroupName:      conversation.Name,
 		Preview:        pushPreview(in.Kind, &in.Body),
 		Badges:         badges,
+		Quiet:          quiet,
 	})
 }
 

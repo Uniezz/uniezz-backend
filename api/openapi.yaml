@@ -33,6 +33,26 @@ components:
         id:
           format: uuid
           type: string
+        note:
+          description: The explanation given to the student; null when there was none
+          type:
+            - string
+            - "null"
+        reason:
+          description: The ground given for a removal or ban; null for other actions and for ones taken before grounds were recorded
+          type:
+            - string
+            - "null"
+          x-extensible-enum:
+            - spam
+            - harassment
+            - hate_speech
+            - sexual_content
+            - csae
+            - illegal_content
+            - impersonation
+            - intellectual_property
+            - other
         targetId:
           format: uuid
           type: string
@@ -48,6 +68,7 @@ components:
             - remove_course
             - remove_course_comment
             - remove_professor_review
+            - remove_message
             - grant_moderator
             - revoke_moderator
             - ban
@@ -58,6 +79,8 @@ components:
         - type
         - targetId
         - createdAt
+        - reason
+        - note
       type: object
     ActionResult:
       additionalProperties: false
@@ -105,7 +128,7 @@ components:
       additionalProperties: false
       properties:
         userIds:
-          description: Students to add, each one of your own Connections you have not blocked; members already in the group are skipped
+          description: Students to add, each one of your own Connections or students you and they follow whose whoCanMessage lets you message them, not blocked; members already in the group are skipped
           items:
             type: string
           maxItems: 49
@@ -645,6 +668,15 @@ components:
           type:
             - integer
             - "null"
+        muted:
+          description: "The caller muted the conversation: its messages send the caller no push, but still count as unread"
+          type: boolean
+        mutedUntil:
+          description: When the caller's mute ends; null when not muted or muted until unmuted
+          format: date-time
+          type:
+            - string
+            - "null"
         myRole:
           description: Null for direct conversations
           enum:
@@ -669,6 +701,15 @@ components:
         peer:
           $ref: "#/components/schemas/Student"
           description: The other student of a direct conversation; omitted for groups
+        peerLastReadSeq:
+          description: Newest position the other student of a direct conversation has read; read.updated events keep it current. Null for groups and when the other student deleted their account
+          format: int64
+          type:
+            - integer
+            - "null"
+        pinned:
+          description: The caller pinned the conversation; pinned conversations come first in the caller's list
+          type: boolean
         presence:
           $ref: "#/components/schemas/Presence"
           description: Whether the other student of a direct conversation is online; omitted for groups. presence.updated events on the stream keep it current
@@ -690,7 +731,11 @@ components:
         - lastSeq
         - changeSeq
         - lastReadSeq
+        - peerLastReadSeq
         - unreadCount
+        - pinned
+        - muted
+        - mutedUntil
         - clearedSeq
         - memberCount
         - myRole
@@ -1679,7 +1724,7 @@ components:
       additionalProperties: false
       properties:
         memberIds:
-          description: Students to add, each one of your Connections you have not blocked
+          description: Students to add, each one of your Connections or students you and they follow whose whoCanMessage lets you message them, not blocked
           items:
             type: string
           maxItems: 49
@@ -2516,7 +2561,7 @@ components:
           format: date-time
           type: string
         deletedAt:
-          description: Set when the sender deleted the message; body, payload and attachments are then empty
+          description: Set when the sender or a moderator deleted the message; body, payload and attachments are then empty
           format: date-time
           type:
             - string
@@ -2554,7 +2599,7 @@ components:
           description: Set when kind is location and the message is not deleted
         payload:
           additionalProperties: {}
-          description: "System messages: {event, actorId, params}; empty for others. Clients translate the event code"
+          description: "System messages: {event, actorId, params}; empty for others. Clients translate the event code: group_created, renamed, member_added, member_removed, member_left, owner_changed, or connected when the two students of a direct conversation became a Connection"
           type: object
         poll:
           $ref: "#/components/schemas/Poll"
@@ -3433,6 +3478,16 @@ components:
           type:
             - string
             - "null"
+        roles:
+          description: Staff roles of the student; empty for students without one. Set by Uniezz, never by the student
+          items:
+            type: string
+            x-extensible-enum:
+              - moderator
+              - admin
+          type:
+            - array
+            - "null"
         universityId:
           examples:
             - umcs
@@ -3444,6 +3499,7 @@ components:
         - gender
         - universityId
         - avatarUrl
+        - roles
       type: object
     Programme:
       additionalProperties: false
@@ -3654,6 +3710,16 @@ components:
           type:
             - array
             - "null"
+        roles:
+          description: Staff roles of the student; empty for students without one. Set by Uniezz, never by the student
+          items:
+            type: string
+            x-extensible-enum:
+              - moderator
+              - admin
+          type:
+            - array
+            - "null"
         songUrl:
           description: Link to the song the student associates with themselves. Null when unset. Always visible, with no privacy toggle.
           type:
@@ -3681,6 +3747,7 @@ components:
         - followersCount
         - followingCount
         - followedByMe
+        - roles
       type: object
     PublicProgramme:
       additionalProperties: false
@@ -4855,6 +4922,20 @@ components:
         - onboardedAt
         - createdAt
       type: object
+    UpdateMyChatConversationInputBody:
+      additionalProperties: false
+      properties:
+        muted:
+          description: true stops pushes for its messages, false turns them back on
+          type: boolean
+        mutedUntil:
+          description: With muted true, the time pushes come back by themselves; must be in the future. Left out, the mute lasts until unmuted
+          format: date-time
+          type: string
+        pinned:
+          description: true pins the conversation at the top of the caller's list, at most 3 at a time; false unpins it
+          type: boolean
+      type: object
     UpdateMyChatSettingsInputBody:
       additionalProperties: false
       properties:
@@ -5850,6 +5931,71 @@ paths:
       summary: Rename a group conversation
       tags:
         - chat
+  /chat/conversations/{id}/me:
+    patch:
+      description: "Changes only the caller's own view: other members see nothing. Pinning a 4th conversation answers 409 pin_limit_reached; sending the current value again changes nothing."
+      operationId: updateMyChatConversation
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMyChatConversationInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Pin or mute a direct or group conversation for the caller
+      tags:
+        - chat
   /chat/conversations/{id}/members:
     get:
       description: The owner first, then by joining time. Students blocked either way or banned are left out.
@@ -5923,7 +6069,7 @@ paths:
       tags:
         - chat
     post:
-      description: Any member may add their own Connections. A group holds at most 50 members.
+      description: Any member may add their own Connections, and students they follow who follow them back and whose whoCanMessage setting lets the member message them. A group holds at most 50 members.
       operationId: addChatMembers
       parameters:
         - in: path
@@ -9925,9 +10071,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:
@@ -9970,9 +10150,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:
@@ -10015,9 +10229,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:
@@ -10059,9 +10307,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:
@@ -10091,6 +10373,85 @@ paths:
             - moderator
             - admin
       summary: Remove any student's exam file
+      tags:
+        - moderation
+  /moderation/messages/{id}:
+    delete:
+      description: Leaves an empty tombstone in place of the message, as a sender delete does, and marks its pending reports reviewed. Removing a message that is already deleted succeeds. Moderators and admins only.
+      operationId: removeChatMessage
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: Remove any student's chat message
       tags:
         - moderation
   /moderation/moderators:
@@ -10264,9 +10625,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:
@@ -10309,9 +10704,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:
@@ -10534,7 +10963,7 @@ paths:
         - moderation
   /moderation/users/{id}/ban:
     delete:
-      description: The student can sign in again, and sessions from before the ban work again until they expire. Unbanning a student who is not banned succeeds.
+      description: The student can sign in again, sessions from before the ban work again until they expire, and the student is told by email. Unbanning a student who is not banned succeeds and tells nobody.
       operationId: unbanUser
       parameters:
         - in: path
@@ -10641,9 +11070,43 @@ paths:
           schema:
             format: uuid
             type: string
+        - description: The ground of the ban, named in the statement of reasons the student gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the ban, named in the statement of reasons the student gets
+            enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+            type: string
+        - description: Optional explanation for the student; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the student; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+            examples:
+              - Repeated insults in chats after a warning.
+            maxLength: 2000
+            type: string
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:

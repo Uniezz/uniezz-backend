@@ -63,7 +63,7 @@ func (h *memberHandler) listMembers(ctx context.Context, in *listChatMembersInpu
 type addChatMembersInput struct {
 	ID   uuid.UUID `path:"id" format:"uuid"`
 	Body struct {
-		UserIDs []uuid.UUID `json:"userIds" minItems:"1" maxItems:"49" uniqueItems:"true" doc:"Students to add, each one of your own Connections you have not blocked; members already in the group are skipped"`
+		UserIDs []uuid.UUID `json:"userIds" minItems:"1" maxItems:"49" uniqueItems:"true" doc:"Students to add, each one of your own Connections or students you and they follow whose whoCanMessage lets you message them, not blocked; members already in the group are skipped"`
 	}
 }
 
@@ -78,7 +78,7 @@ var addChatMembersOperation = auth.Authenticated(huma.Operation{
 	Method:        http.MethodPost,
 	Path:          "/chat/conversations/{id}/members",
 	Summary:       "Add students to a group conversation",
-	Description:   "Any member may add their own Connections. A group holds at most 50 members.",
+	Description:   "Any member may add their own Connections, and students they follow who follow them back and whose whoCanMessage setting lets the member message them. A group holds at most 50 members.",
 	Tags:          []string{"chat"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict},

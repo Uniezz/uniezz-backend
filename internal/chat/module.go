@@ -200,6 +200,7 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, listChatConversationsOperation, conversations.listConversations)
 	huma.Register(api, getChatConversationOperation, conversations.getConversation)
 	huma.Register(api, updateChatConversationOperation, conversations.updateConversation)
+	huma.Register(api, updateMyChatConversationOperation, conversations.updateMyConversation)
 	huma.Register(api, deleteChatConversationOperation, conversations.deleteConversation)
 	huma.Register(api, listChatMembersOperation, members.listMembers)
 	huma.Register(api, addChatMembersOperation, members.addMembers)

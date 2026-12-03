@@ -16,6 +16,8 @@ type actionRow struct {
 	Type      ActionType
 	TargetID  uuid.UUID
 	CreatedAt time.Time
+	Reason    *DecisionReason
+	Note      *string
 }
 
 type actionCursor struct {
@@ -44,6 +46,14 @@ func (r *actionRepository) create(ctx context.Context, actorID uuid.UUID, action
 	return nil
 }
 
+func (r *actionRepository) createDecision(ctx context.Context, actorID uuid.UUID, actionType ActionType, targetID uuid.UUID, d decision) error {
+	const query = `INSERT INTO moderation_actions (actor_id, type, target_id, reason, note) VALUES ($1, $2, $3, $4, NULLIF($5, ''))`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, actorID, actionType, targetID, d.Reason, d.Note); err != nil {
+		return fmt.Errorf("create moderation action: %w", err)
+	}
+	return nil
+}
+
 func (r *actionRepository) list(ctx context.Context, f actionFilter) ([]actionRow, error) {
 	var args database.Args
 	arg := args.Add
@@ -52,7 +62,7 @@ func (r *actionRepository) list(ctx context.Context, f actionFilter) ([]actionRo
 	if f.After != nil {
 		where = append(where, "(created_at, id) < ("+arg(f.After.CreatedAt)+", "+arg(f.After.ID)+")")
 	}
-	query := `SELECT id, actor_id, type, target_id, created_at FROM moderation_actions`
+	query := `SELECT id, actor_id, type, target_id, created_at, reason, note FROM moderation_actions`
 	if len(where) > 0 {
 		query += ` WHERE ` + strings.Join(where, " AND ")
 	}
@@ -67,7 +77,7 @@ func (r *actionRepository) list(ctx context.Context, f actionFilter) ([]actionRo
 	var actions []actionRow
 	for rows.Next() {
 		var row actionRow
-		if err := rows.Scan(&row.ID, &row.ActorID, &row.Type, &row.TargetID, &row.CreatedAt); err != nil {
+		if err := rows.Scan(&row.ID, &row.ActorID, &row.Type, &row.TargetID, &row.CreatedAt, &row.Reason, &row.Note); err != nil {
 			return nil, fmt.Errorf("scan moderation action: %w", err)
 		}
 		actions = append(actions, row)

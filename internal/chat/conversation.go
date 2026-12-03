@@ -56,7 +56,7 @@ func (m Module) listConversations(ctx context.Context, q conversationQuery) ([]C
 		return nil, nil, err
 	}
 	rows, next, err := httpapi.Page(rows, q.Limit, func(last conversationRow) any {
-		return conversationCursor{SortAt: last.SortAt, ID: last.ID}
+		return conversationCursor{Pinned: last.Pinned, SortAt: last.SortAt, ID: last.ID}
 	})
 	if err != nil {
 		return nil, nil, err
@@ -103,15 +103,19 @@ func (m Module) conversationViews(ctx context.Context, viewerID uuid.UUID, rows 
 	items := make([]Conversation, 0, len(rows))
 	for _, row := range rows {
 		item := Conversation{
-			ID:          row.ID,
-			Kind:        row.Kind,
-			Name:        row.Name,
-			LastSeq:     row.LastSeq,
-			ChangeSeq:   row.ChangeSeq,
-			LastReadSeq: row.LastReadSeq,
-			UnreadCount: row.UnreadCount,
-			ClearedSeq:  row.ClearedSeq,
-			CreatedAt:   row.CreatedAt,
+			ID:              row.ID,
+			Kind:            row.Kind,
+			Name:            row.Name,
+			LastSeq:         row.LastSeq,
+			ChangeSeq:       row.ChangeSeq,
+			LastReadSeq:     row.LastReadSeq,
+			PeerLastReadSeq: row.PeerLastReadSeq,
+			Pinned:          row.Pinned,
+			Muted:           row.Muted,
+			MutedUntil:      row.MutedUntil,
+			UnreadCount:     row.UnreadCount,
+			ClearedSeq:      row.ClearedSeq,
+			CreatedAt:       row.CreatedAt,
 		}
 		if last, ok := lastByConversation[row.ID]; ok {
 			item.LastMessage = &last
@@ -242,7 +246,7 @@ func (m Module) createGroup(ctx context.Context, creatorID uuid.UUID, c groupCha
 		return nil, false, err
 	}
 
-	connected, err := m.members.connected(ctx, creatorID, memberIDs)
+	connected, err := m.members.groupable(ctx, creatorID, memberIDs)
 	if err != nil {
 		return nil, false, err
 	}

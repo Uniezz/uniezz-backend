@@ -24,6 +24,12 @@ type banInput struct {
 	ID uuid.UUID `path:"id" format:"uuid"`
 }
 
+type banUserInput struct {
+	ID     uuid.UUID `path:"id" format:"uuid"`
+	Reason string    `query:"reason" required:"true" enum:"spam,harassment,hate_speech,sexual_content,csae,illegal_content,impersonation,intellectual_property,other" doc:"The ground of the ban, named in the statement of reasons the student gets"`
+	Note   string    `query:"note" maxLength:"2000" doc:"Optional explanation for the student; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data" example:"Repeated insults in chats after a warning."`
+}
+
 type getBanOutput struct {
 	Body Ban
 }
@@ -54,16 +60,16 @@ var banUserOperation = auth.Authorized(huma.Operation{
 	Description:   "Ends every session of the student at once, refuses new sign-ins with 403 banned, and marks pending reports about the student reviewed. Banning again changes nothing. Moderators and admins cannot be banned: an admin revokes the role first.",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
-	Errors:        []int{http.StatusNotFound, http.StatusConflict},
+	Errors:        []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict},
 }, auth.RoleModerator, auth.RoleAdmin)
 
-func (h *banHandler) banUser(ctx context.Context, in *banInput) (*struct{}, error) {
+func (h *banHandler) banUser(ctx context.Context, in *banUserInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
 	if !ok {
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.moderation.banUser(ctx, userID, in.ID); err != nil {
+	if err := h.moderation.banUser(ctx, userID, in.ID, decision{Reason: DecisionReason(in.Reason), Note: in.Note}); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
@@ -74,7 +80,7 @@ var unbanUserOperation = auth.Authorized(huma.Operation{
 	Method:        http.MethodDelete,
 	Path:          "/moderation/users/{id}/ban",
 	Summary:       "Lift a student's ban",
-	Description:   "The student can sign in again, and sessions from before the ban work again until they expire. Unbanning a student who is not banned succeeds.",
+	Description:   "The student can sign in again, sessions from before the ban work again until they expire, and the student is told by email. Unbanning a student who is not banned succeeds and tells nobody.",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 }, auth.RoleModerator, auth.RoleAdmin)

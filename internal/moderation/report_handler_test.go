@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/profile"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/google/uuid"
@@ -95,6 +97,12 @@ func (f fakeTargets) ReportTarget(_ context.Context, targetType string, id uuid.
 
 type fakeChat struct {
 	authors map[uuid.UUID]uuid.UUID
+	removed map[uuid.UUID]string
+}
+
+func (f fakeChat) RemoveMessage(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+	f.removed[id] = "message"
+	return f.authors[id], nil
 }
 
 func (f fakeChat) ReportTarget(_ context.Context, _ uuid.UUID, id uuid.UUID) (uuid.UUID, map[string]any, error) {
@@ -138,6 +146,32 @@ type sentMail struct {
 	to, text string
 }
 
+type fakePush struct {
+	mu   sync.Mutex
+	sent []push.SendArgs
+}
+
+func (f *fakePush) Notify(_ context.Context, args push.SendArgs) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sent = append(f.sent, args)
+	return nil
+}
+
+func (f *fakePush) Wake() {}
+
+func (f *fakePush) to(userID uuid.UUID) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, a := range f.sent {
+		if a.Event == push.EventModeration && slices.Contains(a.RecipientIDs, userID) {
+			n++
+		}
+	}
+	return n
+}
+
 type fakeMail struct {
 	sent *[]sentMail
 }
@@ -155,6 +189,7 @@ type testEnv struct {
 	candidates fakeCandidates
 	messages   fakeChat
 	mail       fakeMail
+	push       *fakePush
 	module     Module
 }
 
@@ -162,20 +197,22 @@ func newTestEnv(t *testing.T) *testEnv {
 	t.Helper()
 
 	pool := setupTestDB(t)
+	removed := map[uuid.UUID]string{}
 	e := &testEnv{
 		pool:       pool,
-		targets:    fakeTargets{authors: map[uuid.UUID]uuid.UUID{}, removed: map[uuid.UUID]string{}},
+		targets:    fakeTargets{authors: map[uuid.UUID]uuid.UUID{}, removed: removed},
 		users:      fakeProfiles{users: map[uuid.UUID]bool{}},
 		candidates: fakeCandidates{users: map[uuid.UUID]uuid.UUID{}, hidden: map[uuid.UUID][]uuid.UUID{}},
-		messages:   fakeChat{authors: map[uuid.UUID]uuid.UUID{}},
+		messages:   fakeChat{authors: map[uuid.UUID]uuid.UUID{}, removed: removed},
 		mail:       fakeMail{sent: &[]sentMail{}},
+		push:       &fakePush{},
 	}
 	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("auth.New failed: %v", err)
 	}
 
-	m, err := New(pool, e.targets, e.users, e.candidates, e.targets, e.messages, authModule, e.mail, jobs.NewRunner(pool, 1, time.Minute))
+	m, err := New(pool, e.targets, e.users, e.candidates, e.targets, e.messages, authModule, e.mail, e.push, jobs.NewRunner(pool, 1, time.Minute))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}

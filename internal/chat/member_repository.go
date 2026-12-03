@@ -145,6 +145,34 @@ func (r *memberRepository) connected(ctx context.Context, viewerID uuid.UUID, us
 	return scanUUIDs(ctx, r.db, "list connected students", query, viewerID, userIDs)
 }
 
+func (r *memberRepository) groupable(ctx context.Context, viewerID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {
+	// A mutual follower who is not a Connection is added only when they would accept a message request from the viewer.
+	const query = `
+		SELECT p.other_id
+		FROM (
+			SELECT other_id FROM connected_pairs WHERE user_id = $1
+			UNION
+			SELECT f.other_id
+			FROM mutual_follows f
+			JOIN public_profiles o ON o.id = f.other_id
+			JOIN public_profiles v ON v.id = $1
+			LEFT JOIN chat_settings s ON s.user_id = o.id
+			LEFT JOIN connection_preferences vp ON vp.user_id = v.id
+			LEFT JOIN connection_preferences op ON op.user_id = o.id
+			WHERE f.user_id = $1
+			  AND (COALESCE(s.who_can_message, $3) = $3 OR (s.who_can_message = $4 AND o.university_id = v.university_id))
+			  AND NOT COALESCE(
+			      vp.birth_date <= CURRENT_DATE - make_interval(years => $5)
+			      AND op.birth_date > CURRENT_DATE - make_interval(years => $5), false)
+		) p
+		JOIN public_profiles u ON u.id = p.other_id
+		WHERE p.other_id = ANY($2)
+		  AND NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = $1 AND b.other_id = p.other_id)
+		  AND NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = p.other_id)
+		ORDER BY p.other_id`
+	return scanUUIDs(ctx, r.db, "list groupable students", query, viewerID, userIDs, WhoEveryone, WhoUniversity, adultAge)
+}
+
 func (r *memberRepository) delete(ctx context.Context, conversationID, userID uuid.UUID) error {
 	const query = `DELETE FROM chat_members WHERE conversation_id = $1 AND user_id = $2`
 	result, err := r.db.Conn(ctx).Exec(ctx, query, conversationID, userID)
@@ -258,6 +286,71 @@ func (r *memberRepository) unreadTotals(ctx context.Context, viewerID uuid.UUID)
 		return 0, 0, fmt.Errorf("count unread conversations: %w", err)
 	}
 	return total, conversations, nil
+}
+
+func (r *memberRepository) lockMemberships(ctx context.Context, userID uuid.UUID) error {
+	const query = `SELECT conversation_id FROM chat_members WHERE user_id = $1 ORDER BY conversation_id FOR NO KEY UPDATE`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, userID)
+	if err != nil {
+		return fmt.Errorf("lock memberships: %w", err)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("lock memberships: %w", err)
+	}
+	return nil
+}
+
+func (r *memberRepository) countOtherPinned(ctx context.Context, userID, conversationID uuid.UUID) (int, error) {
+	args := database.Args{userID, conversationID}
+	query := `
+		SELECT COUNT(*) FROM chat_members m
+		JOIN chat_conversations c ON c.id = m.conversation_id
+		WHERE m.user_id = $1 AND m.conversation_id <> $2 AND m.pinned_at IS NOT NULL
+		  AND (m.cleared_seq IS NULL OR c.last_seq > m.cleared_seq)
+		  AND ` + directVisible(args.Add, "$1", true)
+	var n int
+	if err := r.db.Conn(ctx).QueryRow(ctx, query, args...).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count pinned conversations: %w", err)
+	}
+	return n, nil
+}
+
+func (r *memberRepository) setPinned(ctx context.Context, conversationID, userID uuid.UUID, pinned bool) error {
+	const query = `
+		UPDATE chat_members SET pinned_at = CASE WHEN $3 THEN NOW() END
+		WHERE conversation_id = $1 AND user_id = $2 AND (pinned_at IS NOT NULL) <> $3`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, conversationID, userID, pinned); err != nil {
+		return fmt.Errorf("set pinned: %w", err)
+	}
+	return nil
+}
+
+func (r *memberRepository) setMuted(ctx context.Context, conversationID, userID uuid.UUID, muted bool, until *time.Time) (bool, error) {
+	const query = `
+		UPDATE chat_members SET muted = $3, muted_until = $4
+		WHERE conversation_id = $1 AND user_id = $2 AND ($4::timestamptz IS NULL OR $4 > NOW())`
+	result, err := r.db.Conn(ctx).Exec(ctx, query, conversationID, userID, muted, until)
+	if err != nil {
+		return false, fmt.Errorf("set muted: %w", err)
+	}
+	return result.RowsAffected() > 0, nil
+}
+
+func (r *memberRepository) muted(ctx context.Context, conversationID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {
+	const query = `
+		SELECT user_id FROM chat_members
+		WHERE conversation_id = $1 AND user_id = ANY($2) AND muted AND (muted_until IS NULL OR muted_until > NOW())
+		ORDER BY user_id`
+	return scanUUIDs(ctx, r.db, "list muted members", query, conversationID, userIDs)
+}
+
+func (r *memberRepository) withEarlierUnread(ctx context.Context, conversationID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {
+	const query = `
+		SELECT user_id FROM chat_members
+		WHERE conversation_id = $1 AND user_id = ANY($2) AND unread_count > 1
+		ORDER BY user_id`
+	return scanUUIDs(ctx, r.db, "list members with earlier unread", query, conversationID, userIDs)
 }
 
 func (r *memberRepository) countUnreadMany(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]int, error) {

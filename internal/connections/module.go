@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/chat"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/profile"
@@ -46,6 +47,12 @@ type notifier interface {
 	Wake()
 }
 
+var _ chatService = chat.Module{}
+
+type chatService interface {
+	OpenConnectionChat(ctx context.Context, userID, otherID uuid.UUID) error
+}
+
 var _ limiter = (*ratelimit.Limiter)(nil)
 
 type limiter interface {
@@ -61,11 +68,12 @@ type Module struct {
 	profiles    profiles
 	rewards     rewardService
 	push        notifier
+	chat        chatService
 	likes       limiter
 	now         func() time.Time
 }
 
-func New(pool *pgxpool.Pool, profileModule profiles, rewardsModule rewardService, pushModule notifier, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, profileModule profiles, rewardsModule rewardService, pushModule notifier, chatModule chatService, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:          db,
@@ -76,6 +84,7 @@ func New(pool *pgxpool.Pool, profileModule profiles, rewardsModule rewardService
 		profiles:    profileModule,
 		rewards:     rewardsModule,
 		push:        pushModule,
+		chat:        chatModule,
 		likes:       ratelimit.New(pool, "connection-like", likeLimit, likeWindow),
 		now:         time.Now,
 	}

@@ -31,9 +31,9 @@ func TestBan(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		for range 2 {
-			if err := m.Ban(ctx, userID); err != nil {
-				t.Fatalf("Ban: %v", err)
+		for i, want := range []bool{true, false} {
+			if banned, err := m.Ban(ctx, userID); err != nil || banned != want {
+				t.Fatalf("Ban #%d = %v, %v, want %v", i+1, banned, err, want)
 			}
 		}
 		if at, err := m.BannedAt(ctx, userID); err != nil || at == nil {
@@ -46,8 +46,10 @@ func TestBan(t *testing.T) {
 			t.Errorf("new session = %v, want ErrBanned", err)
 		}
 
-		if err := m.Unban(ctx, userID); err != nil {
-			t.Fatalf("Unban: %v", err)
+		for i, want := range []bool{true, false} {
+			if lifted, err := m.Unban(ctx, userID); err != nil || lifted != want {
+				t.Fatalf("Unban #%d = %v, %v, want %v", i+1, lifted, err, want)
+			}
 		}
 		if at, err := m.BannedAt(ctx, userID); err != nil || at != nil {
 			t.Errorf("BannedAt after unban = %v, %v", at, err)
@@ -63,7 +65,7 @@ func TestBan(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := m.Ban(ctx, userID); !errors.Is(err, ErrStaff) {
+		if _, err := m.Ban(ctx, userID); !errors.Is(err, ErrStaff) {
 			t.Errorf("Ban = %v, want ErrStaff", err)
 		}
 		if at, _ := m.BannedAt(ctx, userID); at != nil {
@@ -73,7 +75,7 @@ func TestBan(t *testing.T) {
 
 	t.Run("a banned student cannot be given a role", func(t *testing.T) {
 		userID := createTestUser(t, pool)
-		if err := m.Ban(ctx, userID); err != nil {
+		if _, err := m.Ban(ctx, userID); err != nil {
 			t.Fatal(err)
 		}
 
@@ -83,7 +85,7 @@ func TestBan(t *testing.T) {
 	})
 
 	t.Run("an unknown user cannot be banned or read", func(t *testing.T) {
-		if err := m.Ban(ctx, uuid.New()); !errors.Is(err, ErrUserNotFound) {
+		if _, err := m.Ban(ctx, uuid.New()); !errors.Is(err, ErrUserNotFound) {
 			t.Errorf("Ban = %v, want ErrUserNotFound", err)
 		}
 		if _, err := m.BannedAt(ctx, uuid.New()); !errors.Is(err, ErrUserNotFound) {

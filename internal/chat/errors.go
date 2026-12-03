@@ -12,7 +12,7 @@ var (
 	ErrInvalidInput      = errors.New("invalid input")
 	ErrContentNotAllowed = errors.New("content not allowed")
 	ErrForbidden         = errors.New("only the group owner may do this")
-	ErrInvalidMember     = errors.New("members must be your own unblocked connections")
+	ErrInvalidMember     = errors.New("members must be your own unblocked connections or mutual followers")
 	ErrGroupFull         = errors.New("the group is full")
 	ErrInvalidMedia      = errors.New("attachment is missing, not owned by the user or not uploaded")
 	ErrKeyReused         = errors.New("idempotency key was used with a different request")
@@ -28,6 +28,7 @@ var (
 	ErrEventEnded        = errors.New("the event has ended")
 	ErrLocationNotLive   = errors.New("the location is not shared live any more")
 	ErrSearchTooBroad    = errors.New("the search took too long; add or lengthen words")
+	ErrPinLimit          = errors.New("at most 3 conversations can be pinned")
 )
 
 var errorResponses = httpapi.ErrorResponses{
@@ -51,5 +52,6 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrEventEnded, Status: http.StatusConflict, Code: "event_ended"},
 	{Err: ErrLocationNotLive, Status: http.StatusConflict, Code: "location_not_live"},
 	{Err: ErrSearchTooBroad, Status: http.StatusUnprocessableEntity, Code: "search_too_broad"},
+	{Err: ErrPinLimit, Status: http.StatusConflict, Code: "pin_limit_reached"},
 	{Err: httpapi.ErrInvalidCursor, Status: http.StatusBadRequest, Code: "invalid_cursor"},
 }

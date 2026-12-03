@@ -76,7 +76,7 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 	if err != nil {
 		return Modules{}, err
 	}
-	connectionsModule, err := connections.New(db, profileModule, rewardsModule, pushModule, runner)
+	connectionsModule, err := connections.New(db, profileModule, rewardsModule, pushModule, chatModule, runner)
 	if err != nil {
 		return Modules{}, err
 	}
@@ -91,7 +91,7 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 
-	moderationModule, err := moderation.New(db, feedModule, profileModule, connectionsModule, studyModule, chatModule, authModule, mailModule, runner)
+	moderationModule, err := moderation.New(db, feedModule, profileModule, connectionsModule, studyModule, chatModule, authModule, mailModule, pushModule, runner)
 	if err != nil {
 		return Modules{}, err
 	}
