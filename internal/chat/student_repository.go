@@ -19,6 +19,14 @@ type studentRow struct {
 	Roles        []auth.Role
 }
 
+type profileCardRow struct {
+	ID        uuid.UUID
+	FirstName string
+	LastName  string
+	Programme string
+	Avatar    *media.Ref
+}
+
 type studentRepository struct {
 	db database.DB
 }
@@ -67,4 +75,33 @@ func (r *studentRepository) listBlocked(ctx context.Context, viewerID uuid.UUID,
 		out[id] = true
 	}
 	return out, nil
+}
+
+func (r *studentRepository) cards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]profileCardRow, error) {
+	const query = `
+		SELECT p.id, p.first_name, p.last_name, COALESCE(p.programme_name, ''), a.kind, a.object_key
+		FROM profile_cards p
+		LEFT JOIN ready_media a ON a.id = p.avatar_media_id
+		WHERE p.id = ANY($2)
+		  AND NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = $1 AND b.other_id = p.id)`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, viewerID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("list profile cards: %w", err)
+	}
+	defer rows.Close()
+
+	var cards []profileCardRow
+	for rows.Next() {
+		var c profileCardRow
+		var kind, key *string
+		if err := rows.Scan(&c.ID, &c.FirstName, &c.LastName, &c.Programme, &kind, &key); err != nil {
+			return nil, fmt.Errorf("scan profile card: %w", err)
+		}
+		c.Avatar = media.RefOf(kind, key)
+		cards = append(cards, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list profile cards: %w", err)
+	}
+	return cards, nil
 }

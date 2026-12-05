@@ -157,6 +157,7 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, replaceProgrammeOperation, programmes.replaceProgramme)
 	huma.Register(api, deleteProgrammeOperation, programmes.deleteProgramme)
 	huma.Register(api, listProfilesOperation, public.listProfiles)
+	huma.Register(api, countProfilesOperation, public.countProfiles)
 	huma.Register(api, getProfileOperation, public.getProfile)
 	huma.Register(api, followProfileOperation, follows.follow)
 	huma.Register(api, unfollowProfileOperation, follows.unfollow)

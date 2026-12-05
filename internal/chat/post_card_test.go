@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"context"
 	"net/http"
 	"testing"
 
@@ -75,6 +76,108 @@ func TestSendCard(t *testing.T) {
 		e.history(t, b, conversation.ID, "")
 		if after := e.cards.callCount(); after != before {
 			t.Errorf("card lookups = %d, want none", after-before)
+		}
+	})
+}
+
+func (e *testEnv) onboard(t *testing.T, u testUser, programme string) {
+	t.Helper()
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, "UPDATE users SET onboarded_at = NOW(), first_name = 'Anna', last_name = 'Nowak' WHERE id = $1", u.id); err != nil {
+		t.Fatalf("onboard: %v", err)
+	}
+	if programme == "" {
+		return
+	}
+	_, err := e.pool.Exec(ctx, `
+		INSERT INTO student_programmes (user_id, faculty_name, programme_name, is_primary)
+		VALUES ($1, 'WMFiI', $2, TRUE)`, u.id, programme)
+	if err != nil {
+		t.Fatalf("add programme: %v", err)
+	}
+}
+
+func TestShareProfile(t *testing.T) {
+	e := newTestEnv(t)
+
+	t.Run("a shared profile shows the name and primary programme to the reader", func(t *testing.T) {
+		a, b := e.friends(t)
+		student := e.user(t)
+		e.onboard(t, student, "Informatyka")
+		conversation := e.direct(t, a, b)
+
+		sent := decode[Message](t, e.rawSend(a, conversation.ID, uuid.New(), cardBody(CardProfile, student.id)), http.StatusCreated)
+		if sent.Kind != MessagePost || sent.Body == nil || *sent.Body != "Shared a profile" {
+			t.Fatalf("message = %+v", sent)
+		}
+		got := e.message(t, b, sent.ID).Card
+		if !got.Available || got.Title == nil || *got.Title != "Anna Nowak" || got.Subtitle == nil || *got.Subtitle != "Informatyka" || got.ImageURL != nil {
+			t.Errorf("card = %+v", got)
+		}
+	})
+
+	t.Run("a student without a programme has no subtitle", func(t *testing.T) {
+		a, b := e.friends(t)
+		student := e.user(t)
+		e.onboard(t, student, "")
+		conversation := e.direct(t, a, b)
+
+		sent := decode[Message](t, e.rawSend(a, conversation.ID, uuid.New(), cardBody(CardProfile, student.id)), http.StatusCreated)
+		if got := e.message(t, b, sent.ID).Card; !got.Available || got.Subtitle != nil {
+			t.Errorf("card = %+v", got)
+		}
+	})
+
+	t.Run("the profile is unavailable to a reader blocked with the student and after a ban", func(t *testing.T) {
+		a, b := e.friends(t)
+		blocked, banned := e.user(t), e.user(t)
+		e.onboard(t, blocked, "Informatyka")
+		e.onboard(t, banned, "Informatyka")
+		conversation := e.direct(t, a, b)
+		first := decode[Message](t, e.rawSend(a, conversation.ID, uuid.New(), cardBody(CardProfile, blocked.id)), http.StatusCreated)
+		second := decode[Message](t, e.rawSend(a, conversation.ID, uuid.New(), cardBody(CardProfile, banned.id)), http.StatusCreated)
+
+		e.block(t, blocked, b)
+		if _, err := e.pool.Exec(context.Background(), "UPDATE users SET banned_at = NOW() WHERE id = $1", banned.id); err != nil {
+			t.Fatalf("ban: %v", err)
+		}
+
+		for _, id := range []uuid.UUID{first.ID, second.ID} {
+			got := e.message(t, b, id).Card
+			if got.Available || got.Title != nil || got.Subtitle != nil {
+				t.Errorf("card = %+v, want unavailable and empty", got)
+			}
+		}
+		if got := e.message(t, a, first.ID).Card; !got.Available {
+			t.Errorf("the sender is not blocked and still sees the card, got %+v", got)
+		}
+	})
+
+	t.Run("a profile the sender cannot see is not found", func(t *testing.T) {
+		a, b := e.friends(t)
+		blocker, unfinished := e.user(t), e.user(t)
+		e.onboard(t, blocker, "Informatyka")
+		e.block(t, blocker, a)
+		conversation := e.direct(t, a, b)
+
+		expectError(t, e.rawSend(a, conversation.ID, uuid.New(), cardBody(CardProfile, blocker.id)), http.StatusNotFound, "not_found")
+		expectError(t, e.rawSend(a, conversation.ID, uuid.New(), cardBody(CardProfile, unfinished.id)), http.StatusNotFound, "not_found")
+		expectError(t, e.rawSend(a, conversation.ID, uuid.New(), cardBody(CardProfile, uuid.New())), http.StatusNotFound, "not_found")
+	})
+
+	t.Run("a shared profile can be forwarded", func(t *testing.T) {
+		a, b := e.friends(t)
+		c := e.user(t)
+		e.connect(t, b, c)
+		student := e.user(t)
+		e.onboard(t, student, "Informatyka")
+		first := e.direct(t, a, b)
+		second := e.direct(t, b, c)
+		sent := decode[Message](t, e.rawSend(a, first.ID, uuid.New(), cardBody(CardProfile, student.id)), http.StatusCreated)
+
+		forwarded := decode[Message](t, e.rawSend(b, second.ID, uuid.New(), map[string]any{"forwardOfId": sent.ID}), http.StatusCreated)
+		if got := e.message(t, c, forwarded.ID).Card; got == nil || !got.Available || got.ItemID != student.id {
+			t.Errorf("card = %+v", got)
 		}
 	})
 }

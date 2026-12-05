@@ -12,9 +12,10 @@ import (
 type CardType string
 
 const (
-	CardPost   CardType = "post"
-	CardCourse CardType = "course"
-	CardNotes  CardType = "notes"
+	CardPost    CardType = "post"
+	CardCourse  CardType = "course"
+	CardNotes   CardType = "notes"
+	CardProfile CardType = "profile"
 )
 
 type cardChange struct {
@@ -28,9 +29,10 @@ type cardPayload struct {
 }
 
 var cardBodies = map[CardType]string{
-	CardPost:   "Shared a post",
-	CardCourse: "Shared a course",
-	CardNotes:  "Shared notes",
+	CardPost:    "Shared a post",
+	CardCourse:  "Shared a course",
+	CardNotes:   "Shared notes",
+	CardProfile: "Shared a profile",
 }
 
 func (c cardChange) payload() (cardPayload, error) {
@@ -73,6 +75,15 @@ func (m Module) resolveCards(ctx context.Context, viewerID uuid.UUID, byType map
 		}
 		for id, c := range notes {
 			resolved[id] = resolvedCard{Title: c.Title, Subtitle: c.Subtitle}
+		}
+	}
+	if ids := byType[CardProfile]; len(ids) > 0 {
+		profiles, err := m.students.cards(ctx, viewerID, ids)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range profiles {
+			resolved[p.ID] = resolvedCard{Title: p.FirstName + " " + p.LastName, Subtitle: p.Programme, Image: p.Avatar}
 		}
 	}
 	return resolved, nil
