@@ -126,6 +126,9 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule, studyModule, 
 	if err := jobs.Register(runner, m.announceNewcomer, jobs.Options{Timeout: announceNewcomerTimeout, MaxAttempts: announceNewcomerAttempts}); err != nil {
 		return Module{}, fmt.Errorf("profile: %w", err)
 	}
+	if err := jobs.Register(runner, m.announceLeaver, jobs.Options{Timeout: announceNewcomerTimeout, MaxAttempts: announceNewcomerAttempts}); err != nil {
+		return Module{}, fmt.Errorf("profile: %w", err)
+	}
 	if err := jobs.Schedule(runner, "profile-resume-deletions", ResumeDeletionsArgs{}, resumeDeletionsEvery); err != nil {
 		return Module{}, fmt.Errorf("profile: %w", err)
 	}

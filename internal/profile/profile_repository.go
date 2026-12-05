@@ -36,6 +36,12 @@ type profileRow struct {
 	Roles         []auth.Role
 }
 
+type leaverRow struct {
+	FirstName    *string
+	LastName     *string
+	UniversityID string
+}
+
 type newcomerRow struct {
 	FirstName    *string
 	LastName     *string
@@ -130,6 +136,33 @@ func (r *profileRepository) getNewcomer(ctx context.Context, userID uuid.UUID) (
 		return nil, fmt.Errorf("get newcomer: %w", err)
 	}
 	return &n, nil
+}
+
+func (r *profileRepository) getLeaver(ctx context.Context, userID uuid.UUID) (*leaverRow, error) {
+	const query = `
+		SELECT first_name, last_name, university_id
+		FROM users
+		WHERE id = $1 AND onboarded_at IS NOT NULL AND banned_at IS NULL`
+	var l leaverRow
+	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&l.FirstName, &l.LastName, &l.UniversityID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get leaver: %w", err)
+	}
+	return &l, nil
+}
+
+func (r *profileRepository) countStudents(ctx context.Context) (int, error) {
+	const query = `
+		SELECT COUNT(*) FROM users
+		WHERE onboarded_at IS NOT NULL AND deleted_at IS NULL AND banned_at IS NULL`
+	var n int
+	if err := r.db.Conn(ctx).QueryRow(ctx, query).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count students: %w", err)
+	}
+	return n, nil
 }
 
 func (r *profileRepository) getConnectionPreferences(ctx context.Context, userID uuid.UUID) (*connectionPreferencesRow, error) {

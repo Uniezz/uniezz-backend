@@ -33,11 +33,15 @@ func (m Module) announceNewcomer(ctx context.Context, args AnnounceNewcomerArgs)
 }
 
 func newcomerText(n *newcomerRow) string {
-	name := strings.TrimSpace(strings.Join([]string{deref(n.FirstName), deref(n.LastName)}, " "))
+	return fmt.Sprintf("👋 New student: %s · %s · #%d", studentName(n.FirstName, n.LastName), strings.ToUpper(n.UniversityID), n.Number)
+}
+
+func studentName(first, last *string) string {
+	name := strings.TrimSpace(strings.Join([]string{deref(first), deref(last)}, " "))
 	if name == "" {
-		name = "(no name yet)"
+		return "(no name yet)"
 	}
-	return fmt.Sprintf("👋 New student: %s · %s · #%d", name, strings.ToUpper(n.UniversityID), n.Number)
+	return name
 }
 
 func deref(s *string) string {
