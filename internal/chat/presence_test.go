@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -60,6 +61,38 @@ func TestPresence(t *testing.T) {
 
 		if p := e.conversation(t, sender, request.ID).Presence; p != nil {
 			t.Errorf("presence = %+v", p)
+		}
+	})
+}
+
+func TestStoreLastSeen(t *testing.T) {
+	e := newTestEnv(t)
+
+	t.Run("a deleted student is skipped without failing the others", func(t *testing.T) {
+		alive := e.user(t)
+		gone := uuid.New()
+		t.Cleanup(func() {
+			_, _ = e.pool.Exec(context.Background(), `DELETE FROM chat_last_seen WHERE user_id = ANY($1)`, []uuid.UUID{alive.id, gone})
+		})
+
+		if _, err := e.module.presence.touch(context.Background(), []uuid.UUID{alive.id, gone}); err != nil {
+			t.Fatalf("touch: %v", err)
+		}
+		var stored []uuid.UUID
+		rows, err := e.pool.Query(context.Background(), `SELECT user_id FROM chat_last_seen WHERE user_id = ANY($1)`, []uuid.UUID{alive.id, gone})
+		if err != nil {
+			t.Fatalf("query: %v", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id uuid.UUID
+			if err := rows.Scan(&id); err != nil {
+				t.Fatalf("scan: %v", err)
+			}
+			stored = append(stored, id)
+		}
+		if len(stored) != 1 || stored[0] != alive.id {
+			t.Errorf("stored = %v, want only %v", stored, alive.id)
 		}
 	})
 }

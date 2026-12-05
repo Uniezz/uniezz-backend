@@ -32,6 +32,9 @@ func (m Module) leaveOnline(userID uuid.UUID) {
 			telemetry.ReportError(ctx, "store last seen", err)
 			return
 		}
+		if seenAt.IsZero() {
+			return
+		}
 		m.publishPresence(ctx, presenceEvent{UserID: userID, LastSeenAt: &seenAt})
 	})
 }

@@ -26,7 +26,8 @@ func newPresenceRepository(db database.DB) *presenceRepository {
 func (r *presenceRepository) touch(ctx context.Context, userIDs []uuid.UUID) (time.Time, error) {
 	const query = `
 		INSERT INTO chat_last_seen (user_id)
-		SELECT id FROM unnest($1::uuid[]) AS id
+		SELECT p.id FROM unnest($1::uuid[]) AS t(id)
+		JOIN public_profiles p ON p.id = t.id
 		ON CONFLICT (user_id) DO UPDATE SET seen_at = NOW()
 		RETURNING seen_at`
 	var seenAt time.Time
