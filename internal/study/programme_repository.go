@@ -27,6 +27,7 @@ type programmeFields struct {
 type programmeFilter struct {
 	UniversityID string
 	FacultyID    uuid.UUID
+	Level        ProgrammeLevel
 	Words        []string
 	After        *nameCursor
 	Limit        int
@@ -47,6 +48,9 @@ func (r *programmeRepository) list(ctx context.Context, f programmeFilter) ([]pr
 	where := []string{"p.active", "p.university_id = " + arg(f.UniversityID)}
 	if f.FacultyID != uuid.Nil {
 		where = append(where, "p.faculty_id = "+arg(f.FacultyID))
+	}
+	if f.Level != "" {
+		where = append(where, "p.level = "+arg(f.Level))
 	}
 	for _, word := range f.Words {
 		where = append(where, "public.search_text(p.name) LIKE "+database.SearchPattern(arg(word)))

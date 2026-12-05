@@ -14377,6 +14377,17 @@ paths:
             description: Only programmes of this faculty; omitted for every faculty
             format: uuid
             type: string
+        - description: Only programmes of this level; omitted for every level
+          explode: false
+          in: query
+          name: level
+          schema:
+            description: Only programmes of this level; omitted for every level
+            enum:
+              - first_cycle
+              - second_cycle
+              - long_cycle
+            type: string
         - description: Up to 5 words of at least 3 characters, matched against the programme name
           explode: false
           in: query

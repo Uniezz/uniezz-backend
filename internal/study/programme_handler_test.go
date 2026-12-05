@@ -75,6 +75,23 @@ func TestListProgrammes(t *testing.T) {
 		}
 	})
 
+	t.Run("filters by level", func(t *testing.T) {
+		viewer := e.student(t)
+		marker := uuid.NewString()[:8]
+		first := e.programme(t, "Informatyka "+marker, "first_cycle", nil, true)
+		e.programme(t, "Informatyka "+marker, "second_cycle", nil, true)
+
+		got := list(t, viewer, "&q="+marker+"&level=first_cycle").Items
+		if len(got) != 1 || got[0].ID != first {
+			t.Fatalf("programmes = %+v", got)
+		}
+	})
+
+	t.Run("an unknown level is invalid input", func(t *testing.T) {
+		viewer := e.student(t)
+		expectError(t, e.api.Get("/study/programmes?universityId="+e.university+"&level=phd", viewer.bearer), http.StatusBadRequest, "invalid_input")
+	})
+
 	t.Run("a missing university is invalid input", func(t *testing.T) {
 		viewer := e.student(t)
 		expectError(t, e.api.Get("/study/programmes", viewer.bearer), http.StatusBadRequest, "invalid_input")

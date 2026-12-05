@@ -25,9 +25,10 @@ type CatalogueProgramme struct {
 
 type listProgrammesInput struct {
 	httpapi.PageQuery
-	UniversityID string    `query:"universityId" required:"true" minLength:"1" maxLength:"32" example:"umcs"`
-	FacultyID    uuid.UUID `query:"facultyId" format:"uuid" doc:"Only programmes of this faculty; omitted for every faculty"`
-	Search       string    `query:"q" maxLength:"200" doc:"Up to 5 words of at least 3 characters, matched against the programme name" example:"informatyka"`
+	UniversityID string         `query:"universityId" required:"true" minLength:"1" maxLength:"32" example:"umcs"`
+	FacultyID    uuid.UUID      `query:"facultyId" format:"uuid" doc:"Only programmes of this faculty; omitted for every faculty"`
+	Level        ProgrammeLevel `query:"level" enum:"first_cycle,second_cycle,long_cycle" doc:"Only programmes of this level; omitted for every level"`
+	Search       string         `query:"q" maxLength:"200" doc:"Up to 5 words of at least 3 characters, matched against the programme name" example:"informatyka"`
 }
 
 type listProgrammesOutput struct {
@@ -55,6 +56,7 @@ func (h *programmeHandler) listProgrammes(ctx context.Context, in *listProgramme
 	items, next, err := h.study.listProgrammes(ctx, programmeQuery{
 		UniversityID: in.UniversityID,
 		FacultyID:    in.FacultyID,
+		Level:        in.Level,
 		Search:       in.Search,
 		Cursor:       in.Cursor,
 		Limit:        in.Limit,

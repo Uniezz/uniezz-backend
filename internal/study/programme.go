@@ -19,6 +19,7 @@ const (
 type programmeQuery struct {
 	UniversityID string
 	FacultyID    uuid.UUID
+	Level        ProgrammeLevel
 	Search       string
 	Cursor       string
 	Limit        int
@@ -36,6 +37,7 @@ func (q programmeQuery) filter() (programmeFilter, error) {
 	return programmeFilter{
 		UniversityID: q.UniversityID,
 		FacultyID:    q.FacultyID,
+		Level:        q.Level,
 		Words:        words,
 		After:        after,
 		Limit:        q.Limit + 1,
