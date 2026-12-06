@@ -35,6 +35,7 @@ type entryFilter struct {
 	AuthorID         *uuid.UUID
 	Status           string
 	WithOwnProposals bool
+	Words            []string
 	After            *pageCursor
 	Limit            int
 }
@@ -118,6 +119,10 @@ func (r *entryRepository) list(ctx context.Context, f entryFilter) ([]entryRow, 
 			" OR (e.status = "+args.Add(statusProposed)+" AND "+isMine+"))")
 	case f.Status != "":
 		where = append(where, "e.status = "+args.Add(f.Status))
+	}
+	for _, word := range f.Words {
+		where = append(where, "public.search_text((e.texts -> l.lang ->> 'question') || ' ' || (e.texts -> l.lang ->> 'answer')) LIKE "+
+			database.SearchPattern(args.Add(word)))
 	}
 	if f.After != nil {
 		where = append(where, "(e.created_at, e.id) < ("+args.Add(f.After.CreatedAt)+", "+args.Add(f.After.ID)+")")

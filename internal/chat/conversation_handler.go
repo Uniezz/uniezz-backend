@@ -173,6 +173,7 @@ func (h *conversationHandler) createGroupConversation(ctx context.Context, in *c
 
 type listChatConversationsInput struct {
 	httpapi.PageQuery
+	Q string `query:"q" maxLength:"200" example:"Jan" doc:"Up to 5 words of at least 3 characters; every word must appear in the group's name or the other student's name, case and accents ignored; blank means no search"`
 }
 
 type listChatConversationsOutput struct {
@@ -198,7 +199,7 @@ func (h *conversationHandler) listConversations(ctx context.Context, in *listCha
 		return nil, httpapi.Unauthorized()
 	}
 
-	items, next, err := h.chat.listConversations(ctx, conversationQuery{ViewerID: viewerID, Cursor: in.Cursor, Limit: in.Limit})
+	items, next, err := h.chat.listConversations(ctx, conversationQuery{ViewerID: viewerID, Search: in.Q, Cursor: in.Cursor, Limit: in.Limit})
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}

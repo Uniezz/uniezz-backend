@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"context"
 	"net/http"
 	"sync"
 	"testing"
@@ -198,6 +199,38 @@ func TestListConversations(t *testing.T) {
 			t.Errorf("pages hold %d distinct conversations, want 3", len(seen))
 		}
 		expectError(t, e.api.Get("/chat/conversations?cursor=garbage", me.bearer), http.StatusBadRequest, "invalid_cursor")
+	})
+
+	t.Run("search matches the group's name or the other student's name", func(t *testing.T) {
+		me := e.user(t)
+		zofia := e.user(t)
+		if _, err := e.pool.Exec(context.Background(), "UPDATE users SET first_name = 'Zofia', last_name = 'Wójcik' WHERE id = $1", zofia.id); err != nil {
+			t.Fatalf("rename: %v", err)
+		}
+		jan := e.user(t)
+		e.connect(t, me, zofia)
+		e.connect(t, me, jan)
+		withZofia := e.direct(t, me, zofia)
+		e.direct(t, me, jan)
+		group := e.group(t, me, "Sesja zimowa", jan)
+
+		search := func(q string) []Conversation {
+			return decode[struct {
+				Items      []Conversation
+				NextCursor *string
+			}](t, e.api.Get("/chat/conversations?q="+q, me.bearer), http.StatusOK).Items
+		}
+		// accents and case ignored: "wojcik" finds Wójcik
+		if got := search("wojcik"); len(got) != 1 || got[0].ID != withZofia.ID {
+			t.Errorf("q=wojcik = %+v", got)
+		}
+		if got := search("ZIMOWA"); len(got) != 1 || got[0].ID != group.ID {
+			t.Errorf("q=ZIMOWA = %+v", got)
+		}
+		if got := search("nobody"); len(got) != 0 {
+			t.Errorf("q=nobody = %+v", got)
+		}
+		expectError(t, e.api.Get("/chat/conversations?q=ab", me.bearer), http.StatusBadRequest, "invalid_input")
 	})
 
 	t.Run("a non-member gets not found", func(t *testing.T) {

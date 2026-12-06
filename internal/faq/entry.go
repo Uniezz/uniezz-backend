@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/text"
 	"github.com/google/uuid"
 )
 
@@ -39,18 +40,23 @@ type entryQuery struct {
 	ViewerID uuid.UUID
 	// Language the viewer reads in; empty means their profile language.
 	Language string
+	Search   string
 	Cursor   string
 	Limit    int
 }
 
 func (m Module) listPublished(ctx context.Context, q entryQuery) ([]Entry, *string, error) {
+	words, err := text.SearchWords(q.Search)
+	if err != nil {
+		return nil, nil, ErrInvalidInput
+	}
 	lang, err := m.readingLanguage(ctx, q.ViewerID, q.Language)
 	if err != nil {
 		return nil, nil, err
 	}
 	return m.list(ctx, listQuery{
 		Language: lang, ViewerID: &q.ViewerID, Status: statusPublished, WithOwnProposals: true,
-		Cursor: q.Cursor, Limit: q.Limit,
+		Words: words, Cursor: q.Cursor, Limit: q.Limit,
 	})
 }
 
@@ -149,8 +155,10 @@ type listQuery struct {
 	Status   string
 	// WithOwnProposals also returns the viewer's own entries still waiting for a moderator.
 	WithOwnProposals bool
-	Cursor           string
-	Limit            int
+	// Words must each appear in the question or answer.
+	Words  []string
+	Cursor string
+	Limit  int
 }
 
 func (m Module) list(ctx context.Context, q listQuery) ([]Entry, *string, error) {
@@ -167,6 +175,7 @@ func (m Module) list(ctx context.Context, q listQuery) ([]Entry, *string, error)
 		AuthorID:         q.AuthorID,
 		Status:           q.Status,
 		WithOwnProposals: q.WithOwnProposals,
+		Words:            q.Words,
 		After:            after,
 		Limit:            q.Limit + 1,
 	})

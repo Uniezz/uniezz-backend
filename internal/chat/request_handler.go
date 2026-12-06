@@ -16,6 +16,7 @@ type requestHandler struct {
 
 type listChatRequestsInput struct {
 	httpapi.PageQuery
+	Q string `query:"q" maxLength:"200" example:"Jan" doc:"Up to 5 words of at least 3 characters; every word must appear in the sender's name, case and accents ignored; blank means no search"`
 }
 
 type listChatRequestsOutput struct {
@@ -41,7 +42,7 @@ func (h *requestHandler) listRequests(ctx context.Context, in *listChatRequestsI
 		return nil, httpapi.Unauthorized()
 	}
 
-	items, next, err := h.chat.listConversations(ctx, conversationQuery{ViewerID: viewerID, Requests: true, Cursor: in.Cursor, Limit: in.Limit})
+	items, next, err := h.chat.listConversations(ctx, conversationQuery{ViewerID: viewerID, Requests: true, Search: in.Q, Cursor: in.Cursor, Limit: in.Limit})
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}

@@ -8,12 +8,14 @@ import (
 
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
+	"github.com/Uniezz/uniezz-backend/internal/text"
 	"github.com/google/uuid"
 )
 
 type conversationQuery struct {
 	ViewerID uuid.UUID
 	Requests bool
+	Search   string
 	Cursor   string
 	Limit    int
 }
@@ -42,7 +44,11 @@ func (m Module) getConversation(ctx context.Context, viewerID, id uuid.UUID) (*C
 }
 
 func (m Module) listConversations(ctx context.Context, q conversationQuery) ([]Conversation, *string, error) {
-	filter := conversationFilter{ViewerID: q.ViewerID, Requests: q.Requests, Limit: q.Limit + 1}
+	words, err := text.SearchWords(q.Search)
+	if err != nil {
+		return nil, nil, ErrInvalidInput
+	}
+	filter := conversationFilter{ViewerID: q.ViewerID, Requests: q.Requests, Words: words, Limit: q.Limit + 1}
 	if q.Cursor != "" {
 		var after conversationCursor
 		if err := httpapi.DecodeCursor(q.Cursor, &after); err != nil {

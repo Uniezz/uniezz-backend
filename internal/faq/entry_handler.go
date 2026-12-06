@@ -20,6 +20,7 @@ type listEntriesInput struct {
 type listPublishedEntriesInput struct {
 	httpapi.PageQuery
 	Lang string `query:"lang" enum:"en,pl,uk,ru,be,de,es" doc:"Language to read the entries in; defaults to the caller's profile language"`
+	Q    string `query:"q" maxLength:"200" example:"stypendium" doc:"Up to 5 words of at least 3 characters; every word must appear in the question or answer, case and accents ignored, in the language the entries are read in; blank means no search"`
 }
 
 type listEntriesOutput struct {
@@ -82,7 +83,7 @@ func (h *entryHandler) listEntries(ctx context.Context, in *listPublishedEntries
 	}
 
 	return h.list(func() ([]Entry, *string, error) {
-		return h.faq.listPublished(ctx, entryQuery{ViewerID: viewerID, Language: in.Lang, Cursor: in.Cursor, Limit: in.Limit})
+		return h.faq.listPublished(ctx, entryQuery{ViewerID: viewerID, Language: in.Lang, Search: in.Q, Cursor: in.Cursor, Limit: in.Limit})
 	})
 }
 

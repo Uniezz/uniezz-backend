@@ -54,8 +54,10 @@ type conversationCursor struct {
 type conversationFilter struct {
 	ViewerID uuid.UUID
 	Requests bool
-	After    *conversationCursor
-	Limit    int
+	// Words must each appear in the group's name or the other student's name.
+	Words []string
+	After *conversationCursor
+	Limit int
 }
 
 type lockedRow struct {
@@ -159,6 +161,12 @@ func (r *conversationRepository) list(ctx context.Context, f conversationFilter)
 		where = directVisible(arg, "$1", true)
 	}
 	where += " AND (m.cleared_seq IS NULL OR c.last_seq > m.cleared_seq)"
+	for _, word := range f.Words {
+		pattern := database.SearchPattern(arg(word))
+		where += " AND (public.search_text(COALESCE(c.name, '')) LIKE " + pattern +
+			" OR EXISTS (SELECT 1 FROM public_profiles p WHERE p.id = CASE WHEN c.direct_user_low = $1 THEN c.direct_user_high ELSE c.direct_user_low END" +
+			" AND p.name_search LIKE " + pattern + "))"
+	}
 	if f.After != nil {
 		where += " AND (m.pinned_at IS NOT NULL, COALESCE(c.last_message_at, c.created_at), c.id) < (" +
 			arg(f.After.Pinned) + ", " + arg(f.After.SortAt) + ", " + arg(f.After.ID) + ")"

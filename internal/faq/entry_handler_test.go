@@ -15,6 +15,7 @@ func TestFAQ(t *testing.T) {
 	e := newTestEnv(t)
 	author := e.user(t)
 	other := e.user(t)
+	staff := e.userEmail(t, strings.ToLower(e.publisher))
 
 	t.Run("published list is empty", func(t *testing.T) {
 		body := decode[entryPage](t, e.api.Get("/faq", author.bearer), 200)
@@ -90,7 +91,6 @@ func TestFAQ(t *testing.T) {
 		body := map[string]any{"texts": allTexts("Where is the dean?")}
 		expectError(t, e.api.Post("/faq", author.bearer, body), 403, "forbidden")
 
-		staff := e.userEmail(t, strings.ToLower(e.publisher))
 		partial := allTexts("Where is the dean?")
 		delete(partial, "es")
 		expectError(t, e.api.Post("/faq", staff.bearer, map[string]any{"texts": partial}), 400, "invalid_input")
@@ -126,6 +126,24 @@ func TestFAQ(t *testing.T) {
 			"answer":   "Złóż wniosek.",
 			"language": "fr",
 		}), 400, "invalid_input")
+	})
+
+	t.Run("search matches every word in the question or answer, any case and accents", func(t *testing.T) {
+		texts := allTexts("Jak dostać stypendium?")
+		texts["pl"] = EntryText{Question: "Jak dostać stypendium?", Answer: "Złóż wniosek w dziekanacie."}
+		found := decode[Entry](t, e.api.Post("/faq", staff.bearer, map[string]any{"texts": texts}), 201)
+
+		search := func(q string) []Entry {
+			return decode[entryPage](t, e.api.Get("/faq?lang=pl&limit=50&q="+q, other.bearer), 200).Items
+		}
+		// "zloz" finds "Złóż" in the answer; both words must match
+		if got := search("STYPENDIUM+zloz"); len(got) != 1 || got[0].ID != found.ID {
+			t.Fatalf("q=STYPENDIUM zloz = %#v", got)
+		}
+		if got := search("stypendium+akademik"); len(got) != 0 {
+			t.Fatalf("q=stypendium akademik = %#v", got)
+		}
+		expectError(t, e.api.Get("/faq?q=ab", other.bearer), 400, "invalid_input")
 	})
 
 	t.Run("an entry without the reader's language comes in its own", func(t *testing.T) {

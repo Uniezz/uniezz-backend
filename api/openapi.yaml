@@ -5672,6 +5672,16 @@ paths:
             maximum: 50
             minimum: 1
             type: integer
+        - description: Up to 5 words of at least 3 characters; every word must appear in the group's name or the other student's name, case and accents ignored; blank means no search
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: Up to 5 words of at least 3 characters; every word must appear in the group's name or the other student's name, case and accents ignored; blank means no search
+            examples:
+              - Jan
+            maxLength: 200
+            type: string
       responses:
         "200":
           content:
@@ -7555,6 +7565,16 @@ paths:
             maximum: 50
             minimum: 1
             type: integer
+        - description: Up to 5 words of at least 3 characters; every word must appear in the sender's name, case and accents ignored; blank means no search
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: Up to 5 words of at least 3 characters; every word must appear in the sender's name, case and accents ignored; blank means no search
+            examples:
+              - Jan
+            maxLength: 200
+            type: string
       responses:
         "200":
           content:
@@ -8393,6 +8413,16 @@ paths:
               - be
               - de
               - es
+            type: string
+        - description: Up to 5 words of at least 3 characters; every word must appear in the question or answer, case and accents ignored, in the language the entries are read in; blank means no search
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: Up to 5 words of at least 3 characters; every word must appear in the question or answer, case and accents ignored, in the language the entries are read in; blank means no search
+            examples:
+              - stypendium
+            maxLength: 200
             type: string
       responses:
         "200":
