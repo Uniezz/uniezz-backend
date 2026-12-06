@@ -29,14 +29,75 @@ func TestBlockStudent(t *testing.T) {
 	}
 	expectError(t, e.api.Get("/profiles/"+a.id.String(), b.bearer), http.StatusNotFound, "not_found")
 
-	for range 2 {
-		if rec := e.api.Delete(e.blockPath(b), a.bearer); rec.Code != http.StatusNoContent {
-			t.Fatalf("unblock: %d %s", rec.Code, rec.Body.String())
-		}
+	if rec := e.api.Put(e.blockPath(a), b.bearer); rec.Code != http.StatusNoContent {
+		t.Fatalf("reverse block: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := e.api.Delete(e.blockPath(b), a.bearer); rec.Code != http.StatusNoContent {
+		t.Fatalf("unblock: %d %s", rec.Code, rec.Body.String())
+	}
+	expectError(t, e.api.Delete(e.blockPath(b), a.bearer), http.StatusNotFound, "not_found")
+	if cards := e.discover(t, b, "mode=friends"); len(cards) != 0 {
+		t.Errorf("student visible while the reverse block remains: %+v", cards)
+	}
+	if rec := e.api.Delete(e.blockPath(a), b.bearer); rec.Code != http.StatusNoContent {
+		t.Fatalf("remove reverse block: %d %s", rec.Code, rec.Body.String())
 	}
 	if cards := e.discover(t, b, "mode=friends"); len(cards) != 1 {
 		t.Errorf("unblocked student not shown: %+v", cards)
 	}
+}
+
+func TestListBlockedStudents(t *testing.T) {
+	e := newTestEnv(t)
+	a := e.user(t)
+	b := e.user(t)
+	c := e.user(t)
+
+	expectError(t, e.api.Get("/connections/blocks"), http.StatusUnauthorized, "unauthorized")
+
+	type blockedPage struct {
+		Items      []BlockedStudent `json:"items"`
+		NextCursor *string          `json:"nextCursor"`
+	}
+
+	for _, blocked := range []testUser{b, c} {
+		if rec := e.api.Put(e.blockPath(blocked), a.bearer); rec.Code != http.StatusNoContent {
+			t.Fatalf("block: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+
+	first := decode[blockedPage](t, e.api.Get("/connections/blocks?limit=1", a.bearer), http.StatusOK)
+	if len(first.Items) != 1 {
+		t.Fatalf("first page has %d items, want 1", len(first.Items))
+	}
+	if first.Items[0].ID != b.id && first.Items[0].ID != c.id {
+		t.Errorf("first page id = %s, want b or c", first.Items[0].ID)
+	}
+	if first.Items[0].BlockedAt.IsZero() {
+		t.Error("blockedAt is zero")
+	}
+	if first.Items[0].FirstName == nil || *first.Items[0].FirstName != "Jan" ||
+		first.Items[0].LastName == nil || *first.Items[0].LastName != "Kowalski" ||
+		first.Items[0].UniversityID != "umcs" {
+		t.Errorf("blocked profile = %+v, want the user's name and university", first.Items[0])
+	}
+	if first.NextCursor == nil {
+		t.Fatal("first page nextCursor is null")
+	}
+
+	second := decode[blockedPage](t, e.api.Get("/connections/blocks?limit=1&cursor="+*first.NextCursor, a.bearer), http.StatusOK)
+	if len(second.Items) != 1 {
+		t.Fatalf("second page has %d items, want 1", len(second.Items))
+	}
+	if second.NextCursor != nil {
+		t.Errorf("second page nextCursor = %q, want null", *second.NextCursor)
+	}
+	ids := map[uuid.UUID]bool{first.Items[0].ID: true, second.Items[0].ID: true}
+	if !ids[b.id] || !ids[c.id] {
+		t.Errorf("blocked pages = %v, want b and c", ids)
+	}
+
+	expectError(t, e.api.Delete("/connections/blocks/"+uuid.NewString(), a.bearer), http.StatusNotFound, "not_found")
 }
 
 func TestBlockRemovesFollowsAndPreventsNewOnes(t *testing.T) {
