@@ -110,6 +110,7 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, actOnCandidateOperation, discovery.actOnCandidate)
 	huma.Register(api, listConnectionsOperation, connections.listConnections)
 	huma.Register(api, deleteConnectionOperation, connections.deleteConnection)
+	huma.Register(api, listBlockedStudentsOperation, blocks.listBlockedStudents)
 	huma.Register(api, blockStudentOperation, blocks.blockStudent)
 	huma.Register(api, unblockStudentOperation, blocks.unblockStudent)
 }
