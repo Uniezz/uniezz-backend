@@ -699,3 +699,14 @@ func (r *profileRepository) nextProfilePhotoPosition(ctx context.Context, userID
 	}
 	return position, nil
 }
+
+func (r *profileRepository) countOnboarded(ctx context.Context) (int64, error) {
+	const query = `
+		SELECT COUNT(*) FROM users
+		WHERE onboarded_at IS NOT NULL AND deleted_at IS NULL AND banned_at IS NULL`
+	var count int64
+	if err := r.db.Conn(ctx).QueryRow(ctx, query).Scan(&count); err != nil {
+		return 0, fmt.Errorf("count onboarded profiles: %w", err)
+	}
+	return count, nil
+}

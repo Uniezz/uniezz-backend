@@ -373,11 +373,13 @@ components:
             - post
             - course
             - notes
+            - profile
           type: string
           x-extensible-enum:
             - post
             - course
             - notes
+            - profile
       required:
         - itemType
         - itemId
@@ -754,6 +756,19 @@ components:
         - status
         - incoming
         - createdAt
+      type: object
+    CountProfilesOutputBody:
+      additionalProperties: false
+      properties:
+        count:
+          description: Students who finished onboarding, without deleted and banned accounts
+          examples:
+            - 40
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - count
       type: object
     Course:
       additionalProperties: false
@@ -2572,7 +2587,7 @@ components:
             - "null"
         card:
           $ref: "#/components/schemas/SharedCard"
-          description: "Set when kind is post and the message is not deleted: a live link to a post, course or notes"
+          description: "Set when kind is post and the message is not deleted: a live link to a post, course, notes or student profile"
         changeSeq:
           description: Sync cursor value of the message's latest change
           format: int64
@@ -4327,7 +4342,7 @@ components:
           type: string
         card:
           $ref: "#/components/schemas/CardRequest"
-          description: Share a post, course or notes the sender can see (404 otherwise); body and attachmentIds must then be empty
+          description: Share a post, course, notes or student profile the sender can see (404 otherwise); body and attachmentIds must then be empty
         event:
           $ref: "#/components/schemas/EventRequest"
           description: Send an event that members answer with going, maybe or no; groups only, and body and attachmentIds must then be empty
@@ -4373,7 +4388,7 @@ components:
           description: False when the item was deleted or the viewer may not see it, and in stream events; fetch the message to resolve it
           type: boolean
         imageUrl:
-          description: First image of a post; null otherwise
+          description: First image of a post or the avatar of a student; null otherwise
           type:
             - string
             - "null"
@@ -4387,8 +4402,9 @@ components:
             - post
             - course
             - notes
+            - profile
         subtitle:
-          description: The post author, the faculty of the course or the course of the notes; null when not available
+          description: The post author, the faculty of the course, the course of the notes or the primary programme of the student; null when not available or unknown
           type:
             - string
             - "null"
@@ -11984,6 +12000,30 @@ paths:
       security:
         - bearer: []
       summary: List students
+      tags:
+        - profile
+  /profiles/count:
+    get:
+      description: Public, no session needed. The number may lag by up to five minutes because responses are cached.
+      operationId: countProfiles
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CountProfilesOutputBody"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Count the students who finished onboarding
       tags:
         - profile
   /profiles/{id}:

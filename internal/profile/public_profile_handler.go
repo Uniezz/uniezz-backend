@@ -130,3 +130,30 @@ func (h *publicProfileHandler) getProfile(ctx context.Context, in *getProfileInp
 	}
 	return &getProfileOutput{Body: *p}, nil
 }
+
+type countProfilesOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         struct {
+		Count int64 `json:"count" minimum:"0" example:"40" doc:"Students who finished onboarding, without deleted and banned accounts"`
+	}
+}
+
+var countProfilesOperation = huma.Operation{
+	OperationID: "countProfiles",
+	Method:      http.MethodGet,
+	Path:        "/profiles/count",
+	Summary:     "Count the students who finished onboarding",
+	Description: "Public, no session needed. The number may lag by up to five minutes because responses are cached.",
+	Tags:        []string{"profile"},
+}
+
+func (h *publicProfileHandler) countProfiles(ctx context.Context, _ *struct{}) (*countProfilesOutput, error) {
+	count, err := h.profile.countProfiles(ctx)
+	if err != nil {
+		return nil, errorResponses.Error(err)
+	}
+
+	out := &countProfilesOutput{CacheControl: countCacheControl}
+	out.Body.Count = count
+	return out, nil
+}

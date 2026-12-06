@@ -54,7 +54,7 @@ func (CardType) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.Sche
 	if schema.Extensions == nil {
 		schema.Extensions = map[string]any{}
 	}
-	schema.Extensions["x-extensible-enum"] = []any{CardPost, CardCourse, CardNotes}
+	schema.Extensions["x-extensible-enum"] = []any{CardPost, CardCourse, CardNotes, CardProfile}
 	return schema
 }
 
@@ -63,12 +63,12 @@ type SharedCard struct {
 	ItemID    uuid.UUID `json:"itemId" format:"uuid"`
 	Available bool      `json:"available" doc:"False when the item was deleted or the viewer may not see it, and in stream events; fetch the message to resolve it"`
 	Title     *string   `json:"title" nullable:"true" doc:"Null when the card is not available"`
-	Subtitle  *string   `json:"subtitle" nullable:"true" doc:"The post author, the faculty of the course or the course of the notes; null when not available"`
-	ImageURL  *string   `json:"imageUrl" nullable:"true" doc:"First image of a post; null otherwise"`
+	Subtitle  *string   `json:"subtitle" nullable:"true" doc:"The post author, the faculty of the course, the course of the notes or the primary programme of the student; null when not available or unknown"`
+	ImageURL  *string   `json:"imageUrl" nullable:"true" doc:"First image of a post or the avatar of a student; null otherwise"`
 }
 
 type cardRequest struct {
-	ItemType CardType  `json:"itemType" enum:"post,course,notes"`
+	ItemType CardType  `json:"itemType" enum:"post,course,notes,profile"`
 	ItemID   uuid.UUID `json:"itemId" format:"uuid"`
 }
 
@@ -106,7 +106,7 @@ type Message struct {
 	Poll           *Poll           `json:"poll,omitempty" doc:"Set when kind is poll and the message is not deleted"`
 	Event          *Event          `json:"event,omitempty" doc:"Set when kind is event and the message is not deleted"`
 	Location       *Location       `json:"location,omitempty" doc:"Set when kind is location and the message is not deleted"`
-	Card           *SharedCard     `json:"card,omitempty" doc:"Set when kind is post and the message is not deleted: a live link to a post, course or notes"`
+	Card           *SharedCard     `json:"card,omitempty" doc:"Set when kind is post and the message is not deleted: a live link to a post, course, notes or student profile"`
 	ReplyTo        *ReplyPreview   `json:"replyTo,omitempty" doc:"Set when the message answers another message of the conversation"`
 	Forward        *Forward        `json:"forward,omitempty" doc:"Set when the message was forwarded from another conversation"`
 	Reactions      []ReactionCount `json:"reactions" doc:"Emojis students reacted with, most used first; empty for deleted messages"`
@@ -222,7 +222,7 @@ type sendChatMessageInput struct {
 		Poll          *pollRequest     `json:"poll,omitempty" doc:"Send a poll instead of text; body and attachmentIds must then be empty"`
 		Event         *eventRequest    `json:"event,omitempty" doc:"Send an event that members answer with going, maybe or no; groups only, and body and attachmentIds must then be empty"`
 		Location      *locationRequest `json:"location,omitempty" doc:"Send a place, or a live location for one hour; body and attachmentIds must then be empty"`
-		Card          *cardRequest     `json:"card,omitempty" doc:"Share a post, course or notes the sender can see (404 otherwise); body and attachmentIds must then be empty"`
+		Card          *cardRequest     `json:"card,omitempty" doc:"Share a post, course, notes or student profile the sender can see (404 otherwise); body and attachmentIds must then be empty"`
 		ReplyToID     *uuid.UUID       `json:"replyToId,omitempty" format:"uuid" doc:"Answer this message of the same conversation (400 otherwise); a deleted message or one the sender cannot see is 404"`
 		ForwardOfID   *uuid.UUID       `json:"forwardOfId,omitempty" format:"uuid" doc:"Forward this message from any conversation of the sender: text with its images, a card or a location (a live one as its last place). Body, attachments and cards must then be empty; polls, events and system messages cannot be forwarded"`
 	}

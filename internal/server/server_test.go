@@ -60,6 +60,10 @@ func TestModules_ZeroValueRegistersEveryOperation(t *testing.T) {
 	}
 }
 
+var publicOutsideAuth = map[string]bool{
+	"GET /profiles/count": true,
+}
+
 func TestModules_OnlyAuthRoutesArePublic(t *testing.T) {
 	_, api := humatest.New(t, httpapi.NewConfig(&config.Config{}))
 	Modules{}.Register(api)
@@ -71,6 +75,7 @@ func TestModules_OnlyAuthRoutesArePublic(t *testing.T) {
 			}
 			adminWrite := strings.HasPrefix(path, "/auth/universities") && op.Method != http.MethodGet
 			public := strings.HasPrefix(path, "/auth/") && !strings.HasPrefix(path, "/auth/invites/") && !adminWrite
+			public = public || publicOutsideAuth[op.Method+" "+path]
 			if hasBearer := len(op.Security) > 0; hasBearer == public {
 				t.Errorf("%s %s: public=%v but security=%v", op.Method, path, public, op.Security)
 			}
