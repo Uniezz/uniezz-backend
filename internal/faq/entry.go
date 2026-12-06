@@ -27,6 +27,7 @@ type Entry struct {
 	Language  string    `json:"language" enum:"en,pl,uk,ru,be,de,es" doc:"Language of question and answer"`
 	Status    string    `json:"status" enum:"proposed,published,rejected"`
 	CreatedAt time.Time `json:"createdAt"`
+	IsMine    bool      `json:"isMine" doc:"Whether the caller wrote it"`
 }
 
 type pageCursor struct {
@@ -47,7 +48,10 @@ func (m Module) listPublished(ctx context.Context, q entryQuery) ([]Entry, *stri
 	if err != nil {
 		return nil, nil, err
 	}
-	return m.list(ctx, listQuery{Language: lang, Status: statusPublished, Cursor: q.Cursor, Limit: q.Limit})
+	return m.list(ctx, listQuery{
+		Language: lang, ViewerID: &q.ViewerID, Status: statusPublished, WithOwnProposals: true,
+		Cursor: q.Cursor, Limit: q.Limit,
+	})
 }
 
 func (m Module) listMine(ctx context.Context, authorID uuid.UUID, cursor string, limit int) ([]Entry, *string, error) {
@@ -55,7 +59,7 @@ func (m Module) listMine(ctx context.Context, authorID uuid.UUID, cursor string,
 	if err != nil {
 		return nil, nil, err
 	}
-	return m.list(ctx, listQuery{Language: lang, AuthorID: &authorID, Cursor: cursor, Limit: limit})
+	return m.list(ctx, listQuery{Language: lang, ViewerID: &authorID, AuthorID: &authorID, Cursor: cursor, Limit: limit})
 }
 
 func (m Module) readingLanguage(ctx context.Context, viewerID uuid.UUID, lang string) (string, error) {
@@ -139,10 +143,14 @@ func (m Module) checkPublisher(ctx context.Context, userID uuid.UUID) error {
 type listQuery struct {
 	// Language picks the text in that language; empty gives the author's original.
 	Language string
+	// ViewerID marks the entries they wrote; nil marks none.
+	ViewerID *uuid.UUID
 	AuthorID *uuid.UUID
 	Status   string
-	Cursor   string
-	Limit    int
+	// WithOwnProposals also returns the viewer's own entries still waiting for a moderator.
+	WithOwnProposals bool
+	Cursor           string
+	Limit            int
 }
 
 func (m Module) list(ctx context.Context, q listQuery) ([]Entry, *string, error) {
@@ -154,11 +162,13 @@ func (m Module) list(ctx context.Context, q listQuery) ([]Entry, *string, error)
 		}
 	}
 	rows, err := m.entries.list(ctx, entryFilter{
-		Language: q.Language,
-		AuthorID: q.AuthorID,
-		Status:   q.Status,
-		After:    after,
-		Limit:    q.Limit + 1,
+		Language:         q.Language,
+		ViewerID:         q.ViewerID,
+		AuthorID:         q.AuthorID,
+		Status:           q.Status,
+		WithOwnProposals: q.WithOwnProposals,
+		After:            after,
+		Limit:            q.Limit + 1,
 	})
 	if err != nil {
 		return nil, nil, err

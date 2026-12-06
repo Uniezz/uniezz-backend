@@ -29,6 +29,7 @@ func (m Module) approve(ctx context.Context, c approvalChange) (*Entry, error) {
 		if err != nil {
 			return err
 		}
+		row.IsMine = authorID == c.ModeratorID
 		entry = toEntry(*row)
 		if authorID == c.ModeratorID {
 			return nil

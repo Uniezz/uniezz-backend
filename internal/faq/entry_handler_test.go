@@ -33,7 +33,7 @@ func TestFAQ(t *testing.T) {
 	})
 
 	var proposed Entry
-	t.Run("a proposal stays out of the published list", func(t *testing.T) {
+	t.Run("a proposal shows in the published list to its author only", func(t *testing.T) {
 		proposed = decode[Entry](t, e.api.Post("/faq/proposals", author.bearer, map[string]any{
 			"question": "<b>How do I reset it?</b>",
 			"answer":   "Ask the dean's office.",
@@ -43,12 +43,16 @@ func TestFAQ(t *testing.T) {
 		}
 
 		published := decode[entryPage](t, e.api.Get("/faq", author.bearer), 200)
-		if len(published.Items) != 0 {
-			t.Fatalf("published list = %#v", published.Items)
+		if len(published.Items) != 1 || published.Items[0].ID != proposed.ID || !published.Items[0].IsMine {
+			t.Fatalf("author's published list = %#v", published.Items)
+		}
+		othersView := decode[entryPage](t, e.api.Get("/faq", other.bearer), 200)
+		if len(othersView.Items) != 0 {
+			t.Fatalf("other student's published list = %#v", othersView.Items)
 		}
 
 		mine := decode[entryPage](t, e.api.Get("/faq/proposals", author.bearer), 200)
-		if len(mine.Items) != 1 || mine.Items[0].ID != proposed.ID {
+		if len(mine.Items) != 1 || mine.Items[0].ID != proposed.ID || !mine.Items[0].IsMine {
 			t.Fatalf("mine = %#v", mine.Items)
 		}
 		theirs := decode[entryPage](t, e.api.Get("/faq/proposals", other.bearer), 200)
@@ -64,17 +68,19 @@ func TestFAQ(t *testing.T) {
 		}), 400, "invalid_input")
 	})
 
-	t.Run("published page hides proposals and rejected entries", func(t *testing.T) {
+	// read by the other student: the author's pending proposal is theirs alone
+	t.Run("published page hides others' proposals and rejected entries", func(t *testing.T) {
 		now := time.Now().UTC()
 		e.insert(t, author.id, statusPublished, now.Add(-2*time.Hour))
 		e.insert(t, author.id, statusPublished, now.Add(-time.Hour))
 		e.insert(t, author.id, "rejected", now)
+		e.insert(t, other.id, "rejected", now)
 
-		page := decode[entryPage](t, e.api.Get("/faq?limit=1", author.bearer), 200)
-		if len(page.Items) != 1 || page.Items[0].Status != statusPublished || page.NextCursor == nil {
+		page := decode[entryPage](t, e.api.Get("/faq?limit=1", other.bearer), 200)
+		if len(page.Items) != 1 || page.Items[0].Status != statusPublished || page.Items[0].IsMine || page.NextCursor == nil {
 			t.Fatalf("first page = %#v", page)
 		}
-		next := decode[entryPage](t, e.api.Get("/faq?limit=1&cursor="+*page.NextCursor, author.bearer), 200)
+		next := decode[entryPage](t, e.api.Get("/faq?limit=1&cursor="+*page.NextCursor, other.bearer), 200)
 		if len(next.Items) != 1 || next.Items[0].ID == page.Items[0].ID || next.NextCursor != nil {
 			t.Fatalf("second page = %#v", next)
 		}
@@ -90,7 +96,7 @@ func TestFAQ(t *testing.T) {
 		expectError(t, e.api.Post("/faq", staff.bearer, map[string]any{"texts": partial}), 400, "invalid_input")
 
 		published := decode[Entry](t, e.api.Post("/faq", staff.bearer, body), 201)
-		if published.Status != statusPublished || published.Language != "pl" {
+		if published.Status != statusPublished || published.Language != "pl" || !published.IsMine {
 			t.Fatalf("got %#v", published)
 		}
 		e.setLanguage(t, author, "en")

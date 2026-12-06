@@ -1430,6 +1430,9 @@ components:
         id:
           format: uuid
           type: string
+        isMine:
+          description: Whether the caller wrote it
+          type: boolean
         language:
           description: Language of question and answer
           enum:
@@ -1456,6 +1459,7 @@ components:
         - language
         - status
         - createdAt
+        - isMine
       type: object
     EntryText:
       additionalProperties: false
@@ -8353,7 +8357,7 @@ paths:
         - connections
   /faq:
     get:
-      description: Published entries only, newest first, in the lang query language or else the caller's profile language (an entry published before translations existed comes in its original language). A proposal or a rejected entry is never returned. An empty FAQ is an empty list.
+      description: Published entries and the caller's own proposals still waiting for a moderator, newest first, in the lang query language or else the caller's profile language (an entry published before translations existed comes in its original language). Other students' proposals and every rejected entry are never returned. An empty FAQ is an empty list.
       operationId: listFaqEntries
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -8423,7 +8427,7 @@ paths:
           description: Internal Server Error
       security:
         - bearer: []
-      summary: List published FAQ entries
+      summary: List published FAQ entries and the caller's pending proposals
       tags:
         - faq
     post:

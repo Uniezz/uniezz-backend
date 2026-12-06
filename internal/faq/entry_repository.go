@@ -19,6 +19,7 @@ type entryRow struct {
 	Language  string
 	Status    string
 	CreatedAt time.Time
+	IsMine    bool
 }
 
 type entryFields struct {
@@ -29,11 +30,13 @@ type entryFields struct {
 }
 
 type entryFilter struct {
-	Language string
-	AuthorID *uuid.UUID
-	Status   string
-	After    *pageCursor
-	Limit    int
+	Language         string
+	ViewerID         *uuid.UUID
+	AuthorID         *uuid.UUID
+	Status           string
+	WithOwnProposals bool
+	After            *pageCursor
+	Limit            int
 }
 
 type entryRepository struct {
@@ -50,6 +53,8 @@ func (r *entryRepository) insert(ctx context.Context, f entryFields) (*entryRow,
 		Answer:   f.Texts[f.Language].Answer,
 		Language: f.Language,
 		Status:   f.Status,
+		// the caller is the author of what they propose or publish
+		IsMine: true,
 	}
 	err := r.db.Conn(ctx).QueryRow(ctx, `
 		INSERT INTO faq_entries (author_id, language, texts, status)
@@ -92,9 +97,13 @@ func (r *entryRepository) userLanguage(ctx context.Context, userID uuid.UUID) (s
 func (r *entryRepository) list(ctx context.Context, f entryFilter) ([]entryRow, error) {
 	args := database.Args{}
 	lang := args.Add(f.Language) + "::text"
+	isMine := "FALSE"
+	if f.ViewerID != nil {
+		isMine = "e.author_id = " + args.Add(*f.ViewerID)
+	}
 	// l.lang: the requested language when the entry has it, otherwise the author's.
 	query := `
-		SELECT e.id, e.texts -> l.lang ->> 'question', e.texts -> l.lang ->> 'answer', l.lang, e.status, e.created_at
+		SELECT e.id, e.texts -> l.lang ->> 'question', e.texts -> l.lang ->> 'answer', l.lang, e.status, e.created_at, ` + isMine + `
 		FROM faq_entries e
 		CROSS JOIN LATERAL (
 			SELECT CASE WHEN e.texts ? ` + lang + ` THEN ` + lang + ` ELSE e.language END AS lang
@@ -103,7 +112,11 @@ func (r *entryRepository) list(ctx context.Context, f entryFilter) ([]entryRow, 
 	if f.AuthorID != nil {
 		where = append(where, "e.author_id = "+args.Add(*f.AuthorID))
 	}
-	if f.Status != "" {
+	switch {
+	case f.Status != "" && f.WithOwnProposals && f.ViewerID != nil:
+		where = append(where, "(e.status = "+args.Add(f.Status)+
+			" OR (e.status = "+args.Add(statusProposed)+" AND "+isMine+"))")
+	case f.Status != "":
 		where = append(where, "e.status = "+args.Add(f.Status))
 	}
 	if f.After != nil {
@@ -119,7 +132,7 @@ func (r *entryRepository) list(ctx context.Context, f entryFilter) ([]entryRow, 
 	var entries []entryRow
 	for rows.Next() {
 		var entry entryRow
-		if err := rows.Scan(&entry.ID, &entry.Question, &entry.Answer, &entry.Language, &entry.Status, &entry.CreatedAt); err != nil {
+		if err := rows.Scan(&entry.ID, &entry.Question, &entry.Answer, &entry.Language, &entry.Status, &entry.CreatedAt, &entry.IsMine); err != nil {
 			return nil, fmt.Errorf("scan faq entry: %w", err)
 		}
 		entries = append(entries, entry)

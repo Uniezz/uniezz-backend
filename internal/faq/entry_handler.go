@@ -33,8 +33,8 @@ var listEntriesOperation = auth.Authenticated(huma.Operation{
 	OperationID: "listFaqEntries",
 	Method:      http.MethodGet,
 	Path:        "/faq",
-	Summary:     "List published FAQ entries",
-	Description: "Published entries only, newest first, in the lang query language or else the caller's profile language (an entry published before translations existed comes in its original language). A proposal or a rejected entry is never returned. An empty FAQ is an empty list.",
+	Summary:     "List published FAQ entries and the caller's pending proposals",
+	Description: "Published entries and the caller's own proposals still waiting for a moderator, newest first, in the lang query language or else the caller's profile language (an entry published before translations existed comes in its original language). Other students' proposals and every rejected entry are never returned. An empty FAQ is an empty list.",
 	Tags:        []string{"faq"},
 	Errors:      []int{http.StatusBadRequest},
 })
