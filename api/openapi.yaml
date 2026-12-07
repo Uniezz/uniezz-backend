@@ -3238,6 +3238,12 @@ components:
             - 12
           format: int64
           type: integer
+        reviewCount:
+          description: Written reviews the signed-in student can read
+          examples:
+            - 3
+          format: int64
+          type: integer
         universityId:
           examples:
             - umcs
@@ -3250,6 +3256,7 @@ components:
         - ratingAverage
         - ratingCount
         - myRating
+        - reviewCount
       type: object
     ProfessorReview:
       additionalProperties: false

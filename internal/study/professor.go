@@ -119,5 +119,6 @@ func toProfessor(row professorRow) Professor {
 		RatingAverage: ratingAverage(row.RatingSum, row.RatingCount),
 		RatingCount:   row.RatingCount,
 		MyRating:      row.MyRating,
+		ReviewCount:   row.ReviewCount,
 	}
 }

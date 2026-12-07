@@ -68,6 +68,20 @@ func TestProfessorReviews(t *testing.T) {
 		}
 	})
 
+	t.Run("the professor counts the reviews the viewer can read", func(t *testing.T) {
+		viewer := e.student(t)
+		author := e.student(t)
+		blocked := e.student(t)
+		professorID := e.professor(t)
+		path := "/study/professors/" + professorID.String()
+		decode[ProfessorReview](t, e.api.Put(path+"/review", author.bearer, map[string]any{"content": "Fair."}), http.StatusOK)
+		decode[ProfessorReview](t, e.api.Put(path+"/review", blocked.bearer, map[string]any{"content": "Spam"}), http.StatusOK)
+		e.block(t, viewer.id, blocked.id)
+		if professor := decode[Professor](t, e.api.Get(path, viewer.bearer), http.StatusOK); professor.ReviewCount != 1 {
+			t.Fatalf("reviewCount = %d, want 1", professor.ReviewCount)
+		}
+	})
+
 	t.Run("reviews of a blocked student are left out", func(t *testing.T) {
 		viewer := e.student(t)
 		blocked := e.student(t)

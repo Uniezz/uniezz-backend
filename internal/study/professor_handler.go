@@ -22,6 +22,7 @@ type Professor struct {
 	RatingAverage float64   `json:"ratingAverage" doc:"Average student rating from 1 to 5, 0 when nobody rated yet" example:"4.5"`
 	RatingCount   int       `json:"ratingCount" example:"12"`
 	MyRating      *int      `json:"myRating" nullable:"true" minimum:"1" maximum:"5" doc:"The signed-in student's rating, null when they have not rated the professor" example:"5"`
+	ReviewCount   int       `json:"reviewCount" doc:"Written reviews the signed-in student can read" example:"3"`
 }
 
 type listProfessorsInput struct {

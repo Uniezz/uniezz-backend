@@ -20,6 +20,7 @@ type professorRow struct {
 	RatingCount  int
 	RatingSum    int
 	MyRating     *int
+	ReviewCount  int
 }
 
 type professorFields struct {
@@ -57,9 +58,19 @@ func professorRatingOf(viewer string) string {
 	return `(SELECT rating FROM professor_ratings WHERE professor_id = professors.id AND user_id = ` + viewer + `)`
 }
 
+// the reviews the viewer would see in the list: blocked and banned authors left out
+func professorReviewCountOf(viewer string) string {
+	return `(SELECT count(*) FROM professor_reviews r WHERE r.professor_id = professors.id AND ` + notHidden(viewer, "r.author_id") + `)`
+}
+
+// professorViewerColumns follow professorColumns: what depends on who asks
+func professorViewerColumns(viewer string) string {
+	return professorRatingOf(viewer) + `, ` + professorReviewCountOf(viewer)
+}
+
 func scanProfessor(row pgx.Row) (*professorRow, error) {
 	var p professorRow
-	if err := row.Scan(&p.ID, &p.Name, &p.Degree, &p.UniversityID, &p.RatingCount, &p.RatingSum, &p.MyRating); err != nil {
+	if err := row.Scan(&p.ID, &p.Name, &p.Degree, &p.UniversityID, &p.RatingCount, &p.RatingSum, &p.MyRating, &p.ReviewCount); err != nil {
 		return nil, err
 	}
 	return &p, nil
@@ -69,7 +80,7 @@ func (r *professorRepository) list(ctx context.Context, f professorFilter) ([]pr
 	var args database.Args
 	arg := args.Add
 
-	columns := professorColumns + `, ` + professorRatingOf(arg(f.ViewerID))
+	columns := professorColumns + `, ` + professorViewerColumns(arg(f.ViewerID))
 	where := []string{"active"}
 	if f.UniversityID != "" {
 		where = append(where, "university_id = "+arg(f.UniversityID))
@@ -106,7 +117,7 @@ func (r *professorRepository) list(ctx context.Context, f professorFilter) ([]pr
 func (r *professorRepository) get(ctx context.Context, viewerID, id uuid.UUID) (*professorRow, error) {
 	var args database.Args
 	arg := args.Add
-	query := `SELECT ` + professorColumns + `, ` + professorRatingOf(arg(viewerID)) + ` FROM professors WHERE id = ` + arg(id) + ` AND active`
+	query := `SELECT ` + professorColumns + `, ` + professorViewerColumns(arg(viewerID)) + ` FROM professors WHERE id = ` + arg(id) + ` AND active`
 	row, err := scanProfessor(r.db.Conn(ctx).QueryRow(ctx, query, args...))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
