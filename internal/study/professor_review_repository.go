@@ -24,7 +24,7 @@ type professorReviewRow struct {
 }
 
 type professorReviewFilter struct {
-	ViewerID    uuid.UUID
+	ViewerID    *uuid.UUID
 	ProfessorID uuid.UUID
 	After       *pageCursor
 	Limit       int

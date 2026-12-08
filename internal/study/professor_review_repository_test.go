@@ -67,7 +67,7 @@ func TestProfessorReviewRepository(t *testing.T) {
 		var got []uuid.UUID
 		var after *pageCursor
 		for range 10 {
-			rows, err := e.module.reviews.list(ctx, professorReviewFilter{ViewerID: viewer.id, ProfessorID: professorID, After: after, Limit: 2})
+			rows, err := e.module.reviews.list(ctx, professorReviewFilter{ViewerID: &viewer.id, ProfessorID: professorID, After: after, Limit: 2})
 			if err != nil {
 				t.Fatalf("list: %v", err)
 			}

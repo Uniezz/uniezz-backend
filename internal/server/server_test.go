@@ -65,7 +65,16 @@ var publicOutsideAuth = map[string]bool{
 	"GET /profiles/count": true,
 }
 
-var guestOperations = map[string]bool{}
+var guestOperations = map[string]bool{
+	"GET /study/programmes":              true,
+	"GET /study/courses":                 true,
+	"GET /study/courses/similar":         true,
+	"GET /study/courses/{id}":            true,
+	"GET /study/courses/{id}/comments":   true,
+	"GET /study/professors":              true,
+	"GET /study/professors/{id}":         true,
+	"GET /study/professors/{id}/reviews": true,
+}
 
 func TestModules_OnlyListedRoutesSkipTheSession(t *testing.T) {
 	_, api := humatest.New(t, httpapi.NewConfig(&config.Config{}))

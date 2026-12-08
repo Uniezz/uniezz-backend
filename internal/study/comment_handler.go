@@ -19,7 +19,7 @@ type CourseComment struct {
 	ID        uuid.UUID `json:"id" format:"uuid"`
 	CourseID  uuid.UUID `json:"courseId" format:"uuid"`
 	Content   string    `json:"content" example:"Hard, but the lectures help a lot."`
-	IsMine    bool      `json:"isMine" doc:"True when the signed-in student wrote the comment and may delete it"`
+	IsMine    bool      `json:"isMine" doc:"True when the signed-in student wrote the comment and may delete it; false for guests"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
@@ -70,21 +70,18 @@ type listCourseCommentsOutput struct {
 	}
 }
 
-var listCourseCommentsOperation = auth.Authenticated(huma.Operation{
+var listCourseCommentsOperation = auth.Optional(huma.Operation{
 	OperationID: "listCourseComments",
 	Method:      http.MethodGet,
 	Path:        "/study/courses/{id}/comments",
 	Summary:     "List the comments on a course",
-	Description: "Oldest first. Comments of blocked students are left out.",
+	Description: "Oldest first. Comments of blocked students are left out. Open to guests without a session.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
 })
 
 func (h *commentHandler) listCourseComments(ctx context.Context, in *listCourseCommentsInput) (*listCourseCommentsOutput, error) {
-	viewerID, ok := auth.UserIDFrom(ctx)
-	if !ok {
-		return nil, httpapi.Unauthorized()
-	}
+	viewerID := auth.ViewerIDFrom(ctx)
 
 	items, next, err := h.study.listComments(ctx, commentQuery{
 		ViewerID: viewerID,

@@ -24,8 +24,8 @@ type Course struct {
 	Faculty       string    `json:"faculty" doc:"Name of the faculty" example:"Wydział Matematyki, Fizyki i Informatyki"`
 	RatingAverage float64   `json:"ratingAverage" doc:"Average student rating from 1 to 5, 0 when nobody rated yet" example:"4.2"`
 	RatingCount   int       `json:"ratingCount" example:"17"`
-	IsMine        bool      `json:"isMine" doc:"True when the signed-in student created the course and may edit it"`
-	MyRating      *int      `json:"myRating" nullable:"true" minimum:"1" maximum:"5" doc:"The signed-in student's rating, null when they have not rated the course" example:"4"`
+	IsMine        bool      `json:"isMine" doc:"True when the signed-in student created the course and may edit it; false for guests"`
+	MyRating      *int      `json:"myRating" nullable:"true" minimum:"1" maximum:"5" doc:"The signed-in student's rating, null for guests and when they have not rated the course" example:"4"`
 }
 
 type createCourseInput struct {
@@ -86,21 +86,18 @@ type listCoursesOutput struct {
 	}
 }
 
-var listCoursesOperation = auth.Authenticated(huma.Operation{
+var listCoursesOperation = auth.Optional(huma.Operation{
 	OperationID: "listCourses",
 	Method:      http.MethodGet,
 	Path:        "/study/courses",
 	Summary:     "List courses",
-	Description: "Newest first. Filters combine: a course must match every filter that is set.",
+	Description: "Newest first. Filters combine: a course must match every filter that is set. Open to guests without a session.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusBadRequest},
 })
 
 func (h *courseHandler) listCourses(ctx context.Context, in *listCoursesInput) (*listCoursesOutput, error) {
-	viewerID, ok := auth.UserIDFrom(ctx)
-	if !ok {
-		return nil, httpapi.Unauthorized()
-	}
+	viewerID := auth.ViewerIDFrom(ctx)
 
 	items, next, err := h.study.listCourses(ctx, courseQuery{
 		ViewerID:     viewerID,
@@ -130,21 +127,18 @@ type listSimilarCoursesOutput struct {
 	}
 }
 
-var listSimilarCoursesOperation = auth.Authenticated(huma.Operation{
+var listSimilarCoursesOperation = auth.Optional(huma.Operation{
 	OperationID: "listSimilarCourses",
 	Method:      http.MethodGet,
 	Path:        "/study/courses/similar",
 	Summary:     "List courses of a faculty whose names are similar to a given name",
-	Description: "Up to 5 courses, most similar first, ignoring case, accents and small typos. Not paginated by design: it suggests existing courses before a student creates a new one.",
+	Description: "Up to 5 courses, most similar first, ignoring case, accents and small typos. Not paginated by design: it suggests existing courses before a student creates a new one. Open to guests without a session.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusBadRequest},
 })
 
 func (h *courseHandler) listSimilarCourses(ctx context.Context, in *listSimilarCoursesInput) (*listSimilarCoursesOutput, error) {
-	viewerID, ok := auth.UserIDFrom(ctx)
-	if !ok {
-		return nil, httpapi.Unauthorized()
-	}
+	viewerID := auth.ViewerIDFrom(ctx)
 
 	items, err := h.study.similarCourses(ctx, similarCoursesQuery{
 		ViewerID:  viewerID,
@@ -167,21 +161,18 @@ type getCourseOutput struct {
 	Body Course
 }
 
-var getCourseOperation = auth.Authenticated(huma.Operation{
+var getCourseOperation = auth.Optional(huma.Operation{
 	OperationID: "getCourse",
 	Method:      http.MethodGet,
 	Path:        "/study/courses/{id}",
 	Summary:     "Get a course",
-	Description: "Returns the course with its average rating.",
+	Description: "Returns the course with its average rating. Open to guests without a session.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusNotFound},
 })
 
 func (h *courseHandler) getCourse(ctx context.Context, in *getCourseInput) (*getCourseOutput, error) {
-	viewerID, ok := auth.UserIDFrom(ctx)
-	if !ok {
-		return nil, httpapi.Unauthorized()
-	}
+	viewerID := auth.ViewerIDFrom(ctx)
 
 	course, err := h.study.getCourse(ctx, viewerID, in.ID)
 	if err != nil {

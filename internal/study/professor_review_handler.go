@@ -19,7 +19,7 @@ type ProfessorReview struct {
 	ID          uuid.UUID `json:"id" format:"uuid"`
 	ProfessorID uuid.UUID `json:"professorId" format:"uuid"`
 	Content     string    `json:"content" example:"Oral exam, three questions from the published list."`
-	IsMine      bool      `json:"isMine" doc:"True when the signed-in student wrote the review and may change or delete it"`
+	IsMine      bool      `json:"isMine" doc:"True when the signed-in student wrote the review and may change or delete it; false for guests"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 }
@@ -70,21 +70,18 @@ type listProfessorReviewsOutput struct {
 	}
 }
 
-var listProfessorReviewsOperation = auth.Authenticated(huma.Operation{
+var listProfessorReviewsOperation = auth.Optional(huma.Operation{
 	OperationID: "listProfessorReviews",
 	Method:      http.MethodGet,
 	Path:        "/study/professors/{id}/reviews",
 	Summary:     "List the reviews of a professor",
-	Description: "Newest first. Reviews of blocked students are left out.",
+	Description: "Newest first. Reviews of blocked students are left out. Open to guests without a session.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
 })
 
 func (h *professorReviewHandler) listProfessorReviews(ctx context.Context, in *listProfessorReviewsInput) (*listProfessorReviewsOutput, error) {
-	viewerID, ok := auth.UserIDFrom(ctx)
-	if !ok {
-		return nil, httpapi.Unauthorized()
-	}
+	viewerID := auth.ViewerIDFrom(ctx)
 
 	items, next, err := h.study.listProfessorReviews(ctx, professorReviewQuery{
 		ViewerID:    viewerID,

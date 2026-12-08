@@ -42,7 +42,7 @@ type courseEditFields struct {
 }
 
 type courseFilter struct {
-	ViewerID     uuid.UUID
+	ViewerID     *uuid.UUID
 	UniversityID string
 	FacultyID    uuid.UUID
 	Words        []string
@@ -51,7 +51,7 @@ type courseFilter struct {
 }
 
 type similarCoursesFilter struct {
-	ViewerID  uuid.UUID
+	ViewerID  *uuid.UUID
 	FacultyID uuid.UUID
 	Name      string
 	MinScore  float64
@@ -114,7 +114,7 @@ func (r *courseRepository) create(ctx context.Context, authorID uuid.UUID, f cou
 	return row, nil
 }
 
-func (r *courseRepository) get(ctx context.Context, viewerID, id uuid.UUID) (*courseRow, error) {
+func (r *courseRepository) get(ctx context.Context, viewerID *uuid.UUID, id uuid.UUID) (*courseRow, error) {
 	var args database.Args
 	arg := args.Add
 	query := `SELECT ` + courseColumns + `, ` + courseRatingOf(arg(viewerID)) + ` FROM courses c` + courseFaculty + ` WHERE c.id = ` + arg(id)
