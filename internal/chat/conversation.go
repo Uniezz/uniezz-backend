@@ -27,11 +27,6 @@ type groupChange struct {
 	Key       string
 }
 
-type renameChange struct {
-	ConversationID uuid.UUID
-	Name           string
-}
-
 func (m Module) getConversation(ctx context.Context, viewerID, id uuid.UUID) (*Conversation, error) {
 	row, err := m.conversations.get(ctx, viewerID, id)
 	if err != nil {
@@ -338,51 +333,4 @@ func (m Module) replayGroup(ctx context.Context, creatorID, key uuid.UUID, name 
 		return nil, ErrResourceDeleted
 	}
 	return conversation, err
-}
-
-func (m Module) renameConversation(ctx context.Context, userID uuid.UUID, c renameChange) (*Conversation, error) {
-	name, err := cleanName(c.Name)
-	if err != nil {
-		return nil, err
-	}
-
-	var notes []notification
-	err = m.tx.WithTx(ctx, func(ctx context.Context) error {
-		locked, err := m.conversations.lockAsMember(ctx, c.ConversationID, userID)
-		if err != nil {
-			return err
-		}
-		a, err := m.conversations.access(ctx, userID, c.ConversationID)
-		if err != nil {
-			return err
-		}
-		if err := a.groupOnly(); err != nil {
-			return err
-		}
-		if err := a.ownerOnly(); err != nil {
-			return err
-		}
-		if locked.Name != nil && *locked.Name == name {
-			return nil
-		}
-		if err := allowedText("name", name); err != nil {
-			return err
-		}
-
-		if err := m.conversations.rename(ctx, c.ConversationID, name); err != nil {
-			return err
-		}
-		renamed, err := m.writeSystemMessage(ctx, c.ConversationID, userID, systemRenamed, map[string]any{"name": name}, nil)
-		if err != nil {
-			return err
-		}
-		notes, err = m.membershipNotifications(ctx, c.ConversationID, userID, renamed)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	m.publish(ctx, notes)
-	return m.getConversation(ctx, userID, c.ConversationID)
 }

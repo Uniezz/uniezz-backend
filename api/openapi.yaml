@@ -3174,7 +3174,7 @@ components:
           description: Set when kind is location and the message is not deleted
         payload:
           additionalProperties: {}
-          description: "System messages: {event, actorId, params}; empty for others. Clients translate the event code: group_created, renamed, member_added, member_removed, member_left, owner_changed, or connected when the two students of a direct conversation became a Connection"
+          description: "System messages: {event, actorId, params}; empty for others. Clients translate the event code: group_created, renamed, member_added, member_removed, member_left, owner_changed, avatar_changed, avatar_removed, description_changed, description_removed, or connected when the two students of a direct conversation became a Connection"
           type: object
         poll:
           $ref: "#/components/schemas/Poll"
@@ -5314,14 +5314,22 @@ components:
     UpdateChatConversationInputBody:
       additionalProperties: false
       properties:
+        avatarMediaId:
+          description: mediaId of a group_avatar image uploaded through createMediaUpload; the previous photo is deleted
+          format: uuid
+          type: string
+        description:
+          description: At most 500 characters after HTML is stripped; an empty string removes the description
+          examples:
+            - Notatki i terminy z pierwszego roku
+          maxLength: 2000
+          type: string
         name:
           description: 1–80 characters after HTML is stripped
           examples:
             - Informatyka rok 2
           maxLength: 400
           type: string
-      required:
-        - name
       type: object
     UpdateChatLocationInputBody:
       additionalProperties: false
@@ -6639,7 +6647,7 @@ paths:
       tags:
         - chat
     patch:
-      description: Only the owner may rename a group; the other members get a system message. Sending the current name again changes nothing.
+      description: Only the owner may change a group; each changed field sends the members a system message. Fields left out stay as they are, and sending the current value again changes nothing.
       operationId: updateChatConversation
       parameters:
         - in: path
@@ -6699,7 +6707,62 @@ paths:
           description: Internal Server Error
       security:
         - bearer: []
-      summary: Rename a group conversation
+      summary: Change a group conversation's name, description or photo
+      tags:
+        - chat
+  /chat/conversations/{id}/avatar:
+    delete:
+      description: Only the owner may remove it; the members get a system message. Succeeds when the group has no photo.
+      operationId: deleteChatConversationAvatar
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Remove a group conversation's photo
       tags:
         - chat
   /chat/conversations/{id}/me:

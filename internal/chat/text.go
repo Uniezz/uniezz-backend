@@ -15,6 +15,8 @@ const (
 	maxNameLength   = 80
 	maxGroupMembers = 50
 
+	maxDescriptionLength = 500
+
 	maxLinkLength         = 2048
 	maxPreviewTitle       = 200
 	maxPreviewDescription = 300
@@ -43,6 +45,18 @@ func cleanName(name string) (string, error) {
 		return "", ErrInvalidInput
 	}
 	return clean, nil
+}
+
+func cleanDescription(description string) (*string, error) {
+	clean := text.Plain(description, true)
+	length := utf8.RuneCountInString(clean)
+	if length > maxDescriptionLength {
+		return nil, ErrInvalidInput
+	}
+	if length == 0 {
+		return nil, nil
+	}
+	return &clean, nil
 }
 
 func allowedText(field, s string) error {

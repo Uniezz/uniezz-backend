@@ -339,6 +339,13 @@ func (m Module) deleteConversation(ctx context.Context, conversationID uuid.UUID
 	if err != nil {
 		return nil, nil, err
 	}
+	profile, err := m.conversations.groupProfile(ctx, conversationID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if profile.AvatarMediaID != nil {
+		released = append(released, *profile.AvatarMediaID)
+	}
 	if len(released) > 0 {
 		if err := m.media.MarkDeletingMany(ctx, released); err != nil {
 			return nil, nil, err

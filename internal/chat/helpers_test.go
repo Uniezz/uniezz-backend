@@ -318,6 +318,19 @@ func (e *testEnv) pendingImage(t *testing.T, owner testUser) uuid.UUID {
 	return id
 }
 
+func (e *testEnv) pendingGroupAvatar(t *testing.T, owner testUser) uuid.UUID {
+	t.Helper()
+	id := uuid.New()
+	_, err := e.pool.Exec(context.Background(), `
+		INSERT INTO media (id, owner_user_id, kind, object_key, content_type, size_bytes, status)
+		VALUES ($1, $2, $3, $4, 'image/png', 10, 'pending')`, id, owner.id, media.KindGroupAvatar, "group-avatars/"+id.String()+".png")
+	if err != nil {
+		t.Fatalf("insert media: %v", err)
+	}
+	t.Cleanup(func() { _, _ = e.pool.Exec(context.Background(), "DELETE FROM media WHERE id = $1", id) })
+	return id
+}
+
 func (e *testEnv) pendingFile(t *testing.T, owner testUser, name, contentType string, size int64) uuid.UUID {
 	t.Helper()
 	id := uuid.New()

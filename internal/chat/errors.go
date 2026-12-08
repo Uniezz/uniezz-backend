@@ -15,6 +15,7 @@ var (
 	ErrInvalidMember     = errors.New("members must be your own unblocked connections or mutual followers")
 	ErrGroupFull         = errors.New("the group is full")
 	ErrInvalidMedia      = errors.New("attachment is missing, not owned by the user or not uploaded")
+	ErrInvalidAvatar     = errors.New("group photo is missing, not owned by the user or not uploaded")
 	ErrKeyReused         = errors.New("idempotency key was used with a different request")
 	ErrResourceDeleted   = errors.New("the message created with this idempotency key was deleted")
 	ErrRateLimited       = errors.New("too many requests")
@@ -39,6 +40,7 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrInvalidMember, Status: http.StatusBadRequest, Code: "invalid_member"},
 	{Err: ErrGroupFull, Status: http.StatusConflict, Code: "group_full"},
 	{Err: ErrInvalidMedia, Status: http.StatusBadRequest, Code: "invalid_media"},
+	{Err: ErrInvalidAvatar, Status: http.StatusBadRequest, Code: "invalid_avatar"},
 	{Err: ErrKeyReused, Status: http.StatusUnprocessableEntity, Code: "idempotency_key_reused"},
 	{Err: ErrResourceDeleted, Status: http.StatusGone, Code: "resource_deleted"},
 	{Err: ErrRateLimited, Status: http.StatusTooManyRequests, Code: "rate_limited"},

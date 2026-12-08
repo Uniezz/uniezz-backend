@@ -74,6 +74,11 @@ type lockedRow struct {
 	DirectLow *uuid.UUID
 }
 
+type groupProfileRow struct {
+	AvatarMediaID *uuid.UUID
+	Description   *string
+}
+
 type conversationRepository struct {
 	db database.DB
 }
@@ -341,6 +346,35 @@ func (r *conversationRepository) rename(ctx context.Context, id uuid.UUID, name 
 	const query = `UPDATE chat_conversations SET name = $2 WHERE id = $1`
 	if _, err := r.db.Conn(ctx).Exec(ctx, query, id, name); err != nil {
 		return fmt.Errorf("rename conversation: %w", err)
+	}
+	return nil
+}
+
+func (r *conversationRepository) groupProfile(ctx context.Context, id uuid.UUID) (*groupProfileRow, error) {
+	const query = `SELECT avatar_media_id, description FROM chat_conversations WHERE id = $1`
+	var p groupProfileRow
+	err := r.db.Conn(ctx).QueryRow(ctx, query, id).Scan(&p.AvatarMediaID, &p.Description)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get group profile: %w", err)
+	}
+	return &p, nil
+}
+
+func (r *conversationRepository) setDescription(ctx context.Context, id uuid.UUID, description *string) error {
+	const query = `UPDATE chat_conversations SET description = $2 WHERE id = $1`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, id, description); err != nil {
+		return fmt.Errorf("set group description: %w", err)
+	}
+	return nil
+}
+
+func (r *conversationRepository) setAvatar(ctx context.Context, id uuid.UUID, mediaID *uuid.UUID) error {
+	const query = `UPDATE chat_conversations SET avatar_media_id = $2 WHERE id = $1`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, id, mediaID); err != nil {
+		return fmt.Errorf("set group photo: %w", err)
 	}
 	return nil
 }

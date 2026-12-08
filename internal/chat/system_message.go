@@ -17,6 +17,11 @@ const (
 	systemMemberLeft   systemEvent = "member_left"
 	systemOwnerChanged systemEvent = "owner_changed"
 	systemConnected    systemEvent = "connected"
+
+	systemAvatarChanged      systemEvent = "avatar_changed"
+	systemAvatarRemoved      systemEvent = "avatar_removed"
+	systemDescriptionChanged systemEvent = "description_changed"
+	systemDescriptionRemoved systemEvent = "description_removed"
 )
 
 type systemPayload struct {
