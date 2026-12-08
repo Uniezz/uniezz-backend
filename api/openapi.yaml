@@ -8382,7 +8382,7 @@ paths:
         - connections
   /faq:
     get:
-      description: Published entries and the caller's own proposals still waiting for a moderator, newest first, in the lang query language or else the caller's profile language (an entry published before translations existed comes in its original language). Other students' proposals and every rejected entry are never returned. An empty FAQ is an empty list.
+      description: Published entries and the caller's own proposals still waiting for a moderator, newest first, in the lang query language or else the caller's profile language (an entry published before translations existed comes in its original language). Other students' proposals and every rejected entry are never returned. Guests may call it without a session and get published entries only, in pl unless lang is set.
       operationId: listFaqEntries
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -8404,12 +8404,12 @@ paths:
             maximum: 50
             minimum: 1
             type: integer
-        - description: Language to read the entries in; defaults to the caller's profile language
+        - description: Language to read the entries in; defaults to the caller's profile language, or pl for guests
           explode: false
           in: query
           name: lang
           schema:
-            description: Language to read the entries in; defaults to the caller's profile language
+            description: Language to read the entries in; defaults to the caller's profile language, or pl for guests
             enum:
               - en
               - pl
@@ -8461,6 +8461,7 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
+        - {}
         - bearer: []
       summary: List published FAQ entries and the caller's pending proposals
       tags:

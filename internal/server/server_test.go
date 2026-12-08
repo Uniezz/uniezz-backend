@@ -66,6 +66,7 @@ var publicOutsideAuth = map[string]bool{
 }
 
 var guestOperations = map[string]bool{
+	"GET /faq":                           true,
 	"GET /study/programmes":              true,
 	"GET /study/courses":                 true,
 	"GET /study/courses/similar":         true,

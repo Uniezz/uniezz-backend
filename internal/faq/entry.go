@@ -16,6 +16,8 @@ const (
 	statusPublished = "published"
 )
 
+const guestLanguage = "pl"
+
 type EntryText struct {
 	Question string `json:"question" minLength:"1" maxLength:"1000" doc:"3 to 200 characters after HTML is stripped"`
 	Answer   string `json:"answer" minLength:"1" maxLength:"8000" doc:"1 to 2000 characters after HTML is stripped"`
@@ -37,8 +39,7 @@ type pageCursor struct {
 }
 
 type entryQuery struct {
-	ViewerID uuid.UUID
-	// Language the viewer reads in; empty means their profile language.
+	ViewerID *uuid.UUID
 	Language string
 	Search   string
 	Cursor   string
@@ -55,27 +56,30 @@ func (m Module) listPublished(ctx context.Context, q entryQuery) ([]Entry, *stri
 		return nil, nil, err
 	}
 	return m.list(ctx, listQuery{
-		Language: lang, ViewerID: &q.ViewerID, Status: statusPublished, WithOwnProposals: true,
+		Language: lang, ViewerID: q.ViewerID, Status: statusPublished, WithOwnProposals: q.ViewerID != nil,
 		Words: words, Cursor: q.Cursor, Limit: q.Limit,
 	})
 }
 
 func (m Module) listMine(ctx context.Context, authorID uuid.UUID, cursor string, limit int) ([]Entry, *string, error) {
-	lang, err := m.readingLanguage(ctx, authorID, "")
+	lang, err := m.readingLanguage(ctx, &authorID, "")
 	if err != nil {
 		return nil, nil, err
 	}
 	return m.list(ctx, listQuery{Language: lang, ViewerID: &authorID, AuthorID: &authorID, Cursor: cursor, Limit: limit})
 }
 
-func (m Module) readingLanguage(ctx context.Context, viewerID uuid.UUID, lang string) (string, error) {
+func (m Module) readingLanguage(ctx context.Context, viewerID *uuid.UUID, lang string) (string, error) {
 	if lang != "" {
 		if !isLanguage(lang) {
 			return "", ErrInvalidInput
 		}
 		return lang, nil
 	}
-	return m.entries.userLanguage(ctx, viewerID)
+	if viewerID == nil {
+		return guestLanguage, nil
+	}
+	return m.entries.userLanguage(ctx, *viewerID)
 }
 
 type proposalChange struct {
