@@ -145,6 +145,8 @@ func (m Module) conversationViews(ctx context.Context, viewerID uuid.UUID, rows 
 			count, role := row.MemberCount, row.MyRole
 			item.MemberCount = &count
 			item.MyRole = &role
+			item.Description = row.Description
+			item.AvatarURL = m.media.URLOrNil(ctx, row.Avatar)
 		}
 		items = append(items, item)
 	}

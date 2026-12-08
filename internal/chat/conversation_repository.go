@@ -8,6 +8,7 @@ import (
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
+	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -25,6 +26,8 @@ type conversationRow struct {
 	ID              uuid.UUID
 	Kind            Kind
 	Name            *string
+	Description     *string
+	Avatar          *media.Ref
 	PeerID          *uuid.UUID
 	LastSeq         int64
 	ChangeSeq       int64
@@ -119,19 +122,23 @@ const conversationSelect = `
 			WHERE c.direct_user_low IS NOT NULL AND p.conversation_id = c.id AND p.user_id <> $1),
 		m.pinned_at IS NOT NULL,
 		m.muted AND (m.muted_until IS NULL OR m.muted_until > NOW()),
-		CASE WHEN m.muted_until > NOW() THEN m.muted_until END
+		CASE WHEN m.muted_until > NOW() THEN m.muted_until END,
+		c.description, av.kind, av.object_key
 	FROM chat_conversations c
-	JOIN chat_members m ON m.conversation_id = c.id AND m.user_id = $1`
+	JOIN chat_members m ON m.conversation_id = c.id AND m.user_id = $1
+	LEFT JOIN ready_media av ON av.id = c.avatar_media_id`
 
 func scanConversation(row pgx.Row) (*conversationRow, error) {
 	var c conversationRow
+	var avatarKind, avatarKey *string
 	err := row.Scan(&c.ID, &c.Kind, &c.Name, &c.PeerID, &c.LastSeq, &c.ChangeSeq, &c.LastMessageAt, &c.CreatedAt,
 		&c.MyRole, &c.LastReadSeq, &c.UnreadCount, &c.MemberCount, &c.SortAt,
 		&c.Status, &c.Origin, &c.StartedBy, &c.Connected, &c.ClearedSeq, &c.PeerLastReadSeq,
-		&c.Pinned, &c.Muted, &c.MutedUntil)
+		&c.Pinned, &c.Muted, &c.MutedUntil, &c.Description, &avatarKind, &avatarKey)
 	if err != nil {
 		return nil, err
 	}
+	c.Avatar = media.RefOf(avatarKind, avatarKey)
 	return &c, nil
 }
 

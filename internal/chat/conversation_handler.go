@@ -63,6 +63,8 @@ type Conversation struct {
 	ID              uuid.UUID  `json:"id" format:"uuid"`
 	Kind            Kind       `json:"kind" enum:"direct,group"`
 	Name            *string    `json:"name" nullable:"true" doc:"Null for direct conversations"`
+	Description     *string    `json:"description" nullable:"true" example:"Notatki i terminy z pierwszego roku" doc:"The group's description, set by its owner. Null for direct conversations and for groups without one"`
+	AvatarURL       *string    `json:"avatarUrl" nullable:"true" doc:"The group's photo. Null for direct conversations, for groups without a photo and when a moderator removed it; a direct conversation shows peer.avatarUrl"`
 	LastSeq         int64      `json:"lastSeq" doc:"Position of the newest message"`
 	ChangeSeq       int64      `json:"changeSeq" doc:"Sync cursor: pass the highest value you hold as changedAfter to list what changed since"`
 	LastReadSeq     int64      `json:"lastReadSeq"`

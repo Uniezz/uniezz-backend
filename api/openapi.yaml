@@ -663,6 +663,11 @@ components:
     Conversation:
       additionalProperties: false
       properties:
+        avatarUrl:
+          description: The group's photo. Null for direct conversations, for groups without a photo and when a moderator removed it; a direct conversation shows peer.avatarUrl
+          type:
+            - string
+            - "null"
         changeSeq:
           description: "Sync cursor: pass the highest value you hold as changedAfter to list what changed since"
           format: int64
@@ -674,6 +679,13 @@ components:
         createdAt:
           format: date-time
           type: string
+        description:
+          description: The group's description, set by its owner. Null for direct conversations and for groups without one
+          examples:
+            - Notatki i terminy z pierwszego roku
+          type:
+            - string
+            - "null"
         id:
           format: uuid
           type: string
@@ -763,6 +775,8 @@ components:
         - id
         - kind
         - name
+        - description
+        - avatarUrl
         - lastSeq
         - changeSeq
         - lastReadSeq
