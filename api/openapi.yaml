@@ -216,17 +216,38 @@ components:
     Attachment:
       additionalProperties: false
       properties:
+        contentType:
+          description: MIME type the file was uploaded with; image/* types are images, anything else is a file
+          examples:
+            - application/pdf
+          type: string
         expiresAt:
           format: date-time
           type: string
+        fileName:
+          description: Name the sender gave the file; null for images
+          examples:
+            - Lecture 3.pdf
+          type:
+            - string
+            - "null"
         mediaId:
           format: uuid
           type: string
+        size:
+          description: File size in bytes
+          examples:
+            - 482113
+          format: int64
+          type: integer
         url:
-          description: Presigned download URL, valid until expiresAt; fetch the message again for a fresh one
+          description: Presigned download URL, valid until expiresAt; fetch the message again for a fresh one. Files download as attachments under fileName, images open inline
           type: string
       required:
         - mediaId
+        - contentType
+        - size
+        - fileName
         - url
         - expiresAt
       type: object
@@ -1468,7 +1489,7 @@ components:
       additionalProperties: false
       properties:
         body:
-          description: The new text, up to 4000 characters after HTML is stripped; may be empty only when the message has images
+          description: The new text, up to 4000 characters after HTML is stripped; may be empty only when the message has attachments
           maxLength: 16000
           type: string
         noPreview:
@@ -2643,7 +2664,7 @@ components:
             - array
             - "null"
         body:
-          description: Null for system messages, image-only messages and deleted messages
+          description: Null for system messages, messages of attachments only and deleted messages
           type:
             - string
             - "null"
@@ -4180,7 +4201,7 @@ components:
           description: False when the answered message was deleted or is hidden from the viewer, and in stream events; then render it from the client's cache or getChatMessage
           type: boolean
         body:
-          description: The first 100 characters; null for images only and when the answered message is not available
+          description: The first 100 characters; null for attachments only and when the answered message is not available
           type:
             - string
             - "null"
@@ -4390,7 +4411,7 @@ components:
       additionalProperties: false
       properties:
         attachmentIds:
-          description: Uploads of kind chat, shown in this order; images only
+          description: "Uploads of kind chat, shown in this order: images and files in any mix, up to 5"
           items:
             type: string
           maxItems: 5
@@ -4409,7 +4430,7 @@ components:
           $ref: "#/components/schemas/EventRequest"
           description: Send an event that members answer with going, maybe or no; groups only, and body and attachmentIds must then be empty
         forwardOfId:
-          description: "Forward this message from any conversation of the sender: text with its images, a card or a location (a live one as its last place). Body, attachments and cards must then be empty; polls, events and system messages cannot be forwarded"
+          description: "Forward this message from any conversation of the sender: text with its images and files, a card or a location (a live one as its last place). Body, attachments and cards must then be empty; polls, events and system messages cannot be forwarded"
           format: uuid
           type: string
         location:
@@ -5911,12 +5932,12 @@ paths:
           schema:
             format: uuid
             type: string
-        - description: Delete a direct conversation with all its messages and images for both students instead of only for the caller
+        - description: Delete a direct conversation with all its messages, images and files for both students instead of only for the caller
           explode: false
           in: query
           name: forEveryone
           schema:
-            description: Delete a direct conversation with all its messages and images for both students instead of only for the caller
+            description: Delete a direct conversation with all its messages, images and files for both students instead of only for the caller
             type: boolean
       responses:
         "204":
@@ -6460,7 +6481,7 @@ paths:
       tags:
         - chat
     post:
-      description: "Same key and body: 201 with the stored message. Same key, other body: 422. Same key after the message was deleted: 410. At most 30 messages per minute."
+      description: "A message carries up to 5 attachments, images and files in any mix, in the order given. Same key and body: 201 with the stored message; same key, other body: 422; same key after the message was deleted: 410. At most 30 messages per minute."
       operationId: sendChatMessage
       parameters:
         - in: path
@@ -6540,7 +6561,7 @@ paths:
           description: Internal Server Error
       security:
         - bearer: []
-      summary: Send, answer or forward a text message with up to 5 images, a poll, an event, a location or a card
+      summary: Send, answer or forward a text message with up to 5 images or files, a poll, an event, a location or a card
       tags:
         - chat
   /chat/conversations/{id}/messages/search:
@@ -6821,7 +6842,7 @@ paths:
         - chat
   /chat/messages/{id}:
     delete:
-      description: The message stays as an empty tombstone so positions do not change; its text and images are removed. Deleting a deleted message succeeds.
+      description: The message stays as an empty tombstone so positions do not change; its text, images and files are removed. Deleting a deleted message succeeds.
       operationId: deleteChatMessage
       parameters:
         - in: path

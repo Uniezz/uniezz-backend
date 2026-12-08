@@ -317,7 +317,7 @@ func (h *conversationHandler) updateMyConversation(ctx context.Context, in *upda
 
 type deleteChatConversationInput struct {
 	ID          uuid.UUID `path:"id" format:"uuid"`
-	ForEveryone bool      `query:"forEveryone" doc:"Delete a direct conversation with all its messages and images for both students instead of only for the caller"`
+	ForEveryone bool      `query:"forEveryone" doc:"Delete a direct conversation with all its messages, images and files for both students instead of only for the caller"`
 }
 
 var deleteChatConversationOperation = auth.Authenticated(huma.Operation{

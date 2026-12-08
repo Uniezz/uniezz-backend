@@ -56,9 +56,11 @@ type newMessage struct {
 }
 
 type attachmentRow struct {
-	MessageID uuid.UUID
-	MediaID   uuid.UUID
-	Ref       media.Ref
+	MessageID   uuid.UUID
+	MediaID     uuid.UUID
+	Ref         media.Ref
+	ContentType string
+	SizeBytes   int64
 }
 
 type messageCursor struct {
@@ -287,7 +289,7 @@ func (r *messageRepository) lastVisible(ctx context.Context, viewerID uuid.UUID,
 
 func (r *messageRepository) attachments(ctx context.Context, messageIDs []uuid.UUID) ([]attachmentRow, error) {
 	const query = `
-		SELECT mm.message_id, mm.media_id, m.kind, m.object_key
+		SELECT mm.message_id, mm.media_id, m.kind, m.object_key, m.content_type, m.size_bytes, m.file_name
 		FROM chat_message_media mm
 		JOIN ready_media m ON m.id = mm.media_id
 		WHERE mm.message_id = ANY($1)
@@ -301,7 +303,7 @@ func (r *messageRepository) attachments(ctx context.Context, messageIDs []uuid.U
 	var attachments []attachmentRow
 	for rows.Next() {
 		var a attachmentRow
-		if err := rows.Scan(&a.MessageID, &a.MediaID, &a.Ref.Kind, &a.Ref.ObjectKey); err != nil {
+		if err := rows.Scan(&a.MessageID, &a.MediaID, &a.Ref.Kind, &a.Ref.ObjectKey, &a.ContentType, &a.SizeBytes, &a.Ref.FileName); err != nil {
 			return nil, fmt.Errorf("scan message media: %w", err)
 		}
 		attachments = append(attachments, a)
