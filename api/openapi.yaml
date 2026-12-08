@@ -5729,7 +5729,7 @@ paths:
         - auth
   /chat/conversations:
     get:
-      description: Newest activity first, paginated by cursor. Message requests the caller has not accepted yet, and direct conversations with a block either way, are left out.
+      description: Newest activity first, paginated by cursor, and only direct conversations or only groups when kind is set. Message requests the caller has not accepted yet, and direct conversations with a block either way, are left out.
       operationId: listChatConversations
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -5760,6 +5760,16 @@ paths:
             examples:
               - Jan
             maxLength: 200
+            type: string
+        - description: Only conversations of this kind; omitted for every kind
+          explode: false
+          in: query
+          name: kind
+          schema:
+            description: Only conversations of this kind; omitted for every kind
+            enum:
+              - direct
+              - group
             type: string
       responses:
         "200":

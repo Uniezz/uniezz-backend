@@ -56,6 +56,7 @@ type conversationFilter struct {
 	Requests bool
 	// Words must each appear in the group's name or the other student's name.
 	Words []string
+	Kind  Kind
 	After *conversationCursor
 	Limit int
 }
@@ -166,6 +167,9 @@ func (r *conversationRepository) list(ctx context.Context, f conversationFilter)
 		where += " AND (public.search_text(COALESCE(c.name, '')) LIKE " + pattern +
 			" OR EXISTS (SELECT 1 FROM public_profiles p WHERE p.id = CASE WHEN c.direct_user_low = $1 THEN c.direct_user_high ELSE c.direct_user_low END" +
 			" AND p.name_search LIKE " + pattern + "))"
+	}
+	if f.Kind != "" {
+		where += " AND c.kind = " + arg(f.Kind)
 	}
 	if f.After != nil {
 		where += " AND (m.pinned_at IS NOT NULL, COALESCE(c.last_message_at, c.created_at), c.id) < (" +
