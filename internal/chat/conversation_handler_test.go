@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -231,6 +232,78 @@ func TestListConversations(t *testing.T) {
 			t.Errorf("q=nobody = %+v", got)
 		}
 		expectError(t, e.api.Get("/chat/conversations?q=ab", me.bearer), http.StatusBadRequest, "invalid_input")
+	})
+
+	t.Run("kind keeps only groups or only direct conversations across every page", func(t *testing.T) {
+		me := e.user(t)
+		groupIDs := map[uuid.UUID]bool{}
+		directIDs := map[uuid.UUID]bool{}
+		for i := range 3 {
+			friend := e.user(t)
+			e.connect(t, me, friend)
+			groupIDs[e.group(t, me, "Grupa "+strconv.Itoa(i), friend).ID] = true
+			if i < 2 {
+				directIDs[e.direct(t, me, friend).ID] = true
+			}
+		}
+
+		pages := func(kind string) []Conversation {
+			var all []Conversation
+			path := "/chat/conversations?limit=1&kind=" + kind
+			for range 10 {
+				page := decode[struct {
+					Items      []Conversation
+					NextCursor *string
+				}](t, e.api.Get(path, me.bearer), http.StatusOK)
+				all = append(all, page.Items...)
+				if page.NextCursor == nil {
+					return all
+				}
+				path = "/chat/conversations?limit=1&kind=" + kind + "&cursor=" + *page.NextCursor
+			}
+			t.Fatalf("kind=%s did not reach the last page", kind)
+			return nil
+		}
+
+		for _, tc := range []struct {
+			kind string
+			want map[uuid.UUID]bool
+		}{{"group", groupIDs}, {"direct", directIDs}} {
+			got := pages(tc.kind)
+			if len(got) != len(tc.want) {
+				t.Errorf("kind=%s returned %d conversations, want %d", tc.kind, len(got), len(tc.want))
+			}
+			for _, c := range got {
+				if !tc.want[c.ID] || string(c.Kind) != tc.kind {
+					t.Errorf("kind=%s returned %s conversation %s", tc.kind, c.Kind, c.ID)
+				}
+			}
+		}
+		expectError(t, e.api.Get("/chat/conversations?kind=channel", me.bearer), http.StatusBadRequest, "invalid_input")
+	})
+
+	t.Run("kind combines with search", func(t *testing.T) {
+		me := e.user(t)
+		peer := e.user(t)
+		if _, err := e.pool.Exec(context.Background(), "UPDATE users SET first_name = 'Bartosz', last_name = 'Sesjański' WHERE id = $1", peer.id); err != nil {
+			t.Fatalf("rename: %v", err)
+		}
+		e.connect(t, me, peer)
+		direct := e.direct(t, me, peer)
+		group := e.group(t, me, "Sesja letnia", peer)
+
+		search := func(kind string) []Conversation {
+			return decode[struct {
+				Items      []Conversation
+				NextCursor *string
+			}](t, e.api.Get("/chat/conversations?q=sesja&kind="+kind, me.bearer), http.StatusOK).Items
+		}
+		if got := search("group"); len(got) != 1 || got[0].ID != group.ID {
+			t.Errorf("q=sesja&kind=group = %+v", got)
+		}
+		if got := search("direct"); len(got) != 1 || got[0].ID != direct.ID {
+			t.Errorf("q=sesja&kind=direct = %+v", got)
+		}
 	})
 
 	t.Run("a non-member gets not found", func(t *testing.T) {

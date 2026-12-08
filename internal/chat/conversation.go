@@ -16,6 +16,7 @@ type conversationQuery struct {
 	ViewerID uuid.UUID
 	Requests bool
 	Search   string
+	Kind     Kind
 	Cursor   string
 	Limit    int
 }
@@ -48,7 +49,7 @@ func (m Module) listConversations(ctx context.Context, q conversationQuery) ([]C
 	if err != nil {
 		return nil, nil, ErrInvalidInput
 	}
-	filter := conversationFilter{ViewerID: q.ViewerID, Requests: q.Requests, Words: words, Limit: q.Limit + 1}
+	filter := conversationFilter{ViewerID: q.ViewerID, Requests: q.Requests, Words: words, Kind: q.Kind, Limit: q.Limit + 1}
 	if q.Cursor != "" {
 		var after conversationCursor
 		if err := httpapi.DecodeCursor(q.Cursor, &after); err != nil {

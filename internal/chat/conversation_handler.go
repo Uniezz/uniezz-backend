@@ -173,7 +173,8 @@ func (h *conversationHandler) createGroupConversation(ctx context.Context, in *c
 
 type listChatConversationsInput struct {
 	httpapi.PageQuery
-	Q string `query:"q" maxLength:"200" example:"Jan" doc:"Up to 5 words of at least 3 characters; every word must appear in the group's name or the other student's name, case and accents ignored; blank means no search"`
+	Q    string `query:"q" maxLength:"200" example:"Jan" doc:"Up to 5 words of at least 3 characters; every word must appear in the group's name or the other student's name, case and accents ignored; blank means no search"`
+	Kind Kind   `query:"kind" enum:"direct,group" doc:"Only conversations of this kind; omitted for every kind"`
 }
 
 type listChatConversationsOutput struct {
@@ -188,7 +189,7 @@ var listChatConversationsOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/chat/conversations",
 	Summary:     "List the logged-in student's conversations",
-	Description: "Newest activity first, paginated by cursor. Message requests the caller has not accepted yet, and direct conversations with a block either way, are left out.",
+	Description: "Newest activity first, paginated by cursor, and only direct conversations or only groups when kind is set. Message requests the caller has not accepted yet, and direct conversations with a block either way, are left out.",
 	Tags:        []string{"chat"},
 	Errors:      []int{http.StatusBadRequest},
 })
@@ -199,7 +200,7 @@ func (h *conversationHandler) listConversations(ctx context.Context, in *listCha
 		return nil, httpapi.Unauthorized()
 	}
 
-	items, next, err := h.chat.listConversations(ctx, conversationQuery{ViewerID: viewerID, Search: in.Q, Cursor: in.Cursor, Limit: in.Limit})
+	items, next, err := h.chat.listConversations(ctx, conversationQuery{ViewerID: viewerID, Search: in.Q, Kind: in.Kind, Cursor: in.Cursor, Limit: in.Limit})
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}
