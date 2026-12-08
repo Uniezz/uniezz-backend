@@ -15,11 +15,11 @@ func TestAddCourseFile(t *testing.T) {
 		author := e.student(t)
 		course := e.course(t, author, nil)
 		file := e.file(t, author, course.ID, "Midterm 2024")
-		if file.Title != "Midterm 2024" || file.Type != FileTypeExam || file.AuthorID == nil || *file.AuthorID != author.id || file.CourseID != course.ID || file.URL == nil {
+		if file.Title != "Midterm 2024" || file.Type != FileTypeExam || file.AuthorID != author.id || file.CourseID != course.ID || file.URL == "" {
 			t.Fatalf("file = %#v", file)
 		}
 		got := decode[CourseFile](t, e.api.Get("/study/files/"+file.ID.String(), author.bearer), http.StatusOK)
-		if got.ID != file.ID || got.URL == nil || *got.URL != *file.URL {
+		if got.ID != file.ID || got.URL != file.URL {
 			t.Fatalf("get = %#v", got)
 		}
 	})

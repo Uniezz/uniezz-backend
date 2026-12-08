@@ -117,27 +117,27 @@ func (m Module) getFile(ctx context.Context, viewerID, id uuid.UUID) (*CourseFil
 	if err != nil {
 		return nil, err
 	}
-	file, err := m.toFile(ctx, *row, &viewerID)
+	file, err := m.toFile(ctx, *row)
 	if err != nil {
 		return nil, err
 	}
 	return &file, nil
 }
 
-func (m Module) listCourseFiles(ctx context.Context, q fileQuery) ([]CourseFile, *string, error) {
+func (m Module) listCourseFiles(ctx context.Context, q fileQuery) ([]CourseFileSummary, *string, error) {
 	if _, err := m.courses.get(ctx, q.ViewerID, q.CourseID); err != nil {
 		return nil, nil, err
 	}
 	return m.searchFiles(ctx, q)
 }
 
-func (m Module) searchFiles(ctx context.Context, q fileQuery) ([]CourseFile, *string, error) {
+func (m Module) searchFiles(ctx context.Context, q fileQuery) ([]CourseFileSummary, *string, error) {
 	filter, err := q.filter()
 	if err != nil {
 		return nil, nil, err
 	}
 	if q.Mine && q.ViewerID == nil {
-		return []CourseFile{}, nil, nil
+		return []CourseFileSummary{}, nil, nil
 	}
 	rows, err := m.files.list(ctx, filter)
 	if err != nil {
@@ -149,9 +149,9 @@ func (m Module) searchFiles(ctx context.Context, q fileQuery) ([]CourseFile, *st
 	if err != nil {
 		return nil, nil, err
 	}
-	files := make([]CourseFile, 0, len(rows))
+	files := make([]CourseFileSummary, 0, len(rows))
 	for _, row := range rows {
-		file, err := m.toFile(ctx, row, q.ViewerID)
+		file, err := m.toFileSummary(ctx, row, q.ViewerID)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -186,8 +186,24 @@ func (m Module) deleteFile(ctx context.Context, userID, id uuid.UUID, anyAuthor 
 	return nil
 }
 
-func (m Module) toFile(ctx context.Context, row fileRow, viewerID *uuid.UUID) (CourseFile, error) {
-	file := CourseFile{
+func (m Module) toFile(ctx context.Context, row fileRow) (CourseFile, error) {
+	url, err := m.media.URLOf(ctx, media.Ref{Kind: row.MediaKind, ObjectKey: row.ObjectKey})
+	if err != nil {
+		return CourseFile{}, err
+	}
+	return CourseFile{
+		ID:        row.ID,
+		CourseID:  row.CourseID,
+		AuthorID:  row.AuthorID,
+		Title:     row.Title,
+		Type:      row.Type,
+		URL:       url,
+		CreatedAt: row.CreatedAt,
+	}, nil
+}
+
+func (m Module) toFileSummary(ctx context.Context, row fileRow, viewerID *uuid.UUID) (CourseFileSummary, error) {
+	file := CourseFileSummary{
 		ID:        row.ID,
 		CourseID:  row.CourseID,
 		Title:     row.Title,
@@ -199,7 +215,7 @@ func (m Module) toFile(ctx context.Context, row fileRow, viewerID *uuid.UUID) (C
 	}
 	url, err := m.media.URLOf(ctx, media.Ref{Kind: row.MediaKind, ObjectKey: row.ObjectKey})
 	if err != nil {
-		return CourseFile{}, err
+		return CourseFileSummary{}, err
 	}
 	file.AuthorID = &row.AuthorID
 	file.URL = &url

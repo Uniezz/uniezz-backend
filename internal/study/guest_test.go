@@ -144,11 +144,11 @@ func TestStudyReadsForGuests(t *testing.T) {
 		f := e.guestFixture(t)
 		file := e.file(t, f.author, f.course.ID, "Midterm "+uuid.NewString()[:8])
 
-		page := decode[itemPage[CourseFile]](t, e.api.Get("/study/courses/"+f.course.ID.String()+"/files"), http.StatusOK)
+		page := decode[itemPage[CourseFileSummary]](t, e.api.Get("/study/courses/"+f.course.ID.String()+"/files"), http.StatusOK)
 		if len(page.Items) != 1 || page.Items[0].ID != file.ID || page.Items[0].AuthorID != nil || page.Items[0].URL != nil {
 			t.Errorf("guest course files = %#v", page.Items)
 		}
-		searched := guestListed(t, e, "/study/files?facultyId="+e.faculty.String(), nil, file.ID, func(c CourseFile) uuid.UUID { return c.ID })
+		searched := guestListed(t, e, "/study/files?facultyId="+e.faculty.String(), nil, file.ID, func(c CourseFileSummary) uuid.UUID { return c.ID })
 		if searched.AuthorID != nil || searched.URL != nil {
 			t.Errorf("guest searched file = %#v", searched)
 		}
@@ -158,7 +158,7 @@ func TestStudyReadsForGuests(t *testing.T) {
 		f := e.guestFixture(t)
 		file := e.file(t, f.author, f.course.ID, "Midterm "+uuid.NewString()[:8])
 
-		page := decode[itemPage[CourseFile]](t, e.api.Get("/study/courses/"+f.course.ID.String()+"/files", f.author.bearer), http.StatusOK)
+		page := decode[itemPage[CourseFileSummary]](t, e.api.Get("/study/courses/"+f.course.ID.String()+"/files", f.author.bearer), http.StatusOK)
 		if len(page.Items) != 1 || page.Items[0].ID != file.ID || page.Items[0].AuthorID == nil || *page.Items[0].AuthorID != f.author.id || page.Items[0].URL == nil {
 			t.Errorf("course files = %#v", page.Items)
 		}
@@ -168,7 +168,7 @@ func TestStudyReadsForGuests(t *testing.T) {
 		f := e.guestFixture(t)
 		e.file(t, f.author, f.course.ID, "Midterm "+uuid.NewString()[:8])
 
-		page := decode[itemPage[CourseFile]](t, e.api.Get("/study/files?mine=true"), http.StatusOK)
+		page := decode[itemPage[CourseFileSummary]](t, e.api.Get("/study/files?mine=true"), http.StatusOK)
 		if len(page.Items) != 0 || page.NextCursor != nil {
 			t.Errorf("guest mine = %#v", page)
 		}

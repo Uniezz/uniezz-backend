@@ -16,6 +16,16 @@ type fileHandler struct {
 }
 
 type CourseFile struct {
+	ID        uuid.UUID `json:"id" format:"uuid"`
+	CourseID  uuid.UUID `json:"courseId" format:"uuid"`
+	AuthorID  uuid.UUID `json:"authorId" format:"uuid"`
+	Title     string    `json:"title" example:"Midterm 2024, group A"`
+	Type      FileType  `json:"type" enum:"exam,colloquium,lab,notes"`
+	URL       string    `json:"url" doc:"Short-lived link to the PDF or image"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+type CourseFileSummary struct {
 	ID        uuid.UUID  `json:"id" format:"uuid"`
 	CourseID  uuid.UUID  `json:"courseId" format:"uuid"`
 	AuthorID  *uuid.UUID `json:"authorId" format:"uuid" nullable:"true" doc:"Null for guests"`
@@ -74,8 +84,8 @@ type listCourseFilesInput struct {
 
 type listCourseFilesOutput struct {
 	Body struct {
-		Items      []CourseFile `json:"items"`
-		NextCursor *string      `json:"nextCursor" nullable:"true" doc:"Null on the last page"`
+		Items      []CourseFileSummary `json:"items"`
+		NextCursor *string             `json:"nextCursor" nullable:"true" doc:"Null on the last page"`
 	}
 }
 
@@ -117,8 +127,8 @@ type searchFilesInput struct {
 
 type searchFilesOutput struct {
 	Body struct {
-		Items      []CourseFile `json:"items"`
-		NextCursor *string      `json:"nextCursor" nullable:"true" doc:"Null on the last page"`
+		Items      []CourseFileSummary `json:"items"`
+		NextCursor *string             `json:"nextCursor" nullable:"true" doc:"Null on the last page"`
 	}
 }
 

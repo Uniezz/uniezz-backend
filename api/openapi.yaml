@@ -871,6 +871,44 @@ components:
       additionalProperties: false
       properties:
         authorId:
+          format: uuid
+          type: string
+        courseId:
+          format: uuid
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        title:
+          examples:
+            - Midterm 2024, group A
+          type: string
+        type:
+          enum:
+            - exam
+            - colloquium
+            - lab
+            - notes
+          type: string
+        url:
+          description: Short-lived link to the PDF or image
+          type: string
+      required:
+        - id
+        - courseId
+        - authorId
+        - title
+        - type
+        - url
+        - createdAt
+      type: object
+    CourseFileSummary:
+      additionalProperties: false
+      properties:
+        authorId:
           description: Null for guests
           format: uuid
           type:
@@ -2125,7 +2163,7 @@ components:
       properties:
         items:
           items:
-            $ref: "#/components/schemas/CourseFile"
+            $ref: "#/components/schemas/CourseFileSummary"
           type:
             - array
             - "null"
@@ -4320,7 +4358,7 @@ components:
       properties:
         items:
           items:
-            $ref: "#/components/schemas/CourseFile"
+            $ref: "#/components/schemas/CourseFileSummary"
           type:
             - array
             - "null"
