@@ -1422,7 +1422,7 @@ components:
           maxLength: 1000
           type: string
         kind:
-          description: What the file will be used for
+          description: What the file will be used for; group_avatar is a group conversation's photo
           enum:
             - avatar
             - banner
@@ -1430,9 +1430,10 @@ components:
             - chat
             - exam
             - dorm
+            - group_avatar
           type: string
         size:
-          description: Exact file size in bytes; 5 MiB max for avatars, 10 MiB for banners, feed, dorm, chat and exam images, 20 MiB for exam PDFs and chat files
+          description: Exact file size in bytes; 5 MiB max for avatars and group photos, 10 MiB for banners, feed, dorm, chat and exam images, 20 MiB for exam PDFs and chat files
           format: int64
           minimum: 1
           type: integer
@@ -2203,11 +2204,13 @@ components:
           format: uuid
           type: string
         kind:
-          enum:
+          description: What the image is used for
+          type: string
+          x-extensible-enum:
             - avatar
             - banner
             - feed
-          type: string
+            - group_avatar
         ownerId:
           format: uuid
           type: string
@@ -11660,7 +11663,7 @@ paths:
         - bearer:
             - moderator
             - admin
-      summary: List the avatars, banners and feed images no moderator has checked yet
+      summary: List the avatars, banners, feed images and group photos no moderator has checked yet
       tags:
         - media
   /media/images/{id}:
@@ -11711,7 +11714,7 @@ paths:
         - bearer:
             - moderator
             - admin
-      summary: Remove any student's avatar, banner or feed image
+      summary: Remove any student's avatar, banner, feed image or group photo
       tags:
         - media
   /media/images/{id}/review:
@@ -11762,7 +11765,7 @@ paths:
         - bearer:
             - moderator
             - admin
-      summary: Mark an avatar, banner or feed image as checked
+      summary: Mark an avatar, banner, feed image or group photo as checked
       tags:
         - media
   /media/uploads:

@@ -112,6 +112,7 @@ func TestImageReview(t *testing.T) {
 	t.Run("new images wait in the queue until checked, chat images, exam files and pending uploads never do", func(t *testing.T) {
 		ownerID := createTestUser(t, pool)
 		image := readyOf(t, repo, ownerID, KindFeed, "image/jpeg")
+		groupPhoto := readyOf(t, repo, ownerID, KindGroupAvatar, "image/png")
 		chatImage := readyOf(t, repo, ownerID, KindChat, "image/jpeg")
 		exam := readyOf(t, repo, ownerID, KindExam, "application/pdf")
 		pending, err := repo.createPending(context.Background(), ownerID, KindChat, objectKey(KindChat, "image/png"), "image/png", 10, nil)
@@ -122,6 +123,9 @@ func TestImageReview(t *testing.T) {
 		ids := listed(t)
 		if !slices.Contains(ids, image.ID) {
 			t.Errorf("ready image missing from the queue")
+		}
+		if !slices.Contains(ids, groupPhoto.ID) {
+			t.Errorf("ready group photo missing from the queue")
 		}
 		if slices.Contains(ids, chatImage.ID) || slices.Contains(ids, exam.ID) || slices.Contains(ids, pending.ID) {
 			t.Errorf("chat image, exam or pending upload listed")
@@ -145,25 +149,27 @@ func TestImageReview(t *testing.T) {
 
 	t.Run("removing an image hides it everywhere and deletes its file", func(t *testing.T) {
 		ownerID := createTestUser(t, pool)
-		image := readyOf(t, repo, ownerID, KindAvatar, "image/png")
+		for _, kind := range []Kind{KindAvatar, KindGroupAvatar} {
+			image := readyOf(t, repo, ownerID, kind, "image/png")
 
-		for range 2 {
-			if rec := api.Delete("/media/images/"+image.ID.String(), moderator); rec.Code != http.StatusNoContent {
-				t.Fatalf("remove: %d %s", rec.Code, rec.Body.String())
+			for range 2 {
+				if rec := api.Delete("/media/images/"+image.ID.String(), moderator); rec.Code != http.StatusNoContent {
+					t.Fatalf("remove: %d %s", rec.Code, rec.Body.String())
+				}
 			}
-		}
-		var visible int
-		if err := pool.QueryRow(context.Background(), "SELECT COUNT(*) FROM ready_media WHERE id = $1", image.ID).Scan(&visible); err != nil {
-			t.Fatal(err)
-		}
-		if visible != 0 {
-			t.Errorf("removed image still in ready_media")
-		}
-		if !slices.Contains(storage.deleted, image.ObjectKey) {
-			t.Errorf("file %s not deleted", image.ObjectKey)
-		}
-		if slices.Contains(listed(t), image.ID) {
-			t.Errorf("removed image still listed")
+			var visible int
+			if err := pool.QueryRow(context.Background(), "SELECT COUNT(*) FROM ready_media WHERE id = $1", image.ID).Scan(&visible); err != nil {
+				t.Fatal(err)
+			}
+			if visible != 0 {
+				t.Errorf("removed image still in ready_media")
+			}
+			if !slices.Contains(storage.deleted, image.ObjectKey) {
+				t.Errorf("file %s not deleted", image.ObjectKey)
+			}
+			if slices.Contains(listed(t), image.ID) {
+				t.Errorf("removed image still listed")
+			}
 		}
 		if rec := api.Delete("/media/images/"+uuid.NewString(), moderator); rec.Code != http.StatusNotFound {
 			t.Errorf("removing an unknown image = %d, want 404", rec.Code)
