@@ -16,13 +16,13 @@ type fileHandler struct {
 }
 
 type CourseFile struct {
-	ID        uuid.UUID `json:"id" format:"uuid"`
-	CourseID  uuid.UUID `json:"courseId" format:"uuid"`
-	AuthorID  uuid.UUID `json:"authorId" format:"uuid"`
-	Title     string    `json:"title" example:"Midterm 2024, group A"`
-	Type      FileType  `json:"type" enum:"exam,colloquium,lab,notes"`
-	URL       string    `json:"url" doc:"Short-lived link to the PDF or image"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID        uuid.UUID  `json:"id" format:"uuid"`
+	CourseID  uuid.UUID  `json:"courseId" format:"uuid"`
+	AuthorID  *uuid.UUID `json:"authorId" format:"uuid" nullable:"true" doc:"Null for guests"`
+	Title     string     `json:"title" example:"Midterm 2024, group A"`
+	Type      FileType   `json:"type" enum:"exam,colloquium,lab,notes"`
+	URL       *string    `json:"url" nullable:"true" doc:"Short-lived link to the PDF or image; null for guests, who must sign in to download"`
+	CreatedAt time.Time  `json:"createdAt"`
 }
 
 type addCourseFileInput struct {
@@ -79,21 +79,18 @@ type listCourseFilesOutput struct {
 	}
 }
 
-var listCourseFilesOperation = auth.Authenticated(huma.Operation{
+var listCourseFilesOperation = auth.Optional(huma.Operation{
 	OperationID: "listCourseFiles",
 	Method:      http.MethodGet,
 	Path:        "/study/courses/{id}/files",
 	Summary:     "List the files of a course",
-	Description: "Newest first. Files of blocked students are left out.",
+	Description: "Newest first. Files of blocked students are left out. Open to guests without a session, who get no author or download link.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
 })
 
 func (h *fileHandler) listCourseFiles(ctx context.Context, in *listCourseFilesInput) (*listCourseFilesOutput, error) {
-	viewerID, ok := auth.UserIDFrom(ctx)
-	if !ok {
-		return nil, httpapi.Unauthorized()
-	}
+	viewerID := auth.ViewerIDFrom(ctx)
 
 	items, next, err := h.study.listCourseFiles(ctx, fileQuery{
 		ViewerID: viewerID,
@@ -125,21 +122,18 @@ type searchFilesOutput struct {
 	}
 }
 
-var searchFilesOperation = auth.Authenticated(huma.Operation{
+var searchFilesOperation = auth.Optional(huma.Operation{
 	OperationID: "searchFiles",
 	Method:      http.MethodGet,
 	Path:        "/study/files",
 	Summary:     "Search files of all courses",
-	Description: "Newest first. Filters combine and apply to the course of the file. Files of blocked students are left out.",
+	Description: "Newest first. Filters combine and apply to the course of the file. Files of blocked students are left out. Guests may call it without a session; they get no author or link, and mine=true gives them an empty list.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusBadRequest},
 })
 
 func (h *fileHandler) searchFiles(ctx context.Context, in *searchFilesInput) (*searchFilesOutput, error) {
-	viewerID, ok := auth.UserIDFrom(ctx)
-	if !ok {
-		return nil, httpapi.Unauthorized()
-	}
+	viewerID := auth.ViewerIDFrom(ctx)
 
 	items, next, err := h.study.searchFiles(ctx, fileQuery{
 		ViewerID:     viewerID,

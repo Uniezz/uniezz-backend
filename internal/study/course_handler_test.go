@@ -24,8 +24,6 @@ func TestStudyWritesNeedSession(t *testing.T) {
 		{"rate course", http.MethodPut, "/study/courses/" + id + "/rating"},
 		{"delete course rating", http.MethodDelete, "/study/courses/" + id + "/rating"},
 		{"add file", http.MethodPost, "/study/courses/" + id + "/files"},
-		{"list course files", http.MethodGet, "/study/courses/" + id + "/files"},
-		{"search files", http.MethodGet, "/study/files"},
 		{"get file", http.MethodGet, "/study/files/" + id},
 		{"delete file", http.MethodDelete, "/study/files/" + id},
 		{"add comment", http.MethodPost, "/study/courses/" + id + "/comments"},

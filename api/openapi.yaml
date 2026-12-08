@@ -871,8 +871,11 @@ components:
       additionalProperties: false
       properties:
         authorId:
+          description: Null for guests
           format: uuid
-          type: string
+          type:
+            - string
+            - "null"
         courseId:
           format: uuid
           type: string
@@ -894,8 +897,10 @@ components:
             - notes
           type: string
         url:
-          description: Short-lived link to the PDF or image
-          type: string
+          description: Short-lived link to the PDF or image; null for guests, who must sign in to download
+          type:
+            - string
+            - "null"
       required:
         - id
         - courseId
@@ -13615,7 +13620,7 @@ paths:
         - study
   /study/courses/{id}/files:
     get:
-      description: Newest first. Files of blocked students are left out.
+      description: Newest first. Files of blocked students are left out. Open to guests without a session, who get no author or download link.
       operationId: listCourseFiles
       parameters:
         - in: path
@@ -13681,6 +13686,7 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
+        - {}
         - bearer: []
       summary: List the files of a course
       tags:
@@ -13846,7 +13852,7 @@ paths:
         - study
   /study/files:
     get:
-      description: Newest first. Filters combine and apply to the course of the file. Files of blocked students are left out.
+      description: Newest first. Filters combine and apply to the course of the file. Files of blocked students are left out. Guests may call it without a session; they get no author or link, and mine=true gives them an empty list.
       operationId: searchFiles
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -13933,6 +13939,7 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
+        - {}
         - bearer: []
       summary: Search files of all courses
       tags:

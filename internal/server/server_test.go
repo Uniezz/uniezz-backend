@@ -71,6 +71,8 @@ var guestOperations = map[string]bool{
 	"GET /study/courses/similar":         true,
 	"GET /study/courses/{id}":            true,
 	"GET /study/courses/{id}/comments":   true,
+	"GET /study/courses/{id}/files":      true,
+	"GET /study/files":                   true,
 	"GET /study/professors":              true,
 	"GET /study/professors/{id}":         true,
 	"GET /study/professors/{id}/reviews": true,
