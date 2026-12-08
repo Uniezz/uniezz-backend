@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -71,6 +73,14 @@ func newGuardTestAPI(t *testing.T, sessions sessionStore) humatest.TestAPI {
 		func(ctx context.Context, _ *struct{}) (*struct{}, error) {
 			return nil, nil
 		})
+	huma.Register(api, Optional(huma.Operation{Method: http.MethodGet, Path: "/optional"}),
+		func(ctx context.Context, _ *struct{}) (*whoami, error) {
+			out := &whoami{}
+			if id, ok := UserIDFrom(ctx); ok {
+				out.Body.UserID = id.String()
+			}
+			return out, nil
+		})
 	huma.Register(api, huma.Operation{Method: http.MethodGet, Path: "/public"},
 		func(ctx context.Context, _ *struct{}) (*struct{}, error) {
 			if _, ok := UserIDFrom(ctx); ok {
@@ -134,6 +144,66 @@ func TestGuard(t *testing.T) {
 			t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
+}
+
+func TestGuard_OptionalSession(t *testing.T) {
+	token, session := validSession(20 * 24 * time.Hour)
+
+	t.Run("a request without a header reaches the handler as a guest", func(t *testing.T) {
+		api := newGuardTestAPI(t, &fakeSessions{session: session})
+
+		rec := api.Get("/optional")
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if want := `{"userId":"","sessionId":""}`; strings.TrimSpace(rec.Body.String()) != want {
+			t.Errorf("expected body %s, got %s", want, rec.Body.String())
+		}
+	})
+
+	t.Run("a valid bearer token reaches the handler with its user", func(t *testing.T) {
+		api := newGuardTestAPI(t, &fakeSessions{session: session})
+
+		rec := api.Get("/optional", "Authorization: Bearer "+token)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if want := `{"userId":"` + session.UserID.String() + `","sessionId":""}`; strings.TrimSpace(rec.Body.String()) != want {
+			t.Errorf("expected body %s, got %s", want, rec.Body.String())
+		}
+	})
+
+	for name, header := range map[string]string{
+		"wrong scheme":           "Basic " + token,
+		"token that won't parse": "Bearer not-a-token",
+		"unknown or expired":     "Bearer " + GenerateSessionToken().String(),
+		"lowercase scheme":       "bearer " + token,
+	} {
+		t.Run(name+" gets a 401 instead of the guest response", func(t *testing.T) {
+			api := newGuardTestAPI(t, &fakeSessions{session: session})
+
+			expectJSONError(t, api.Get("/optional", "Authorization: "+header), http.StatusUnauthorized, "unauthorized")
+		})
+	}
+
+	t.Run("a database failure is a 500, not a guest response", func(t *testing.T) {
+		api := newGuardTestAPI(t, &fakeSessions{err: errors.New("connection refused")})
+
+		expectJSONError(t, api.Get("/optional", "Authorization: Bearer "+token), http.StatusInternalServerError, "internal_error")
+	})
+}
+
+func TestOptional(t *testing.T) {
+	op := Optional(huma.Operation{Errors: []int{http.StatusNotFound}})
+
+	if want := []map[string][]string{{}, {httpapi.BearerAuth: {}}}; !reflect.DeepEqual(op.Security, want) {
+		t.Errorf("expected security %v, got %v", want, op.Security)
+	}
+	if want := []int{http.StatusNotFound, http.StatusUnauthorized}; !slices.Equal(op.Errors, want) {
+		t.Errorf("expected errors %v, got %v", want, op.Errors)
+	}
 }
 
 func TestGuard_Roles(t *testing.T) {
