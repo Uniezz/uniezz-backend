@@ -76,7 +76,7 @@ func newGuardTestAPI(t *testing.T, sessions sessionStore) humatest.TestAPI {
 	huma.Register(api, Optional(huma.Operation{Method: http.MethodGet, Path: "/optional"}),
 		func(ctx context.Context, _ *struct{}) (*whoami, error) {
 			out := &whoami{}
-			if id, ok := UserIDFrom(ctx); ok {
+			if id := ViewerIDFrom(ctx); id != nil {
 				out.Body.UserID = id.String()
 			}
 			return out, nil

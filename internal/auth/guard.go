@@ -30,6 +30,14 @@ func UserIDFrom(ctx context.Context) (uuid.UUID, bool) {
 	return p.userID, ok
 }
 
+func ViewerIDFrom(ctx context.Context) *uuid.UUID {
+	p, ok := ctx.Value(principalKey{}).(principal)
+	if !ok {
+		return nil
+	}
+	return &p.userID
+}
+
 func SessionIDFrom(ctx context.Context) (uuid.UUID, bool) {
 	p, ok := ctx.Value(principalKey{}).(principal)
 	return p.sessionID, ok
