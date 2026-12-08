@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"mime"
 	"strings"
 
 	"github.com/Uniezz/uniezz-backend/internal/config"
@@ -121,11 +122,15 @@ func (s *objectStorage) presignPut(ctx context.Context, key, contentType string,
 	return req.URL, nil
 }
 
-func (s *objectStorage) presignGet(ctx context.Context, key string) (string, error) {
-	req, err := s.presign.PresignGetObject(ctx, &s3.GetObjectInput{
+func (s *objectStorage) presignGet(ctx context.Context, key string, fileName *string) (string, error) {
+	input := &s3.GetObjectInput{
 		Bucket: aws.String(s.bucket),
 		Key:    aws.String(key),
-	}, s3.WithPresignExpires(PrivateURLTTL))
+	}
+	if fileName != nil {
+		input.ResponseContentDisposition = aws.String(mime.FormatMediaType("attachment", map[string]string{"filename": *fileName}))
+	}
+	req, err := s.presign.PresignGetObject(ctx, input, s3.WithPresignExpires(PrivateURLTTL))
 	if err != nil {
 		return "", fmt.Errorf("presign media download: %w", err)
 	}

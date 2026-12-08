@@ -41,7 +41,7 @@ var _ objectStore = (*objectStorage)(nil)
 type objectStore interface {
 	headObject(ctx context.Context, key string) (size int64, contentType string, err error)
 	presignPut(ctx context.Context, key, contentType string, size int64) (string, error)
-	presignGet(ctx context.Context, key string) (string, error)
+	presignGet(ctx context.Context, key string, fileName *string) (string, error)
 	publicURL(key string) (string, error)
 	putObject(ctx context.Context, key, contentType string, body []byte) error
 	copyObject(ctx context.Context, sourceKey, key string) error
