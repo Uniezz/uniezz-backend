@@ -104,6 +104,52 @@ func TestUploadHandler(t *testing.T) {
 		expectError(t, rec.Code, rec.Body.Bytes(), http.StatusBadRequest, "invalid_upload")
 	})
 
+	t.Run("a chat file is stored with its cleaned name", func(t *testing.T) {
+		rec := api.Post("/media/uploads", bearer, map[string]any{
+			"kind":        "chat",
+			"contentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+			"size":        20 << 20,
+			"fileName":    "C:\\Users\\me\\<b>Notes</b> week 3.docx",
+		})
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+		}
+		var body struct {
+			MediaID   uuid.UUID `json:"mediaId"`
+			UploadURL string    `json:"uploadUrl"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("invalid JSON: %v", err)
+		}
+		if !strings.Contains(body.UploadURL, "/chat/") || !strings.Contains(body.UploadURL, ".docx") {
+			t.Errorf("upload URL = %s, want a chat .docx key", body.UploadURL)
+		}
+		item, err := newRepository(database.New(pool)).getOwnedPending(context.Background(), body.MediaID, ownerID, KindChat)
+		if err != nil {
+			t.Fatalf("expected a pending chat file: %v", err)
+		}
+		if item.FileName == nil || *item.FileName != "Notes week 3.docx" {
+			t.Errorf("file name = %v, want Notes week 3.docx", item.FileName)
+		}
+	})
+
+	t.Run("a chat file without a name is a 400", func(t *testing.T) {
+		rec := api.Post("/media/uploads", bearer, map[string]any{"kind": "chat", "contentType": "application/zip", "size": 1024})
+		expectError(t, rec.Code, rec.Body.Bytes(), http.StatusBadRequest, "invalid_upload")
+	})
+
+	t.Run("a chat file over 20 MiB is a 400", func(t *testing.T) {
+		rec := api.Post("/media/uploads", bearer, map[string]any{"kind": "chat", "contentType": "text/plain", "size": 20<<20 + 1, "fileName": "a.txt"})
+		expectError(t, rec.Code, rec.Body.Bytes(), http.StatusBadRequest, "invalid_upload")
+	})
+
+	t.Run("a file cannot be an avatar, a banner or a feed image", func(t *testing.T) {
+		for _, kind := range []string{"avatar", "banner", "feed"} {
+			rec := api.Post("/media/uploads", bearer, map[string]any{"kind": kind, "contentType": "application/zip", "size": 1024, "fileName": "a.zip"})
+			expectError(t, rec.Code, rec.Body.Bytes(), http.StatusBadRequest, "invalid_upload")
+		}
+	})
+
 	t.Run("no session is a 401", func(t *testing.T) {
 		rec := api.Post("/media/uploads", map[string]any{"kind": "avatar", "contentType": "image/png", "size": 10})
 		expectError(t, rec.Code, rec.Body.Bytes(), http.StatusUnauthorized, "unauthorized")

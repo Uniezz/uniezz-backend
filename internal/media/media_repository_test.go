@@ -89,6 +89,7 @@ func TestRepositoryLifecycle(t *testing.T) {
 		objectKey,
 		"image/jpeg",
 		1024,
+		nil,
 	)
 	if err != nil {
 		t.Fatalf("create pending media: %v", err)
@@ -147,7 +148,7 @@ func TestClaimVersusCleanup(t *testing.T) {
 
 	abandoned := func(t *testing.T) uuid.UUID {
 		t.Helper()
-		item, err := repo.createPending(ctx, ownerID, KindFeed, "feed/"+uuid.NewString()+".jpg", "image/jpeg", 10)
+		item, err := repo.createPending(ctx, ownerID, KindFeed, "feed/"+uuid.NewString()+".jpg", "image/jpeg", 10, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

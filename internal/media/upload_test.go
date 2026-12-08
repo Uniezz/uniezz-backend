@@ -93,7 +93,7 @@ func TestObjectKey(t *testing.T) {
 }
 
 func TestCreateUploadRejectsInvalidInputBeforeStorage(t *testing.T) {
-	_, err := Module{}.CreateUpload(context.Background(), uuid.New(), KindAvatar, "image/svg+xml", 1024)
+	_, err := Module{}.CreateUpload(context.Background(), uuid.New(), KindAvatar, "image/svg+xml", 1024, nil)
 	if !errors.Is(err, ErrInvalidUpload) {
 		t.Fatalf("CreateUpload() error = %v, want ErrInvalidUpload", err)
 	}
@@ -104,7 +104,7 @@ func TestCreateUpload(t *testing.T) {
 	ownerID := createTestUser(t, pool)
 	module := Module{storage: newTestStorage(t), repo: newRepository(database.New(pool))}
 
-	upload, err := module.CreateUpload(context.Background(), ownerID, KindAvatar, "image/jpeg", 1024)
+	upload, err := module.CreateUpload(context.Background(), ownerID, KindAvatar, "image/jpeg", 1024, nil)
 	if err != nil {
 		t.Fatalf("CreateUpload() error = %v", err)
 	}

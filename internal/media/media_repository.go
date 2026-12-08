@@ -19,11 +19,12 @@ type mediaRow struct {
 	ObjectKey   string
 	ContentType string
 	SizeBytes   int64
+	FileName    *string
 	Status      string
 	CreatedAt   time.Time
 }
 
-const mediaColumns = "id, owner_user_id, kind, object_key, content_type, size_bytes, status, created_at"
+const mediaColumns = "id, owner_user_id, kind, object_key, content_type, size_bytes, file_name, status, created_at"
 
 type imageCursor struct {
 	CreatedAt time.Time `json:"c"`
@@ -49,13 +50,13 @@ func newRepository(db database.DB) *repository {
 	return &repository{db: db}
 }
 
-func (r *repository) createPending(ctx context.Context, ownerUserID uuid.UUID, kind Kind, objectKey, contentType string, sizeBytes int64) (*mediaRow, error) {
+func (r *repository) createPending(ctx context.Context, ownerUserID uuid.UUID, kind Kind, objectKey, contentType string, sizeBytes int64, fileName *string) (*mediaRow, error) {
 	const query = `
-        INSERT INTO media (owner_user_id, kind, object_key, content_type, size_bytes)
-        VALUES ($1, $2, $3, $4, $5)
+        INSERT INTO media (owner_user_id, kind, object_key, content_type, size_bytes, file_name)
+        VALUES ($1, $2, $3, $4, $5, $6)
         RETURNING ` + mediaColumns
 
-	item, err := scanMedia(r.db.Conn(ctx).QueryRow(ctx, query, ownerUserID, kind, objectKey, contentType, sizeBytes))
+	item, err := scanMedia(r.db.Conn(ctx).QueryRow(ctx, query, ownerUserID, kind, objectKey, contentType, sizeBytes, fileName))
 	if err != nil {
 		return nil, fmt.Errorf("create pending media: %w", err)
 	}
@@ -180,7 +181,7 @@ func (r *repository) listDeleting(ctx context.Context, limit int) ([]uuid.UUID, 
 
 func scanMedia(row pgx.Row) (*mediaRow, error) {
 	var item mediaRow
-	err := row.Scan(&item.ID, &item.OwnerUserID, &item.Kind, &item.ObjectKey, &item.ContentType, &item.SizeBytes, &item.Status, &item.CreatedAt)
+	err := row.Scan(&item.ID, &item.OwnerUserID, &item.Kind, &item.ObjectKey, &item.ContentType, &item.SizeBytes, &item.FileName, &item.Status, &item.CreatedAt)
 	if err != nil {
 		return nil, err
 	}

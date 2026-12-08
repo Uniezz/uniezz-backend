@@ -29,7 +29,7 @@ func (m Module) Import(ctx context.Context, ownerUserID uuid.UUID, kind Kind, so
 	}
 
 	key := objectKey(kind, contentType)
-	item, err := m.repo.createPending(ctx, ownerUserID, kind, key, contentType, int64(len(body)))
+	item, err := m.repo.createPending(ctx, ownerUserID, kind, key, contentType, int64(len(body)), nil)
 	if err != nil {
 		return uuid.Nil, err
 	}

@@ -16,7 +16,7 @@ func (m Module) Copy(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind K
 	}
 
 	key := objectKey(kind, source.ContentType)
-	item, err := m.repo.createPending(ctx, ownerUserID, kind, key, source.ContentType, source.SizeBytes)
+	item, err := m.repo.createPending(ctx, ownerUserID, kind, key, source.ContentType, source.SizeBytes, source.FileName)
 	if err != nil {
 		return uuid.Nil, err
 	}

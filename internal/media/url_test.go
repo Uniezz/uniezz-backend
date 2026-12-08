@@ -29,7 +29,7 @@ func TestURL(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			key := objectKey(tt.kind, "image/jpeg")
-			item, err := repo.createPending(ctx, ownerID, tt.kind, key, "image/jpeg", 1024)
+			item, err := repo.createPending(ctx, ownerID, tt.kind, key, "image/jpeg", 1024, nil)
 			if err != nil {
 				t.Fatalf("create pending media: %v", err)
 			}
@@ -89,7 +89,7 @@ func TestReadyMediaView(t *testing.T) {
 	ctx := context.Background()
 
 	ready := readyMedia(t, repo, ownerID)
-	pending, err := repo.createPending(ctx, ownerID, KindAvatar, objectKey(KindAvatar, "image/jpeg"), "image/jpeg", 10)
+	pending, err := repo.createPending(ctx, ownerID, KindAvatar, objectKey(KindAvatar, "image/jpeg"), "image/jpeg", 10, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
