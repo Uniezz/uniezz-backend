@@ -29,6 +29,11 @@ func TestValidateUpload(t *testing.T) {
 		{"exam pdf over limit", KindExam, "application/pdf", 20<<20 + 1, true},
 		{"exam photo over 10 MB", KindExam, "image/jpeg", 10<<20 + 1, true},
 		{"pdf is not an avatar", KindAvatar, "application/pdf", 1024, true},
+		{"chat pdf at limit", KindChat, "application/pdf", 20 << 20, false},
+		{"chat docx over limit", KindChat, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 20<<20 + 1, true},
+		{"chat zip at limit", KindChat, "application/zip", 20 << 20, false},
+		{"exam takes no zip", KindExam, "application/zip", 1024, true},
+		{"rejects an executable in chat", KindChat, "application/x-msdownload", 1024, true},
 		{"rejects SVG", KindAvatar, "image/svg+xml", 1024, true},
 		{"rejects unknown kind", Kind("other"), "image/jpeg", 1024, true},
 		{"rejects zero size", KindAvatar, "image/jpeg", 0, true},
@@ -44,6 +49,21 @@ func TestValidateUpload(t *testing.T) {
 	}
 }
 
+func TestDocumentsOnlyGoToChat(t *testing.T) {
+	for _, contentType := range documentTypes {
+		t.Run(contentType, func(t *testing.T) {
+			if err := validateUpload(KindChat, contentType, 1024); err != nil {
+				t.Errorf("chat upload of %s: %v", contentType, err)
+			}
+			for _, kind := range []Kind{KindAvatar, KindBanner, KindFeed, KindLinkPreview} {
+				if err := validateUpload(kind, contentType, 1024); !errors.Is(err, ErrInvalidUpload) {
+					t.Errorf("%s upload of %s error = %v, want ErrInvalidUpload", kind, contentType, err)
+				}
+			}
+		})
+	}
+}
+
 func TestObjectKey(t *testing.T) {
 	tests := []struct {
 		kind        Kind
@@ -54,6 +74,8 @@ func TestObjectKey(t *testing.T) {
 		{KindAvatar, "image/jpeg", "avatars/", ".jpg"},
 		{KindFeed, "image/png", "feed/", ".png"},
 		{KindChat, "image/webp", "chat/", ".webp"},
+		{KindChat, "application/vnd.openxmlformats-officedocument.presentationml.presentation", "chat/", ".pptx"},
+		{KindChat, "text/markdown", "chat/", ".md"},
 	}
 
 	for _, tt := range tests {
@@ -71,7 +93,7 @@ func TestObjectKey(t *testing.T) {
 }
 
 func TestCreateUploadRejectsInvalidInputBeforeStorage(t *testing.T) {
-	_, err := Module{}.CreateUpload(context.Background(), uuid.New(), KindAvatar, "image/svg+xml", 1024)
+	_, err := Module{}.CreateUpload(context.Background(), uuid.New(), KindAvatar, "image/svg+xml", 1024, nil)
 	if !errors.Is(err, ErrInvalidUpload) {
 		t.Fatalf("CreateUpload() error = %v, want ErrInvalidUpload", err)
 	}
@@ -82,7 +104,7 @@ func TestCreateUpload(t *testing.T) {
 	ownerID := createTestUser(t, pool)
 	module := Module{storage: newTestStorage(t), repo: newRepository(database.New(pool))}
 
-	upload, err := module.CreateUpload(context.Background(), ownerID, KindAvatar, "image/jpeg", 1024)
+	upload, err := module.CreateUpload(context.Background(), ownerID, KindAvatar, "image/jpeg", 1024, nil)
 	if err != nil {
 		t.Fatalf("CreateUpload() error = %v", err)
 	}

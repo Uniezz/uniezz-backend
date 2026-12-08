@@ -46,7 +46,7 @@ func readyMedia(t *testing.T, repo *repository, ownerID uuid.UUID) *mediaRow {
 	t.Helper()
 
 	ctx := context.Background()
-	item, err := repo.createPending(ctx, ownerID, KindAvatar, objectKey(KindAvatar, "image/jpeg"), "image/jpeg", 10)
+	item, err := repo.createPending(ctx, ownerID, KindAvatar, objectKey(KindAvatar, "image/jpeg"), "image/jpeg", 10, nil)
 	if err != nil {
 		t.Fatalf("create pending media: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestDelete(t *testing.T) {
 
 	t.Run("pending media cannot be marked for deletion", func(t *testing.T) {
 		m := Module{repo: repo, storage: &fakeObjects{}}
-		item, err := repo.createPending(ctx, ownerID, KindAvatar, objectKey(KindAvatar, "image/jpeg"), "image/jpeg", 10)
+		item, err := repo.createPending(ctx, ownerID, KindAvatar, objectKey(KindAvatar, "image/jpeg"), "image/jpeg", 10, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

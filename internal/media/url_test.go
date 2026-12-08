@@ -29,7 +29,7 @@ func TestURL(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			key := objectKey(tt.kind, "image/jpeg")
-			item, err := repo.createPending(ctx, ownerID, tt.kind, key, "image/jpeg", 1024)
+			item, err := repo.createPending(ctx, ownerID, tt.kind, key, "image/jpeg", 1024, nil)
 			if err != nil {
 				t.Fatalf("create pending media: %v", err)
 			}
@@ -52,6 +52,31 @@ func TestURL(t *testing.T) {
 				t.Errorf("presigned URL host = %q, want localhost:9000", host)
 			}
 		})
+	}
+}
+
+func TestURLOfChatFileIsADownload(t *testing.T) {
+	pool := setupTestDB(t)
+	repo := newRepository(database.New(pool))
+	ownerID := createTestUser(t, pool)
+	module := Module{storage: newTestStorage(t), repo: repo}
+	ctx := context.Background()
+
+	name := "Notes.pdf"
+	item, err := repo.createPending(ctx, ownerID, KindChat, objectKey(KindChat, "application/pdf"), "application/pdf", 1024, &name)
+	if err != nil {
+		t.Fatalf("create pending media: %v", err)
+	}
+	if err := repo.markReady(ctx, item.ID, ownerID, KindChat); err != nil {
+		t.Fatalf("mark media ready: %v", err)
+	}
+
+	got, err := module.URL(ctx, item.ID)
+	if err != nil {
+		t.Fatalf("URL() error = %v", err)
+	}
+	if disposition := mustParseURL(t, got).Query().Get("response-content-disposition"); disposition != `attachment; filename=Notes.pdf` {
+		t.Errorf("disposition = %q, want an attachment named Notes.pdf", disposition)
 	}
 }
 
@@ -89,7 +114,7 @@ func TestReadyMediaView(t *testing.T) {
 	ctx := context.Background()
 
 	ready := readyMedia(t, repo, ownerID)
-	pending, err := repo.createPending(ctx, ownerID, KindAvatar, objectKey(KindAvatar, "image/jpeg"), "image/jpeg", 10)
+	pending, err := repo.createPending(ctx, ownerID, KindAvatar, objectKey(KindAvatar, "image/jpeg"), "image/jpeg", 10, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

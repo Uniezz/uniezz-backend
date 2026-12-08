@@ -1,5 +1,7 @@
 package media
 
+import "maps"
+
 type Kind string
 
 const (
@@ -12,25 +14,79 @@ const (
 	KindLinkPreview Kind = "link_preview"
 )
 
+const (
+	avatarMaxSize      = 5 << 20
+	imageMaxSize       = 10 << 20
+	documentMaxSize    = 20 << 20
+	linkPreviewMaxSize = 1 << 20
+)
+
 type kindRule struct {
-	prefix  string
-	maxSize int64
-	public  bool
+	prefix   string
+	public   bool
+	maxSizes map[string]int64
 }
 
-var kindRules = map[Kind]kindRule{
-	KindAvatar: {prefix: "avatars", maxSize: 5 << 20, public: true},
-	KindBanner: {prefix: "banners", maxSize: 10 << 20, public: true},
-	KindFeed:   {prefix: "feed", maxSize: 10 << 20, public: true},
-	KindChat:   {prefix: "chat", maxSize: 10 << 20, public: false},
-	KindExam:   {prefix: "exams", maxSize: 20 << 20, public: false},
+func (r kindRule) maxSize() int64 {
+	var largest int64
+	for _, size := range r.maxSizes {
+		largest = max(largest, size)
+	}
+	return largest
+}
 
-	KindLinkPreview: {prefix: "link-previews", maxSize: 1 << 20, public: false},
+var (
+	imageTypes    = []string{"image/jpeg", "image/png", "image/webp"}
+	documentTypes = []string{
+		"application/pdf",
+		"application/msword",
+		"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+		"application/vnd.ms-excel",
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+		"application/vnd.ms-powerpoint",
+		"application/vnd.openxmlformats-officedocument.presentationml.presentation",
+		"text/plain",
+		"text/markdown",
+		"application/zip",
+	}
+)
+
+var kindRules = map[Kind]kindRule{
+	KindAvatar: {prefix: "avatars", public: true, maxSizes: sizes(avatarMaxSize, imageTypes...)},
+	KindBanner: {prefix: "banners", public: true, maxSizes: sizes(imageMaxSize, imageTypes...)},
+	KindFeed:   {prefix: "feed", public: true, maxSizes: sizes(imageMaxSize, imageTypes...)},
+	KindChat:   {prefix: "chat", maxSizes: join(sizes(imageMaxSize, imageTypes...), sizes(documentMaxSize, documentTypes...))},
+	KindExam:   {prefix: "exams", maxSizes: join(sizes(imageMaxSize, imageTypes...), sizes(documentMaxSize, "application/pdf"))},
+
+	KindLinkPreview: {prefix: "link-previews", maxSizes: sizes(linkPreviewMaxSize, imageTypes...)},
 }
 
 var extensions = map[string]string{
-	"image/jpeg":      ".jpg",
-	"image/png":       ".png",
-	"image/webp":      ".webp",
-	"application/pdf": ".pdf",
+	"image/jpeg":         ".jpg",
+	"image/png":          ".png",
+	"image/webp":         ".webp",
+	"application/pdf":    ".pdf",
+	"application/msword": ".doc",
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+	"application/vnd.ms-excel": ".xls",
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":         ".xlsx",
+	"application/vnd.ms-powerpoint":                                             ".ppt",
+	"application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+	"text/plain":      ".txt",
+	"text/markdown":   ".md",
+	"application/zip": ".zip",
+}
+
+func sizes(maxSize int64, contentTypes ...string) map[string]int64 {
+	out := make(map[string]int64, len(contentTypes))
+	for _, contentType := range contentTypes {
+		out[contentType] = maxSize
+	}
+	return out
+}
+
+func join(a, b map[string]int64) map[string]int64 {
+	out := maps.Clone(a)
+	maps.Copy(out, b)
+	return out
 }

@@ -36,9 +36,12 @@ func (MessageKind) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.S
 }
 
 type Attachment struct {
-	MediaID   uuid.UUID `json:"mediaId" format:"uuid"`
-	URL       string    `json:"url" doc:"Presigned download URL, valid until expiresAt; fetch the message again for a fresh one"`
-	ExpiresAt time.Time `json:"expiresAt"`
+	MediaID     uuid.UUID `json:"mediaId" format:"uuid"`
+	ContentType string    `json:"contentType" example:"application/pdf" doc:"MIME type the file was uploaded with; image/* types are images, anything else is a file"`
+	Size        int64     `json:"size" example:"482113" doc:"File size in bytes"`
+	FileName    *string   `json:"fileName" nullable:"true" example:"Lecture 3.pdf" doc:"Name the sender gave the file; null for images"`
+	URL         string    `json:"url" doc:"Presigned download URL, valid until expiresAt; fetch the message again for a fresh one. Files download as attachments under fileName, images open inline"`
+	ExpiresAt   time.Time `json:"expiresAt"`
 }
 
 type LinkPreview struct {
@@ -84,7 +87,7 @@ type ReplyPreview struct {
 	Available bool         `json:"available" doc:"False when the answered message was deleted or is hidden from the viewer, and in stream events; then render it from the client's cache or getChatMessage"`
 	Sender    *Student     `json:"sender,omitempty" doc:"Omitted when the answered message is not available"`
 	Kind      *MessageKind `json:"kind" nullable:"true" doc:"Null when the answered message is not available"`
-	Body      *string      `json:"body" nullable:"true" doc:"The first 100 characters; null for images only and when the answered message is not available"`
+	Body      *string      `json:"body" nullable:"true" doc:"The first 100 characters; null for attachments only and when the answered message is not available"`
 }
 
 type Forward struct {
@@ -99,7 +102,7 @@ type Message struct {
 	ChangeSeq      int64           `json:"changeSeq" doc:"Sync cursor value of the message's latest change"`
 	Kind           MessageKind     `json:"kind" doc:"More kinds may be added; show an unknown kind as its body text"`
 	Sender         Student         `json:"sender"`
-	Body           *string         `json:"body" nullable:"true" doc:"Null for system messages, image-only messages and deleted messages"`
+	Body           *string         `json:"body" nullable:"true" doc:"Null for system messages, messages of attachments only and deleted messages"`
 	Payload        map[string]any  `json:"payload" doc:"System messages: {event, actorId, params}; empty for others. Clients translate the event code: group_created, renamed, member_added, member_removed, member_left, owner_changed, or connected when the two students of a direct conversation became a Connection"`
 	ClientID       *uuid.UUID      `json:"clientId" format:"uuid" nullable:"true" doc:"The Idempotency-Key the sender used; null for system messages"`
 	Attachments    []Attachment    `json:"attachments"`
@@ -217,14 +220,14 @@ type sendChatMessageInput struct {
 	IdempotencyKey string    `header:"Idempotency-Key" required:"true" minLength:"36" maxLength:"36" doc:"A UUID, stored as the message's clientId. Repeating the request with the same key and body returns the stored message"`
 	Body           struct {
 		Body          string           `json:"body,omitempty" maxLength:"16000" doc:"Up to 4000 characters after HTML is stripped; may be empty only with attachments"`
-		AttachmentIDs []uuid.UUID      `json:"attachmentIds,omitempty" maxItems:"5" uniqueItems:"true" doc:"Uploads of kind chat, shown in this order; images only"`
+		AttachmentIDs []uuid.UUID      `json:"attachmentIds,omitempty" maxItems:"5" uniqueItems:"true" doc:"Uploads of kind chat, shown in this order: images and files in any mix, up to 5"`
 		NoPreview     bool             `json:"noPreview,omitempty" doc:"Do not preview the first link of the body"`
 		Poll          *pollRequest     `json:"poll,omitempty" doc:"Send a poll instead of text; body and attachmentIds must then be empty"`
 		Event         *eventRequest    `json:"event,omitempty" doc:"Send an event that members answer with going, maybe or no; groups only, and body and attachmentIds must then be empty"`
 		Location      *locationRequest `json:"location,omitempty" doc:"Send a place, or a live location for one hour; body and attachmentIds must then be empty"`
 		Card          *cardRequest     `json:"card,omitempty" doc:"Share a post, course, notes or student profile the sender can see (404 otherwise); body and attachmentIds must then be empty"`
 		ReplyToID     *uuid.UUID       `json:"replyToId,omitempty" format:"uuid" doc:"Answer this message of the same conversation (400 otherwise); a deleted message or one the sender cannot see is 404"`
-		ForwardOfID   *uuid.UUID       `json:"forwardOfId,omitempty" format:"uuid" doc:"Forward this message from any conversation of the sender: text with its images, a card or a location (a live one as its last place). Body, attachments and cards must then be empty; polls, events and system messages cannot be forwarded"`
+		ForwardOfID   *uuid.UUID       `json:"forwardOfId,omitempty" format:"uuid" doc:"Forward this message from any conversation of the sender: text with its images and files, a card or a location (a live one as its last place). Body, attachments and cards must then be empty; polls, events and system messages cannot be forwarded"`
 	}
 }
 
@@ -237,8 +240,8 @@ var sendChatMessageOperation = auth.Authenticated(huma.Operation{
 	OperationID:   "sendChatMessage",
 	Method:        http.MethodPost,
 	Path:          "/chat/conversations/{id}/messages",
-	Summary:       "Send, answer or forward a text message with up to 5 images, a poll, an event, a location or a card",
-	Description:   "Same key and body: 201 with the stored message. Same key, other body: 422. Same key after the message was deleted: 410. At most 30 messages per minute.",
+	Summary:       "Send, answer or forward a text message with up to 5 images or files, a poll, an event, a location or a card",
+	Description:   "A message carries up to 5 attachments, images and files in any mix, in the order given. Same key and body: 201 with the stored message; same key, other body: 422; same key after the message was deleted: 410. At most 30 messages per minute.",
 	Tags:          []string{"chat"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest, http.StatusNotFound, http.StatusGone, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
@@ -307,7 +310,7 @@ func (h *messageHandler) getMessage(ctx context.Context, in *getChatMessageInput
 type editChatMessageInput struct {
 	ID   uuid.UUID `path:"id" format:"uuid"`
 	Body struct {
-		Body      string `json:"body" maxLength:"16000" doc:"The new text, up to 4000 characters after HTML is stripped; may be empty only when the message has images"`
+		Body      string `json:"body" maxLength:"16000" doc:"The new text, up to 4000 characters after HTML is stripped; may be empty only when the message has attachments"`
 		NoPreview bool   `json:"noPreview,omitempty" doc:"Do not preview the first link of the new text"`
 	}
 }
@@ -348,7 +351,7 @@ var deleteChatMessageOperation = auth.Authenticated(huma.Operation{
 	Method:        http.MethodDelete,
 	Path:          "/chat/messages/{id}",
 	Summary:       "Delete one of the caller's messages for everyone",
-	Description:   "The message stays as an empty tombstone so positions do not change; its text and images are removed. Deleting a deleted message succeeds.",
+	Description:   "The message stays as an empty tombstone so positions do not change; its text, images and files are removed. Deleting a deleted message succeeds.",
 	Tags:          []string{"chat"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusForbidden, http.StatusNotFound},

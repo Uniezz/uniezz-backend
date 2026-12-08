@@ -70,7 +70,7 @@ func TestPresignPut(t *testing.T) {
 }
 
 func TestPresignGet(t *testing.T) {
-	got, err := newTestStorage(t).presignGet(context.Background(), "chat/1.jpg")
+	got, err := newTestStorage(t).presignGet(context.Background(), "chat/1.jpg", nil)
 	if err != nil {
 		t.Fatalf("presignGet() error = %v", err)
 	}
@@ -82,6 +82,34 @@ func TestPresignGet(t *testing.T) {
 	if parsed.Query().Get("X-Amz-Expires") != "600" {
 		t.Errorf("expiry = %q, want 600 seconds", parsed.Query().Get("X-Amz-Expires"))
 	}
+}
+
+func TestPresignGetNamesTheDownload(t *testing.T) {
+	tests := []struct {
+		name     string
+		fileName *string
+		want     string
+	}{
+		{"an image opens inline", nil, ""},
+		{"a file downloads under its name", ptr("Notes week 3.pdf"), `attachment; filename="Notes week 3.pdf"`},
+		{"a non-ASCII name is encoded", ptr("Zadanie ćwiczenia.docx"), "attachment; filename*=utf-8''Zadanie%20%C4%87wiczenia.docx"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := newTestStorage(t).presignGet(context.Background(), "chat/1.pdf", tc.fileName)
+			if err != nil {
+				t.Fatalf("presignGet() error = %v", err)
+			}
+			if disposition := mustParseURL(t, got).Query().Get("response-content-disposition"); disposition != tc.want {
+				t.Errorf("disposition = %q, want %q", disposition, tc.want)
+			}
+		})
+	}
+}
+
+func ptr[T any](v T) *T {
+	return &v
 }
 
 func TestPublicURL(t *testing.T) {

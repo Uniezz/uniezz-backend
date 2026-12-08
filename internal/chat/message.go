@@ -667,7 +667,14 @@ func (m Module) messageViews(ctx context.Context, viewerID uuid.UUID, rows []mes
 		if url == nil {
 			continue
 		}
-		attachments[a.MessageID] = append(attachments[a.MessageID], Attachment{MediaID: a.MediaID, URL: *url, ExpiresAt: expiresAt})
+		attachments[a.MessageID] = append(attachments[a.MessageID], Attachment{
+			MediaID:     a.MediaID,
+			ContentType: a.ContentType,
+			Size:        a.SizeBytes,
+			FileName:    a.Ref.FileName,
+			URL:         *url,
+			ExpiresAt:   expiresAt,
+		})
 	}
 
 	for _, row := range rows {

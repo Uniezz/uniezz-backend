@@ -3,6 +3,7 @@ package media
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
@@ -18,9 +19,16 @@ type Upload struct {
 	Headers   map[string]string `json:"headers" doc:"Headers the PUT must send exactly as given; If-None-Match makes the URL write the file only once"`
 }
 
-func (m Module) CreateUpload(ctx context.Context, ownerUserID uuid.UUID, kind Kind, contentType string, size int64) (Upload, error) {
+func (m Module) CreateUpload(ctx context.Context, ownerUserID uuid.UUID, kind Kind, contentType string, size int64, fileName *string) (Upload, error) {
 	if err := validateUpload(kind, contentType, size); err != nil {
 		return Upload{}, err
+	}
+	fileName, err := cleanFileName(fileName)
+	if err != nil {
+		return Upload{}, err
+	}
+	if fileName == nil && kind == KindChat && !slices.Contains(imageTypes, contentType) {
+		return Upload{}, fmt.Errorf("%w: a chat file needs a file name", ErrInvalidUpload)
 	}
 
 	key := objectKey(kind, contentType)
@@ -31,7 +39,7 @@ func (m Module) CreateUpload(ctx context.Context, ownerUserID uuid.UUID, kind Ki
 		return Upload{}, err
 	}
 
-	item, err := m.repo.createPending(ctx, ownerUserID, kind, key, contentType, size)
+	item, err := m.repo.createPending(ctx, ownerUserID, kind, key, contentType, size, fileName)
 	if err != nil {
 		return Upload{}, err
 	}
@@ -52,12 +60,9 @@ func validateUpload(kind Kind, contentType string, size int64) error {
 	if !ok {
 		return fmt.Errorf("%w: unsupported kind %q", ErrInvalidUpload, kind)
 	}
-	if _, ok := extensions[contentType]; !ok || (contentType == "application/pdf" && kind != KindExam) {
-		return fmt.Errorf("%w: unsupported content type %q", ErrInvalidUpload, contentType)
-	}
-	maxSize := rule.maxSize
-	if kind == KindExam && contentType != "application/pdf" {
-		maxSize = 10 << 20
+	maxSize, ok := rule.maxSizes[contentType]
+	if !ok {
+		return fmt.Errorf("%w: unsupported content type %q for %s", ErrInvalidUpload, contentType, kind)
 	}
 	if size <= 0 || size > maxSize {
 		return fmt.Errorf("%w: size must be between 1 and %d bytes", ErrInvalidUpload, maxSize)

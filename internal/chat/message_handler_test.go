@@ -419,6 +419,58 @@ func TestMessageImages(t *testing.T) {
 	})
 }
 
+func TestMessageFiles(t *testing.T) {
+	e := newTestEnv(t)
+
+	t.Run("files and images in one message keep their order, name, type and size", func(t *testing.T) {
+		a, b := e.friends(t)
+		conversation := e.direct(t, a, b)
+		pdf := e.pendingFile(t, a, "Lecture 3.pdf", "application/pdf", 20<<20)
+		image := e.pendingImage(t, a)
+		zip := e.pendingFile(t, a, "code.zip", "application/zip", 2048)
+
+		sent := decode[Message](t, e.rawSend(a, conversation.ID, uuid.New(), map[string]any{"attachmentIds": []uuid.UUID{pdf, image, zip}}), http.StatusCreated)
+		got := decode[Message](t, e.api.Get("/chat/messages/"+sent.ID.String(), b.bearer), http.StatusOK)
+		if len(got.Attachments) != 3 {
+			t.Fatalf("attachments = %+v", got.Attachments)
+		}
+		want := []struct {
+			id          uuid.UUID
+			name        *string
+			contentType string
+			size        int64
+		}{
+			{pdf, ptr("Lecture 3.pdf"), "application/pdf", 20 << 20},
+			{image, nil, "image/jpeg", 10},
+			{zip, ptr("code.zip"), "application/zip", 2048},
+		}
+		for i, w := range want {
+			att := got.Attachments[i]
+			if att.MediaID != w.id || att.ContentType != w.contentType || att.Size != w.size || !equalPtr(att.FileName, w.name) || att.URL == "" {
+				t.Errorf("attachment %d = %+v, want %+v", i, att, w)
+			}
+		}
+	})
+
+	t.Run("a file of another student is invalid media", func(t *testing.T) {
+		a, b := e.friends(t)
+		conversation := e.direct(t, a, b)
+		file := e.pendingFile(t, b, "notes.txt", "text/plain", 10)
+		expectError(t, e.rawSend(a, conversation.ID, uuid.New(), map[string]any{"attachmentIds": []uuid.UUID{file}}), http.StatusBadRequest, "invalid_media")
+	})
+}
+
+func ptr[T any](v T) *T {
+	return &v
+}
+
+func equalPtr[T comparable](a, b *T) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
 func TestSendMessagePushesUnreadBadge(t *testing.T) {
 	e := newTestEnv(t)
 

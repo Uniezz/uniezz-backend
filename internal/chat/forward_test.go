@@ -47,6 +47,31 @@ func TestForward(t *testing.T) {
 		}
 	})
 
+	t.Run("a forwarded file keeps working after the original message is deleted", func(t *testing.T) {
+		a, b := e.friends(t)
+		c := e.befriend(t, b)
+		from, to := e.direct(t, a, b), e.direct(t, b, c)
+		file := e.pendingFile(t, a, "Exam answers.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 4096)
+		original := decode[Message](t, e.rawSend(a, from.ID, uuid.New(), map[string]any{"attachmentIds": []uuid.UUID{file}}), http.StatusCreated)
+		forwarded := e.forward(t, b, to.ID, original.ID)
+
+		if rec := e.api.Delete("/chat/messages/"+original.ID.String(), a.bearer); rec.Code != http.StatusNoContent {
+			t.Fatalf("delete original: %d %s", rec.Code, rec.Body.String())
+		}
+		if !e.media.wasDeleted(file) {
+			t.Fatalf("original file %s was not released", file)
+		}
+
+		seen := decode[Message](t, e.api.Get("/chat/messages/"+forwarded.ID.String(), c.bearer), http.StatusOK)
+		if len(seen.Attachments) != 1 {
+			t.Fatalf("forwarded attachments = %+v", seen.Attachments)
+		}
+		att := seen.Attachments[0]
+		if att.MediaID == file || att.FileName == nil || *att.FileName != "Exam answers.docx" || att.Size != 4096 || e.mediaStatus(t, att.MediaID) != "ready" {
+			t.Errorf("forwarded attachment = %+v", att)
+		}
+	})
+
 	t.Run("forwarding again with the same key returns the stored message", func(t *testing.T) {
 		a, b := e.friends(t)
 		c := e.befriend(t, b)

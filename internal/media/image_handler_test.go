@@ -27,7 +27,7 @@ func (s *recordingStorage) deleteObject(_ context.Context, key string) error {
 func readyOf(t *testing.T, repo *repository, ownerID uuid.UUID, kind Kind, contentType string) *mediaRow {
 	t.Helper()
 	ctx := context.Background()
-	item, err := repo.createPending(ctx, ownerID, kind, objectKey(kind, contentType), contentType, 10)
+	item, err := repo.createPending(ctx, ownerID, kind, objectKey(kind, contentType), contentType, 10, nil)
 	if err != nil {
 		t.Fatalf("create pending media: %v", err)
 	}
@@ -114,7 +114,7 @@ func TestImageReview(t *testing.T) {
 		image := readyOf(t, repo, ownerID, KindFeed, "image/jpeg")
 		chatImage := readyOf(t, repo, ownerID, KindChat, "image/jpeg")
 		exam := readyOf(t, repo, ownerID, KindExam, "application/pdf")
-		pending, err := repo.createPending(context.Background(), ownerID, KindChat, objectKey(KindChat, "image/png"), "image/png", 10)
+		pending, err := repo.createPending(context.Background(), ownerID, KindChat, objectKey(KindChat, "image/png"), "image/png", 10, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

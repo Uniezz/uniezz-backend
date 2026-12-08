@@ -18,7 +18,7 @@ func TestCleanup(t *testing.T) {
 
 	pending := func(t *testing.T, age time.Duration) *mediaRow {
 		t.Helper()
-		item, err := repo.createPending(ctx, ownerID, KindAvatar, objectKey(KindAvatar, "image/jpeg"), "image/jpeg", 10)
+		item, err := repo.createPending(ctx, ownerID, KindAvatar, objectKey(KindAvatar, "image/jpeg"), "image/jpeg", 10, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

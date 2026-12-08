@@ -110,8 +110,8 @@ func (f *fakeMedia) Import(ctx context.Context, ownerUserID uuid.UUID, kind medi
 func (f *fakeMedia) Copy(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) (uuid.UUID, error) {
 	id := uuid.New()
 	result, err := f.pool.Exec(ctx, `
-		INSERT INTO media (id, owner_user_id, kind, object_key, content_type, size_bytes, status)
-		SELECT $1, $2, kind, $4, content_type, size_bytes, 'pending' FROM media WHERE id = $3 AND kind = $5 AND status = 'ready'`,
+		INSERT INTO media (id, owner_user_id, kind, object_key, content_type, size_bytes, file_name, status)
+		SELECT $1, $2, kind, $4, content_type, size_bytes, file_name, 'pending' FROM media WHERE id = $3 AND kind = $5 AND status = 'ready'`,
 		id, ownerUserID, mediaID, "chat/copy-"+id.String(), kind)
 	if err != nil {
 		return uuid.Nil, err
@@ -304,6 +304,18 @@ func (e *testEnv) pendingImage(t *testing.T, owner testUser) uuid.UUID {
 	_, err := e.pool.Exec(context.Background(), `
 		INSERT INTO media (id, owner_user_id, kind, object_key, content_type, size_bytes, status)
 		VALUES ($1, $2, $3, $4, 'image/jpeg', 10, 'pending')`, id, owner.id, media.KindChat, "chat/"+id.String()+".jpg")
+	if err != nil {
+		t.Fatalf("insert media: %v", err)
+	}
+	return id
+}
+
+func (e *testEnv) pendingFile(t *testing.T, owner testUser, name, contentType string, size int64) uuid.UUID {
+	t.Helper()
+	id := uuid.New()
+	_, err := e.pool.Exec(context.Background(), `
+		INSERT INTO media (id, owner_user_id, kind, object_key, content_type, size_bytes, file_name, status)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending')`, id, owner.id, media.KindChat, "chat/"+id.String(), contentType, size, name)
 	if err != nil {
 		t.Fatalf("insert media: %v", err)
 	}
