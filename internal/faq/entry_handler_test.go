@@ -24,10 +24,7 @@ func TestFAQ(t *testing.T) {
 		}
 	})
 
-	t.Run("requires a session", func(t *testing.T) {
-		if rec := e.api.Get("/faq"); rec.Code != 401 {
-			t.Fatalf("expected 401, got %d", rec.Code)
-		}
+	t.Run("proposing requires a session", func(t *testing.T) {
 		if rec := e.api.Post("/faq/proposals", map[string]any{"question": "How do I sign in?", "answer": "Use USOS."}); rec.Code != 401 {
 			t.Fatalf("expected 401, got %d", rec.Code)
 		}

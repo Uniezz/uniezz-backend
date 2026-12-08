@@ -19,7 +19,7 @@ type listEntriesInput struct {
 
 type listPublishedEntriesInput struct {
 	httpapi.PageQuery
-	Lang string `query:"lang" enum:"en,pl,uk,ru,be,de,es" doc:"Language to read the entries in; defaults to the caller's profile language"`
+	Lang string `query:"lang" enum:"en,pl,uk,ru,be,de,es" doc:"Language to read the entries in; defaults to the caller's profile language, or pl for guests"`
 	Q    string `query:"q" maxLength:"200" example:"stypendium" doc:"Up to 5 words of at least 3 characters; every word must appear in the question or answer, case and accents ignored, in the language the entries are read in; blank means no search"`
 }
 
@@ -30,12 +30,12 @@ type listEntriesOutput struct {
 	}
 }
 
-var listEntriesOperation = auth.Authenticated(huma.Operation{
+var listEntriesOperation = auth.Optional(huma.Operation{
 	OperationID: "listFaqEntries",
 	Method:      http.MethodGet,
 	Path:        "/faq",
 	Summary:     "List published FAQ entries and the caller's pending proposals",
-	Description: "Published entries and the caller's own proposals still waiting for a moderator, newest first, in the lang query language or else the caller's profile language (an entry published before translations existed comes in its original language). Other students' proposals and every rejected entry are never returned. An empty FAQ is an empty list.",
+	Description: "Published entries and the caller's own proposals still waiting for a moderator, newest first, in the lang query language or else the caller's profile language (an entry published before translations existed comes in its original language). Other students' proposals and every rejected entry are never returned. Guests may call it without a session and get published entries only, in pl unless lang is set.",
 	Tags:        []string{"faq"},
 	Errors:      []int{http.StatusBadRequest},
 })
@@ -77,10 +77,7 @@ func (h *entryHandler) publishEntry(ctx context.Context, in *publishEntryInput) 
 }
 
 func (h *entryHandler) listEntries(ctx context.Context, in *listPublishedEntriesInput) (*listEntriesOutput, error) {
-	viewerID, ok := auth.UserIDFrom(ctx)
-	if !ok {
-		return nil, httpapi.Unauthorized()
-	}
+	viewerID := auth.ViewerIDFrom(ctx)
 
 	return h.list(func() ([]Entry, *string, error) {
 		return h.faq.listPublished(ctx, entryQuery{ViewerID: viewerID, Language: in.Lang, Search: in.Q, Cursor: in.Cursor, Limit: in.Limit})

@@ -14,7 +14,7 @@ type commentChange struct {
 }
 
 type commentQuery struct {
-	ViewerID uuid.UUID
+	ViewerID *uuid.UUID
 	CourseID uuid.UUID
 	Cursor   string
 	Limit    int
@@ -53,7 +53,7 @@ func (m Module) addComment(ctx context.Context, userID uuid.UUID, change comment
 		return nil, err
 	}
 	m.push.Wake()
-	comment := toComment(*row, userID)
+	comment := toComment(*row, &userID)
 	return &comment, nil
 }
 
@@ -86,12 +86,12 @@ func (m Module) deleteComment(ctx context.Context, userID, id uuid.UUID) error {
 	return m.comments.delete(ctx, id, userID)
 }
 
-func toComment(row commentRow, viewerID uuid.UUID) CourseComment {
+func toComment(row commentRow, viewerID *uuid.UUID) CourseComment {
 	return CourseComment{
 		ID:        row.ID,
 		CourseID:  row.CourseID,
 		Content:   row.Content,
-		IsMine:    row.AuthorID == viewerID,
+		IsMine:    viewerID != nil && row.AuthorID == *viewerID,
 		CreatedAt: row.CreatedAt,
 	}
 }

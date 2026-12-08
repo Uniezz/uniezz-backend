@@ -31,7 +31,7 @@ type professorFields struct {
 }
 
 type professorFilter struct {
-	ViewerID     uuid.UUID
+	ViewerID     *uuid.UUID
 	UniversityID string
 	Words        []string
 	After        *nameCursor
@@ -103,7 +103,7 @@ func (r *professorRepository) list(ctx context.Context, f professorFilter) ([]pr
 	return professors, nil
 }
 
-func (r *professorRepository) get(ctx context.Context, viewerID, id uuid.UUID) (*professorRow, error) {
+func (r *professorRepository) get(ctx context.Context, viewerID *uuid.UUID, id uuid.UUID) (*professorRow, error) {
 	var args database.Args
 	arg := args.Add
 	query := `SELECT ` + professorColumns + `, ` + professorRatingOf(arg(viewerID)) + ` FROM professors WHERE id = ` + arg(id) + ` AND active`

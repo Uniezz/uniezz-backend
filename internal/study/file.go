@@ -49,7 +49,7 @@ func (c fileChange) fields() (fileFields, error) {
 }
 
 type fileQuery struct {
-	ViewerID     uuid.UUID
+	ViewerID     *uuid.UUID
 	CourseID     uuid.UUID
 	Search       string
 	UniversityID string
@@ -124,17 +124,20 @@ func (m Module) getFile(ctx context.Context, viewerID, id uuid.UUID) (*CourseFil
 	return &file, nil
 }
 
-func (m Module) listCourseFiles(ctx context.Context, q fileQuery) ([]CourseFile, *string, error) {
+func (m Module) listCourseFiles(ctx context.Context, q fileQuery) ([]CourseFileSummary, *string, error) {
 	if _, err := m.courses.get(ctx, q.ViewerID, q.CourseID); err != nil {
 		return nil, nil, err
 	}
 	return m.searchFiles(ctx, q)
 }
 
-func (m Module) searchFiles(ctx context.Context, q fileQuery) ([]CourseFile, *string, error) {
+func (m Module) searchFiles(ctx context.Context, q fileQuery) ([]CourseFileSummary, *string, error) {
 	filter, err := q.filter()
 	if err != nil {
 		return nil, nil, err
+	}
+	if q.Mine && q.ViewerID == nil {
+		return []CourseFileSummary{}, nil, nil
 	}
 	rows, err := m.files.list(ctx, filter)
 	if err != nil {
@@ -146,9 +149,9 @@ func (m Module) searchFiles(ctx context.Context, q fileQuery) ([]CourseFile, *st
 	if err != nil {
 		return nil, nil, err
 	}
-	files := make([]CourseFile, 0, len(rows))
+	files := make([]CourseFileSummary, 0, len(rows))
 	for _, row := range rows {
-		file, err := m.toFile(ctx, row)
+		file, err := m.toFileSummary(ctx, row, q.ViewerID)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -197,6 +200,26 @@ func (m Module) toFile(ctx context.Context, row fileRow) (CourseFile, error) {
 		URL:       url,
 		CreatedAt: row.CreatedAt,
 	}, nil
+}
+
+func (m Module) toFileSummary(ctx context.Context, row fileRow, viewerID *uuid.UUID) (CourseFileSummary, error) {
+	file := CourseFileSummary{
+		ID:        row.ID,
+		CourseID:  row.CourseID,
+		Title:     row.Title,
+		Type:      row.Type,
+		CreatedAt: row.CreatedAt,
+	}
+	if viewerID == nil {
+		return file, nil
+	}
+	url, err := m.media.URLOf(ctx, media.Ref{Kind: row.MediaKind, ObjectKey: row.ObjectKey})
+	if err != nil {
+		return CourseFileSummary{}, err
+	}
+	file.AuthorID = &row.AuthorID
+	file.URL = &url
+	return file, nil
 }
 
 func mediaError(err error) error {

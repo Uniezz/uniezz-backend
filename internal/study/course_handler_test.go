@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestCourseEndpointsNeedSession(t *testing.T) {
+func TestStudyWritesNeedSession(t *testing.T) {
 	e := newTestEnv(t)
 	id := uuid.NewString()
 	cases := []struct {
@@ -19,27 +19,18 @@ func TestCourseEndpointsNeedSession(t *testing.T) {
 		path   string
 	}{
 		{"create course", http.MethodPost, "/study/courses"},
-		{"list courses", http.MethodGet, "/study/courses"},
-		{"list similar courses", http.MethodGet, "/study/courses/similar?facultyId=" + id + "&name=Analiza"},
-		{"get course", http.MethodGet, "/study/courses/" + id},
 		{"update course", http.MethodPatch, "/study/courses/" + id},
 		{"delete course", http.MethodDelete, "/study/courses/" + id},
 		{"rate course", http.MethodPut, "/study/courses/" + id + "/rating"},
 		{"delete course rating", http.MethodDelete, "/study/courses/" + id + "/rating"},
 		{"add file", http.MethodPost, "/study/courses/" + id + "/files"},
-		{"list course files", http.MethodGet, "/study/courses/" + id + "/files"},
-		{"search files", http.MethodGet, "/study/files"},
 		{"get file", http.MethodGet, "/study/files/" + id},
 		{"delete file", http.MethodDelete, "/study/files/" + id},
 		{"add comment", http.MethodPost, "/study/courses/" + id + "/comments"},
-		{"list comments", http.MethodGet, "/study/courses/" + id + "/comments"},
 		{"delete comment", http.MethodDelete, "/study/comments/" + id},
-		{"list professors", http.MethodGet, "/study/professors"},
-		{"get professor", http.MethodGet, "/study/professors/" + id},
 		{"rate professor", http.MethodPut, "/study/professors/" + id + "/rating"},
 		{"delete professor rating", http.MethodDelete, "/study/professors/" + id + "/rating"},
 		{"review professor", http.MethodPut, "/study/professors/" + id + "/review"},
-		{"list professor reviews", http.MethodGet, "/study/professors/" + id + "/reviews"},
 		{"delete professor review", http.MethodDelete, "/study/professors/" + id + "/review"},
 	}
 	for _, tc := range cases {

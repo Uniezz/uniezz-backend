@@ -39,9 +39,9 @@ type fileFields struct {
 }
 
 type fileFilter struct {
-	ViewerID     uuid.UUID
+	ViewerID     *uuid.UUID
 	CourseID     uuid.UUID
-	AuthorID     uuid.UUID
+	AuthorID     *uuid.UUID
 	Words        []string
 	UniversityID string
 	FacultyID    uuid.UUID
@@ -113,8 +113,8 @@ func (r *fileRepository) list(ctx context.Context, f fileFilter) ([]fileRow, err
 	if f.CourseID != uuid.Nil {
 		where = append(where, "f.course_id = "+arg(f.CourseID))
 	}
-	if f.AuthorID != uuid.Nil {
-		where = append(where, "f.author_id = "+arg(f.AuthorID))
+	if f.AuthorID != nil {
+		where = append(where, "f.author_id = "+arg(*f.AuthorID))
 	}
 	for _, word := range f.Words {
 		pattern := database.SearchPattern(arg(word))

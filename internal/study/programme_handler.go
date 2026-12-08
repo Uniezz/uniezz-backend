@@ -38,21 +38,17 @@ type listProgrammesOutput struct {
 	}
 }
 
-var listProgrammesOperation = auth.Authenticated(huma.Operation{
+var listProgrammesOperation = auth.Optional(huma.Operation{
 	OperationID: "listProgrammes",
 	Method:      http.MethodGet,
 	Path:        "/study/programmes",
 	Summary:     "List the study programmes of a university",
-	Description: "Programmes (kierunki) that the university runs or is closing, as listed in POL-on, ordered by name. The list is refreshed monthly; a programme POL-on no longer lists drops out.",
+	Description: "Programmes (kierunki) that the university runs or is closing, as listed in POL-on, ordered by name. The list is refreshed monthly; a programme POL-on no longer lists drops out. Open to guests without a session.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusBadRequest},
 })
 
 func (h *programmeHandler) listProgrammes(ctx context.Context, in *listProgrammesInput) (*listProgrammesOutput, error) {
-	if _, ok := auth.UserIDFrom(ctx); !ok {
-		return nil, httpapi.Unauthorized()
-	}
-
 	items, next, err := h.study.listProgrammes(ctx, programmeQuery{
 		UniversityID: in.UniversityID,
 		FacultyID:    in.FacultyID,

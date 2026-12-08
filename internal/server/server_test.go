@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -64,7 +65,21 @@ var publicOutsideAuth = map[string]bool{
 	"GET /profiles/count": true,
 }
 
-func TestModules_OnlyAuthRoutesArePublic(t *testing.T) {
+var guestOperations = map[string]bool{
+	"GET /faq":                           true,
+	"GET /study/programmes":              true,
+	"GET /study/courses":                 true,
+	"GET /study/courses/similar":         true,
+	"GET /study/courses/{id}":            true,
+	"GET /study/courses/{id}/comments":   true,
+	"GET /study/courses/{id}/files":      true,
+	"GET /study/files":                   true,
+	"GET /study/professors":              true,
+	"GET /study/professors/{id}":         true,
+	"GET /study/professors/{id}/reviews": true,
+}
+
+func TestModules_OnlyListedRoutesSkipTheSession(t *testing.T) {
 	_, api := humatest.New(t, httpapi.NewConfig(&config.Config{}))
 	Modules{}.Register(api)
 
@@ -73,12 +88,43 @@ func TestModules_OnlyAuthRoutesArePublic(t *testing.T) {
 			if op == nil {
 				continue
 			}
+			key := op.Method + " " + path
 			adminWrite := strings.HasPrefix(path, "/auth/universities") && op.Method != http.MethodGet
 			public := strings.HasPrefix(path, "/auth/") && !strings.HasPrefix(path, "/auth/invites/") && !adminWrite
-			public = public || publicOutsideAuth[op.Method+" "+path]
-			if hasBearer := len(op.Security) > 0; hasBearer == public {
-				t.Errorf("%s %s: public=%v but security=%v", op.Method, path, public, op.Security)
+			public = public || publicOutsideAuth[key]
+
+			optional := slices.ContainsFunc(op.Security, func(req map[string][]string) bool { return len(req) == 0 })
+			switch {
+			case public && len(op.Security) > 0:
+				t.Errorf("%s: expected no security, got %v", key, op.Security)
+			case !public && len(op.Security) == 0:
+				t.Errorf("%s: expected a session, got no security", key)
+			case optional != guestOperations[key]:
+				t.Errorf("%s: guest list says %v, but optional session is %v", key, guestOperations[key], optional)
 			}
 		}
 	}
+
+	for key := range guestOperations {
+		method, path, _ := strings.Cut(key, " ")
+		if item := api.OpenAPI().Paths[path]; item == nil || operationFor(item, method) == nil {
+			t.Errorf("%s is in the guest list but not registered", key)
+		}
+	}
+}
+
+func operationFor(item *huma.PathItem, method string) *huma.Operation {
+	switch method {
+	case http.MethodGet:
+		return item.Get
+	case http.MethodPost:
+		return item.Post
+	case http.MethodPut:
+		return item.Put
+	case http.MethodPatch:
+		return item.Patch
+	case http.MethodDelete:
+		return item.Delete
+	}
+	return nil
 }

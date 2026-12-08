@@ -21,7 +21,7 @@ type Professor struct {
 	UniversityID  string    `json:"universityId" example:"umcs"`
 	RatingAverage float64   `json:"ratingAverage" doc:"Average student rating from 1 to 5, 0 when nobody rated yet" example:"4.5"`
 	RatingCount   int       `json:"ratingCount" example:"12"`
-	MyRating      *int      `json:"myRating" nullable:"true" minimum:"1" maximum:"5" doc:"The signed-in student's rating, null when they have not rated the professor" example:"5"`
+	MyRating      *int      `json:"myRating" nullable:"true" minimum:"1" maximum:"5" doc:"The signed-in student's rating, null for guests and when they have not rated the professor" example:"5"`
 }
 
 type listProfessorsInput struct {
@@ -37,21 +37,18 @@ type listProfessorsOutput struct {
 	}
 }
 
-var listProfessorsOperation = auth.Authenticated(huma.Operation{
+var listProfessorsOperation = auth.Optional(huma.Operation{
 	OperationID: "listProfessors",
 	Method:      http.MethodGet,
 	Path:        "/study/professors",
 	Summary:     "List professors",
-	Description: "Current staff of the universities Uniezz serves, as listed in POL-on, ordered by name. The list is refreshed monthly; ratings stay.",
+	Description: "Current staff of the universities Uniezz serves, as listed in POL-on, ordered by name. The list is refreshed monthly; ratings stay. Open to guests without a session.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusBadRequest},
 })
 
 func (h *professorHandler) listProfessors(ctx context.Context, in *listProfessorsInput) (*listProfessorsOutput, error) {
-	viewerID, ok := auth.UserIDFrom(ctx)
-	if !ok {
-		return nil, httpapi.Unauthorized()
-	}
+	viewerID := auth.ViewerIDFrom(ctx)
 
 	items, next, err := h.study.listProfessors(ctx, professorQuery{
 		ViewerID:     viewerID,
@@ -77,21 +74,18 @@ type getProfessorOutput struct {
 	Body Professor
 }
 
-var getProfessorOperation = auth.Authenticated(huma.Operation{
+var getProfessorOperation = auth.Optional(huma.Operation{
 	OperationID: "getProfessor",
 	Method:      http.MethodGet,
 	Path:        "/study/professors/{id}",
 	Summary:     "Get a professor",
-	Description: "A professor who left the POL-on list is not found.",
+	Description: "A professor who left the POL-on list is not found. Open to guests without a session.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusNotFound},
 })
 
 func (h *professorHandler) getProfessor(ctx context.Context, in *getProfessorInput) (*getProfessorOutput, error) {
-	viewerID, ok := auth.UserIDFrom(ctx)
-	if !ok {
-		return nil, httpapi.Unauthorized()
-	}
+	viewerID := auth.ViewerIDFrom(ctx)
 
 	professor, err := h.study.getProfessor(ctx, viewerID, in.ID)
 	if err != nil {

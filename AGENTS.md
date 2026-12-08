@@ -67,7 +67,7 @@ Export only `Module`, `New`, sentinel errors, response types, enum types and the
   	return nil, httpapi.Unauthorized()
   }
   ```
-  Name it `viewerID` when the operation reads other students' data. A role-gated handler whose logic does not use the caller skips this read.
+  Name it `viewerID` when the operation reads other students' data. A role-gated handler whose logic does not use the caller skips this read. A handler behind `auth.Optional` reads `viewerID := auth.ViewerIDFrom(ctx)` instead, which is nil for a guest.
 - Copy the input fields into a `<x>Change` or `<x>Query` and call one method on `Module`, even when that method only passes through to a repository. A handler never touches a repository field, never parses or validates, and never builds a status code.
 - Map every error with `return nil, errorResponses.Error(err)`.
 - Fill list outputs with `out := &xOutput{}`, then `out.Body.Items = …`.
@@ -105,7 +105,7 @@ Export only `Module`, `New`, sentinel errors, response types, enum types and the
 
 ## HTTP API
 
-- Every operation is a literal `var xOperation = auth.Authenticated(huma.Operation{…})` (drop `auth.Authenticated` only for public operations). An operation for some roles only uses `auth.Authorized(huma.Operation{…}, auth.RoleModerator, auth.RoleAdmin)` instead. Set its fields in this order: `OperationID`, `Method`, `Path`, `Summary`, `Description`, `Tags`, `DefaultStatus`, `Errors`.
+- Every operation is a literal `var xOperation = auth.Authenticated(huma.Operation{…})` (drop `auth.Authenticated` only for public operations). An operation for some roles only uses `auth.Authorized(huma.Operation{…}, auth.RoleModerator, auth.RoleAdmin)` instead. A read that guests may call uses `auth.Optional(huma.Operation{…})`. Set its fields in this order: `OperationID`, `Method`, `Path`, `Summary`, `Description`, `Tags`, `DefaultStatus`, `Errors`.
 - `OperationID` is camelCase, starts with a verb, and uses `My` for the caller's own resource (`getMyProfile`, `deleteMyAvatar`).
 - Methods: `POST` creates, `PUT` replaces every field or sets an idempotent toggle, `PATCH` updates the fields present, and `DELETE` removes or unsets. A toggle is `PUT` and `DELETE` on the same path. Paths use plural nouns, `/<resource>/me` for the caller's own data, and `{id}` as the path parameter (`ID uuid.UUID \`path:"id" format:"uuid"\``).
 - Every writable resource has a `GET`, and its `PATCH` returns the updated resource.
@@ -113,7 +113,8 @@ Export only `Module`, `New`, sentinel errors, response types, enum types and the
 - `Tags` is the module name in lowercase, and the first path segment matches it.
 - A create sets `DefaultStatus: http.StatusCreated`. An operation without a body sets `DefaultStatus: http.StatusNoContent`, returns `(*struct{}, error)` and ends with `return nil, nil`.
 - Roles are checked only at the operation, never in logic: the guard answers 403 `forbidden` before the input is parsed, and the spec lists the roles as scopes of the bearer security. Rules about one resource (its owner, `blocked_pairs`) stay in logic and in the repository's `WHERE`.
-- `Errors` lists every 4xx status the operation can return, except 401, which `auth.Authenticated` adds, and 403 `forbidden`, which `auth.Authorized` adds.
+- `auth.Optional` is for reads only, and every such operation is named in `guestOperations` in `internal/server/server_test.go`. Without an `Authorization` header the request runs as a guest; with an invalid one it is 401, never a guest. Past the handler the viewer is a `*uuid.UUID`, and every place that uses it decides what nil means: viewer fields are null or false, a "mine" filter returns nothing, and a guest never gets an author or a download link. Never stand in `uuid.Nil` for a guest. Its `Description` says guests may call it and what they get.
+- `Errors` lists every 4xx status the operation can return, except 401, which `auth.Authenticated` and `auth.Optional` add, and 403 `forbidden`, which `auth.Authorized` adds.
 - JSON names are camelCase and mean the same thing in every response (`universityId`, `avatarUrl`).
 - Field tags:
   - every `uuid.UUID` gets `format:"uuid"`;

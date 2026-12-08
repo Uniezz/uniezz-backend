@@ -11,7 +11,7 @@ import (
 )
 
 type professorQuery struct {
-	ViewerID     uuid.UUID
+	ViewerID     *uuid.UUID
 	UniversityID string
 	Search       string
 	Cursor       string
@@ -52,7 +52,7 @@ func (m Module) listProfessors(ctx context.Context, q professorQuery) ([]Profess
 	return professors, next, nil
 }
 
-func (m Module) getProfessor(ctx context.Context, viewerID, id uuid.UUID) (*Professor, error) {
+func (m Module) getProfessor(ctx context.Context, viewerID *uuid.UUID, id uuid.UUID) (*Professor, error) {
 	row, err := m.professors.get(ctx, viewerID, id)
 	if err != nil {
 		return nil, err
@@ -92,7 +92,7 @@ func (m Module) rateProfessor(ctx context.Context, userID, id uuid.UUID, rating 
 	if err != nil {
 		return nil, err
 	}
-	return m.getProfessor(ctx, userID, id)
+	return m.getProfessor(ctx, &userID, id)
 }
 
 func (m Module) removeProfessorRating(ctx context.Context, userID, id uuid.UUID) error {

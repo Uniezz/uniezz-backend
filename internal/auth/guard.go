@@ -30,6 +30,14 @@ func UserIDFrom(ctx context.Context) (uuid.UUID, bool) {
 	return p.userID, ok
 }
 
+func ViewerIDFrom(ctx context.Context) *uuid.UUID {
+	p, ok := ctx.Value(principalKey{}).(principal)
+	if !ok {
+		return nil
+	}
+	return &p.userID
+}
+
 func SessionIDFrom(ctx context.Context) (uuid.UUID, bool) {
 	p, ok := ctx.Value(principalKey{}).(principal)
 	return p.sessionID, ok
@@ -65,8 +73,13 @@ func (m Module) Guard(api huma.API) func(huma.Context, func(huma.Context)) {
 			next(ctx)
 			return
 		}
+		header := ctx.Header("Authorization")
+		if header == "" && sessionOptional(ctx.Operation()) {
+			next(ctx)
+			return
+		}
 
-		p, err := m.guard.authenticate(ctx.Context(), ctx.Header("Authorization"))
+		p, err := m.guard.authenticate(ctx.Context(), header)
 		if err != nil {
 			status, _ := errorResponses.Lookup(err)
 			_ = huma.WriteErr(api, ctx, status, "authenticate session", err)
@@ -92,6 +105,10 @@ func bearerRoles(op *huma.Operation) ([]string, bool) {
 		}
 	}
 	return nil, false
+}
+
+func sessionOptional(op *huma.Operation) bool {
+	return slices.ContainsFunc(op.Security, func(req map[string][]string) bool { return len(req) == 0 })
 }
 
 func (g *guard) authenticate(ctx context.Context, header string) (principal, error) {
@@ -126,6 +143,14 @@ func Authenticated(op huma.Operation) huma.Operation {
 	if !slices.Contains(op.Errors, http.StatusUnauthorized) {
 		op.Errors = append(slices.Clone(op.Errors), http.StatusUnauthorized)
 	}
+	return op
+}
+
+var optionalBearerSecurity = []map[string][]string{{}, {httpapi.BearerAuth: {}}}
+
+func Optional(op huma.Operation) huma.Operation {
+	op = Authenticated(op)
+	op.Security = optionalBearerSecurity
 	return op
 }
 

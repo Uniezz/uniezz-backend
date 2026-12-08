@@ -32,8 +32,8 @@ func TestListProgrammes(t *testing.T) {
 		return decode[itemPage[CatalogueProgramme]](t, e.api.Get("/study/programmes?universityId="+e.university+query, viewer.bearer), http.StatusOK)
 	}
 
-	t.Run("requires a session", func(t *testing.T) {
-		expectError(t, e.api.Get("/study/programmes?universityId="+e.university), http.StatusUnauthorized, "unauthorized")
+	t.Run("guests may list programmes without a session", func(t *testing.T) {
+		decode[itemPage[CatalogueProgramme]](t, e.api.Get("/study/programmes?universityId="+e.university), http.StatusOK)
 	})
 
 	t.Run("lists active programmes of the university by name with their faculty", func(t *testing.T) {

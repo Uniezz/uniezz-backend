@@ -797,10 +797,10 @@ components:
           format: uuid
           type: string
         isMine:
-          description: True when the signed-in student created the course and may edit it
+          description: True when the signed-in student created the course and may edit it; false for guests
           type: boolean
         myRating:
-          description: The signed-in student's rating, null when they have not rated the course
+          description: The signed-in student's rating, null for guests and when they have not rated the course
           examples:
             - 4
           format: int64
@@ -858,7 +858,7 @@ components:
           format: uuid
           type: string
         isMine:
-          description: True when the signed-in student wrote the comment and may delete it
+          description: True when the signed-in student wrote the comment and may delete it; false for guests
           type: boolean
       required:
         - id
@@ -896,6 +896,49 @@ components:
         url:
           description: Short-lived link to the PDF or image
           type: string
+      required:
+        - id
+        - courseId
+        - authorId
+        - title
+        - type
+        - url
+        - createdAt
+      type: object
+    CourseFileSummary:
+      additionalProperties: false
+      properties:
+        authorId:
+          description: Null for guests
+          format: uuid
+          type:
+            - string
+            - "null"
+        courseId:
+          format: uuid
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        title:
+          examples:
+            - Midterm 2024, group A
+          type: string
+        type:
+          enum:
+            - exam
+            - colloquium
+            - lab
+            - notes
+          type: string
+        url:
+          description: Short-lived link to the PDF or image; null for guests, who must sign in to download
+          type:
+            - string
+            - "null"
       required:
         - id
         - courseId
@@ -2120,7 +2163,7 @@ components:
       properties:
         items:
           items:
-            $ref: "#/components/schemas/CourseFile"
+            $ref: "#/components/schemas/CourseFileSummary"
           type:
             - array
             - "null"
@@ -3214,7 +3257,7 @@ components:
           format: uuid
           type: string
         myRating:
-          description: The signed-in student's rating, null when they have not rated the professor
+          description: The signed-in student's rating, null for guests and when they have not rated the professor
           examples:
             - 5
           format: int64
@@ -3265,7 +3308,7 @@ components:
           format: uuid
           type: string
         isMine:
-          description: True when the signed-in student wrote the review and may change or delete it
+          description: True when the signed-in student wrote the review and may change or delete it; false for guests
           type: boolean
         professorId:
           format: uuid
@@ -4315,7 +4358,7 @@ components:
       properties:
         items:
           items:
-            $ref: "#/components/schemas/CourseFile"
+            $ref: "#/components/schemas/CourseFileSummary"
           type:
             - array
             - "null"
@@ -8377,7 +8420,7 @@ paths:
         - connections
   /faq:
     get:
-      description: Published entries and the caller's own proposals still waiting for a moderator, newest first, in the lang query language or else the caller's profile language (an entry published before translations existed comes in its original language). Other students' proposals and every rejected entry are never returned. An empty FAQ is an empty list.
+      description: Published entries and the caller's own proposals still waiting for a moderator, newest first, in the lang query language or else the caller's profile language (an entry published before translations existed comes in its original language). Other students' proposals and every rejected entry are never returned. Guests may call it without a session and get published entries only, in pl unless lang is set.
       operationId: listFaqEntries
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -8399,12 +8442,12 @@ paths:
             maximum: 50
             minimum: 1
             type: integer
-        - description: Language to read the entries in; defaults to the caller's profile language
+        - description: Language to read the entries in; defaults to the caller's profile language, or pl for guests
           explode: false
           in: query
           name: lang
           schema:
-            description: Language to read the entries in; defaults to the caller's profile language
+            description: Language to read the entries in; defaults to the caller's profile language, or pl for guests
             enum:
               - en
               - pl
@@ -8456,6 +8499,7 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
+        - {}
         - bearer: []
       summary: List published FAQ entries and the caller's pending proposals
       tags:
@@ -13131,7 +13175,7 @@ paths:
         - study
   /study/courses:
     get:
-      description: "Newest first. Filters combine: a course must match every filter that is set."
+      description: "Newest first. Filters combine: a course must match every filter that is set. Open to guests without a session."
       operationId: listCourses
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -13211,6 +13255,7 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
+        - {}
         - bearer: []
       summary: List courses
       tags:
@@ -13274,7 +13319,7 @@ paths:
         - study
   /study/courses/similar:
     get:
-      description: "Up to 5 courses, most similar first, ignoring case, accents and small typos. Not paginated by design: it suggests existing courses before a student creates a new one."
+      description: "Up to 5 courses, most similar first, ignoring case, accents and small typos. Not paginated by design: it suggests existing courses before a student creates a new one. Open to guests without a session."
       operationId: listSimilarCourses
       parameters:
         - explode: false
@@ -13328,6 +13373,7 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
+        - {}
         - bearer: []
       summary: List courses of a faculty whose names are similar to a given name
       tags:
@@ -13370,7 +13416,7 @@ paths:
       tags:
         - study
     get:
-      description: Returns the course with its average rating.
+      description: Returns the course with its average rating. Open to guests without a session.
       operationId: getCourse
       parameters:
         - in: path
@@ -13411,6 +13457,7 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
+        - {}
         - bearer: []
       summary: Get a course
       tags:
@@ -13475,7 +13522,7 @@ paths:
         - study
   /study/courses/{id}/comments:
     get:
-      description: Oldest first. Comments of blocked students are left out.
+      description: Oldest first. Comments of blocked students are left out. Open to guests without a session.
       operationId: listCourseComments
       parameters:
         - in: path
@@ -13541,6 +13588,7 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
+        - {}
         - bearer: []
       summary: List the comments on a course
       tags:
@@ -13611,7 +13659,7 @@ paths:
         - study
   /study/courses/{id}/files:
     get:
-      description: Newest first. Files of blocked students are left out.
+      description: Newest first. Files of blocked students are left out. Open to guests without a session, who get no author or download link.
       operationId: listCourseFiles
       parameters:
         - in: path
@@ -13677,6 +13725,7 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
+        - {}
         - bearer: []
       summary: List the files of a course
       tags:
@@ -13842,7 +13891,7 @@ paths:
         - study
   /study/files:
     get:
-      description: Newest first. Filters combine and apply to the course of the file. Files of blocked students are left out.
+      description: Newest first. Filters combine and apply to the course of the file. Files of blocked students are left out. Guests may call it without a session; they get no author or link, and mine=true gives them an empty list.
       operationId: searchFiles
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -13929,6 +13978,7 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
+        - {}
         - bearer: []
       summary: Search files of all courses
       tags:
@@ -14018,7 +14068,7 @@ paths:
         - study
   /study/professors:
     get:
-      description: Current staff of the universities Uniezz serves, as listed in POL-on, ordered by name. The list is refreshed monthly; ratings stay.
+      description: Current staff of the universities Uniezz serves, as listed in POL-on, ordered by name. The list is refreshed monthly; ratings stay. Open to guests without a session.
       operationId: listProfessors
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -14090,13 +14140,14 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
+        - {}
         - bearer: []
       summary: List professors
       tags:
         - study
   /study/professors/{id}:
     get:
-      description: A professor who left the POL-on list is not found.
+      description: A professor who left the POL-on list is not found. Open to guests without a session.
       operationId: getProfessor
       parameters:
         - in: path
@@ -14137,6 +14188,7 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
+        - {}
         - bearer: []
       summary: Get a professor
       tags:
@@ -14339,7 +14391,7 @@ paths:
         - study
   /study/professors/{id}/reviews:
     get:
-      description: Newest first. Reviews of blocked students are left out.
+      description: Newest first. Reviews of blocked students are left out. Open to guests without a session.
       operationId: listProfessorReviews
       parameters:
         - in: path
@@ -14405,13 +14457,14 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
+        - {}
         - bearer: []
       summary: List the reviews of a professor
       tags:
         - study
   /study/programmes:
     get:
-      description: Programmes (kierunki) that the university runs or is closing, as listed in POL-on, ordered by name. The list is refreshed monthly; a programme POL-on no longer lists drops out.
+      description: Programmes (kierunki) that the university runs or is closing, as listed in POL-on, ordered by name. The list is refreshed monthly; a programme POL-on no longer lists drops out. Open to guests without a session.
       operationId: listProgrammes
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -14504,6 +14557,7 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
+        - {}
         - bearer: []
       summary: List the study programmes of a university
       tags:

@@ -23,7 +23,7 @@ type commentRow struct {
 }
 
 type commentFilter struct {
-	ViewerID uuid.UUID
+	ViewerID *uuid.UUID
 	CourseID uuid.UUID
 	After    *pageCursor
 	Limit    int

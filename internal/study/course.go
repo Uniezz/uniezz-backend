@@ -74,7 +74,7 @@ func (c courseEditChange) fields() (courseEditFields, error) {
 }
 
 type courseQuery struct {
-	ViewerID     uuid.UUID
+	ViewerID     *uuid.UUID
 	UniversityID string
 	FacultyID    uuid.UUID
 	Search       string
@@ -83,7 +83,7 @@ type courseQuery struct {
 }
 
 type similarCoursesQuery struct {
-	ViewerID  uuid.UUID
+	ViewerID  *uuid.UUID
 	FacultyID uuid.UUID
 	Name      string
 }
@@ -147,11 +147,11 @@ func (m Module) createCourse(ctx context.Context, authorID uuid.UUID, change cou
 	if err != nil {
 		return nil, err
 	}
-	course := toCourse(*row, authorID)
+	course := toCourse(*row, &authorID)
 	return &course, nil
 }
 
-func (m Module) getCourse(ctx context.Context, viewerID, id uuid.UUID) (*Course, error) {
+func (m Module) getCourse(ctx context.Context, viewerID *uuid.UUID, id uuid.UUID) (*Course, error) {
 	row, err := m.courses.get(ctx, viewerID, id)
 	if err != nil {
 		return nil, err
@@ -207,7 +207,7 @@ func (m Module) updateCourse(ctx context.Context, userID, id uuid.UUID, change c
 	if err != nil {
 		return nil, err
 	}
-	course := toCourse(*row, userID)
+	course := toCourse(*row, &userID)
 	return &course, nil
 }
 
@@ -262,7 +262,7 @@ func (m Module) rateCourse(ctx context.Context, userID, id uuid.UUID, rating int
 	if err != nil {
 		return nil, err
 	}
-	return m.getCourse(ctx, userID, id)
+	return m.getCourse(ctx, &userID, id)
 }
 
 func (m Module) removeCourseRating(ctx context.Context, userID, id uuid.UUID) error {
@@ -284,7 +284,7 @@ func validDifficulty(difficulty int) bool {
 	return difficulty >= minDifficulty && difficulty <= maxDifficulty
 }
 
-func toCourse(row courseRow, viewerID uuid.UUID) Course {
+func toCourse(row courseRow, viewerID *uuid.UUID) Course {
 	return Course{
 		ID:            row.ID,
 		Name:          row.Name,
@@ -295,7 +295,7 @@ func toCourse(row courseRow, viewerID uuid.UUID) Course {
 		Faculty:       row.Faculty,
 		RatingAverage: ratingAverage(row.RatingSum, row.RatingCount),
 		RatingCount:   row.RatingCount,
-		IsMine:        row.AuthorID != nil && *row.AuthorID == viewerID,
+		IsMine:        row.AuthorID != nil && viewerID != nil && *row.AuthorID == *viewerID,
 		MyRating:      row.MyRating,
 	}
 }

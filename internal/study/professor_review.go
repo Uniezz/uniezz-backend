@@ -13,7 +13,7 @@ type professorReviewChange struct {
 }
 
 type professorReviewQuery struct {
-	ViewerID    uuid.UUID
+	ViewerID    *uuid.UUID
 	ProfessorID uuid.UUID
 	Cursor      string
 	Limit       int
@@ -47,7 +47,7 @@ func (m Module) reviewProfessor(ctx context.Context, userID uuid.UUID, change pr
 	if err != nil {
 		return nil, err
 	}
-	review := toProfessorReview(*row, userID)
+	review := toProfessorReview(*row, &userID)
 	return &review, nil
 }
 
@@ -80,12 +80,12 @@ func (m Module) deleteProfessorReview(ctx context.Context, userID, professorID u
 	return m.reviews.delete(ctx, professorID, userID)
 }
 
-func toProfessorReview(row professorReviewRow, viewerID uuid.UUID) ProfessorReview {
+func toProfessorReview(row professorReviewRow, viewerID *uuid.UUID) ProfessorReview {
 	return ProfessorReview{
 		ID:          row.ID,
 		ProfessorID: row.ProfessorID,
 		Content:     row.Content,
-		IsMine:      row.AuthorID == viewerID,
+		IsMine:      viewerID != nil && row.AuthorID == *viewerID,
 		CreatedAt:   row.CreatedAt,
 		UpdatedAt:   row.UpdatedAt,
 	}
