@@ -20,7 +20,7 @@ func (m Module) Import(ctx context.Context, ownerUserID uuid.UUID, kind Kind, so
 		return uuid.Nil, fmt.Errorf("%w: source URL must be https", ErrInvalidUpload)
 	}
 
-	contentType, body, err := m.download(ctx, sourceURL, rule.maxSize)
+	contentType, body, err := m.download(ctx, sourceURL, rule.maxSize())
 	if err != nil {
 		return uuid.Nil, err
 	}
