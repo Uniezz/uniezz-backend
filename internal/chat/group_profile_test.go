@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -283,6 +284,44 @@ func TestGroupProfile(t *testing.T) {
 			if got := e.mediaStatus(t, photo); got != want {
 				t.Errorf("photo %s = %s, want %s", photo, got, want)
 			}
+		}
+	})
+}
+
+func TestReportGroupTarget(t *testing.T) {
+	e := newTestEnv(t)
+
+	t.Run("a member reports a group with its name, description and photo, owned by its owner", func(t *testing.T) {
+		owner, b := e.friends(t)
+		group := e.group(t, owner, "Group", b)
+		photo := e.pendingGroupAvatar(t, owner)
+		decode[Conversation](t, e.api.Patch("/chat/conversations/"+group.ID.String(), owner.bearer,
+			map[string]any{"description": "About", "avatarMediaId": photo}), http.StatusOK)
+
+		ownerID, snapshot, err := e.module.ReportTarget(context.Background(), b.id, reportTargetGroup, group.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ownerID != owner.id {
+			t.Errorf("owner = %s, want %s", ownerID, owner.id)
+		}
+		description, _ := snapshot["description"].(*string)
+		avatarURL, _ := snapshot["avatarUrl"].(*string)
+		if description == nil || *description != "About" || avatarURL == nil {
+			t.Errorf("snapshot = %v", snapshot)
+		}
+	})
+
+	t.Run("a stranger or a direct conversation is not found", func(t *testing.T) {
+		owner, b := e.friends(t)
+		group := e.group(t, owner, "Group", b)
+		direct := e.direct(t, owner, b)
+
+		if _, _, err := e.module.ReportTarget(context.Background(), e.user(t).id, reportTargetGroup, group.ID); !errors.Is(err, ErrNotFound) {
+			t.Errorf("stranger: err = %v, want ErrNotFound", err)
+		}
+		if _, _, err := e.module.ReportTarget(context.Background(), owner.id, reportTargetGroup, direct.ID); !errors.Is(err, ErrNotFound) {
+			t.Errorf("direct: err = %v, want ErrNotFound", err)
 		}
 	})
 }

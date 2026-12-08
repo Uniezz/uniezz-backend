@@ -21,6 +21,7 @@ const (
 	targetCourseComment   = "course_comment"
 	targetProfessorReview = "professor_review"
 	targetDormReview      = "dorm_review"
+	targetGroup           = "group"
 	maxDetailsLength      = 1000
 )
 

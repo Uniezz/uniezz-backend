@@ -1328,6 +1328,7 @@ components:
           format: uuid
           type: string
         targetType:
+          description: group reports a group conversation the caller is a member of, with its name, description and photo
           enum:
             - post
             - comment
@@ -1339,6 +1340,7 @@ components:
             - course_comment
             - professor_review
             - dorm_review
+            - group
           type: string
       required:
         - targetType
@@ -4470,6 +4472,7 @@ components:
             - course_comment
             - professor_review
             - dorm_review
+            - group
       required:
         - targetAuthorId
         - snapshot
@@ -4732,6 +4735,7 @@ components:
             - course_comment
             - professor_review
             - dorm_review
+            - group
       required:
         - id
         - targetType
@@ -14457,7 +14461,7 @@ paths:
           description: Internal Server Error
       security:
         - bearer: []
-      summary: Report a post, comment, student, exam file, course or chat message
+      summary: Report a post, comment, student, exam file, course, chat message or group conversation
       tags:
         - moderation
   /rewards/challenges:
