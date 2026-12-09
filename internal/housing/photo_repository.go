@@ -172,3 +172,16 @@ func (r *photoRepository) countByStatus(ctx context.Context, status PhotoStatus)
 	}
 	return n, nil
 }
+
+func (r *photoRepository) sourceURLs(ctx context.Context, dormID uuid.UUID) ([]string, error) {
+	const query = `SELECT source_url FROM dorm_photos WHERE dorm_id = $1 AND source_url IS NOT NULL`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, dormID)
+	if err != nil {
+		return nil, fmt.Errorf("list dorm photo sources: %w", err)
+	}
+	urls, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("list dorm photo sources: %w", err)
+	}
+	return urls, nil
+}

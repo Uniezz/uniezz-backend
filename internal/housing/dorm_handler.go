@@ -185,3 +185,30 @@ func (h *dormHandler) replaceDorm(ctx context.Context, in *replaceDormInput) (*r
 	}
 	return &replaceDormOutput{Body: *dorm}, nil
 }
+
+type importDormFromGoogleInput struct {
+	ID uuid.UUID `path:"id" format:"uuid"`
+}
+
+var importDormFromGoogleOperation = auth.Authorized(huma.Operation{
+	OperationID:   "importDormFromGoogle",
+	Method:        http.MethodPost,
+	Path:          "/housing/dorms/{id}/google-import",
+	Summary:       "Import a dorm's Google Maps details again",
+	Description:   "Moderators and admins only. Runs the import of the dorm's Google Maps link again in the background: it fills only empty details, refreshes the Google rating and reviews, and adds new photos as pending. A dorm without a link is 409. Each import costs Apify credit, so use it sparingly.",
+	Tags:          []string{"housing"},
+	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusNotFound, http.StatusConflict},
+}, auth.RoleModerator, auth.RoleAdmin)
+
+func (h *dormHandler) importDormFromGoogle(ctx context.Context, in *importDormFromGoogleInput) (*struct{}, error) {
+	userID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	if err := h.housing.importFromGoogle(ctx, userID, in.ID); err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return nil, nil
+}

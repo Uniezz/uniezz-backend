@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/apify"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/media"
@@ -26,6 +27,7 @@ const (
 var (
 	_ mediaService = media.Module{}
 	_ announcer    = telegram.Thread{}
+	_ placeReader  = apify.Client{}
 	_ limiter      = (*ratelimit.Limiter)(nil)
 )
 
@@ -36,6 +38,12 @@ type mediaService interface {
 	Delete(ctx context.Context, mediaID uuid.UUID) error
 	URLOf(ctx context.Context, ref media.Ref) (string, error)
 	URLOrNil(ctx context.Context, ref *media.Ref) *string
+	Import(ctx context.Context, ownerUserID uuid.UUID, kind media.Kind, sourceURL string) (uuid.UUID, error)
+}
+
+type placeReader interface {
+	Enabled() bool
+	Place(ctx context.Context, mapsURL string) (apify.Place, error)
 }
 
 type announcer interface {
@@ -47,30 +55,37 @@ type limiter interface {
 }
 
 type Module struct {
-	tx         database.Transactor
-	dorms      *dormRepository
-	reviews    *reviewRepository
-	photos     *photoRepository
-	media      mediaService
-	moderators announcer
-	limiter    limiter
-	jobs       *jobs.Runner
+	tx            database.Transactor
+	dorms         *dormRepository
+	reviews       *reviewRepository
+	photos        *photoRepository
+	googleReviews *googleReviewRepository
+	media         mediaService
+	places        placeReader
+	moderators    announcer
+	limiter       limiter
+	jobs          *jobs.Runner
 }
 
-func New(pool *pgxpool.Pool, mediaModule mediaService, moderators announcer, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, mediaModule mediaService, places placeReader, moderators announcer, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
-		tx:         db,
-		dorms:      newDormRepository(db),
-		reviews:    newReviewRepository(db),
-		photos:     newPhotoRepository(db),
-		media:      mediaModule,
-		moderators: moderators,
-		limiter:    ratelimit.New(pool, "housing-create", createLimit, createWindow),
-		jobs:       runner,
+		tx:            db,
+		dorms:         newDormRepository(db),
+		reviews:       newReviewRepository(db),
+		photos:        newPhotoRepository(db),
+		googleReviews: newGoogleReviewRepository(db),
+		media:         mediaModule,
+		places:        places,
+		moderators:    moderators,
+		limiter:       ratelimit.New(pool, "housing-create", createLimit, createWindow),
+		jobs:          runner,
 	}
 
 	if err := jobs.Register(runner, m.announcePhotos, jobs.Options{Timeout: announcePhotosTimeout, MaxAttempts: announcePhotosAttempts}); err != nil {
+		return Module{}, fmt.Errorf("housing: %w", err)
+	}
+	if err := jobs.Register(runner, m.importGooglePlace, jobs.Options{Timeout: importGoogleTimeout, MaxAttempts: importGoogleAttempts}); err != nil {
 		return Module{}, fmt.Errorf("housing: %w", err)
 	}
 	return m, nil
@@ -80,11 +95,13 @@ func (m Module) Register(api huma.API) {
 	dorms := &dormHandler{housing: m}
 	reviews := &reviewHandler{housing: m}
 	photos := &photoHandler{housing: m}
+	googleReviews := &googleReviewHandler{housing: m}
 
 	huma.Register(api, listDormsOperation, dorms.listDorms)
 	huma.Register(api, getDormOperation, dorms.getDorm)
 	huma.Register(api, createDormOperation, dorms.createDorm)
 	huma.Register(api, replaceDormOperation, dorms.replaceDorm)
+	huma.Register(api, importDormFromGoogleOperation, dorms.importDormFromGoogle)
 	huma.Register(api, reviewDormOperation, reviews.reviewDorm)
 	huma.Register(api, listDormReviewsOperation, reviews.listDormReviews)
 	huma.Register(api, deleteMyDormReviewOperation, reviews.deleteMyDormReview)
@@ -94,4 +111,6 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, listPendingDormPhotosOperation, photos.listPendingDormPhotos)
 	huma.Register(api, approveDormPhotoOperation, photos.approveDormPhoto)
 	huma.Register(api, deleteDormPhotoOperation, photos.deleteDormPhoto)
+	huma.Register(api, listDormGoogleReviewsOperation, googleReviews.listDormGoogleReviews)
+	huma.Register(api, deleteGoogleReviewOperation, googleReviews.deleteGoogleReview)
 }

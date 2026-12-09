@@ -49,6 +49,15 @@ type dormFields struct {
 	GoogleMapsURL   *string
 }
 
+type googleFields struct {
+	PlaceID     string
+	Address     *string
+	Latitude    *float64
+	Longitude   *float64
+	Rating      *float64
+	ReviewCount int
+}
+
 type dormFilter struct {
 	ViewerID     *uuid.UUID
 	UniversityID string
@@ -207,6 +216,27 @@ func (r *dormRepository) replace(ctx context.Context, id uuid.UUID, f dormFields
 		return false, fmt.Errorf("replace dorm: %w", err)
 	}
 	return changed, nil
+}
+
+// fillFromGoogle sets only the details a moderator left empty, and refreshes
+// the Google rating. It changes nothing when the dorm got another link since
+// the import started.
+func (r *dormRepository) fillFromGoogle(ctx context.Context, id uuid.UUID, mapsURL string, f googleFields) (bool, error) {
+	const query = `
+		UPDATE dorms SET
+			address = COALESCE(address, $3),
+			latitude = CASE WHEN latitude IS NULL THEN $4 ELSE latitude END,
+			longitude = CASE WHEN latitude IS NULL THEN $5 ELSE longitude END,
+			google_place_id = $6,
+			google_rating = $7,
+			google_review_count = $8,
+			google_imported_at = NOW()
+		WHERE id = $1 AND google_maps_url = $2`
+	tag, err := r.db.Conn(ctx).Exec(ctx, query, id, mapsURL, f.Address, f.Latitude, f.Longitude, f.PlaceID, f.Rating, f.ReviewCount)
+	if err != nil {
+		return false, fmt.Errorf("fill dorm from google: %w", err)
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 func (r *dormRepository) lock(ctx context.Context, id uuid.UUID) error {

@@ -135,7 +135,13 @@ func (m Module) createDorm(ctx context.Context, userID uuid.UUID, change dormCha
 		if id, err = m.dorms.create(ctx, fields); err != nil {
 			return err
 		}
-		return m.dorms.replaceUniversities(ctx, id, fields.UniversityIDs)
+		if err := m.dorms.replaceUniversities(ctx, id, fields.UniversityIDs); err != nil {
+			return err
+		}
+		if fields.GoogleMapsURL == nil {
+			return nil
+		}
+		return m.jobs.Enqueue(ctx, ImportGooglePlaceArgs{DormID: id, ActorID: userID})
 	})
 	if err != nil {
 		return nil, err
@@ -153,15 +159,41 @@ func (m Module) replaceDorm(ctx context.Context, userID, id uuid.UUID, change do
 		if err := m.checkUniversities(ctx, fields.UniversityIDs); err != nil {
 			return err
 		}
-		if _, err := m.dorms.replace(ctx, id, fields); err != nil {
+		linkChanged, err := m.dorms.replace(ctx, id, fields)
+		if err != nil {
 			return err
 		}
-		return m.dorms.replaceUniversities(ctx, id, fields.UniversityIDs)
+		if err := m.dorms.replaceUniversities(ctx, id, fields.UniversityIDs); err != nil {
+			return err
+		}
+		if !linkChanged {
+			return nil
+		}
+		if err := m.googleReviews.deleteByDorm(ctx, id); err != nil {
+			return err
+		}
+		if fields.GoogleMapsURL == nil {
+			return nil
+		}
+		return m.jobs.Enqueue(ctx, ImportGooglePlaceArgs{DormID: id, ActorID: userID})
 	})
 	if err != nil {
 		return nil, err
 	}
 	return m.getDorm(ctx, &userID, id)
+}
+
+func (m Module) importFromGoogle(ctx context.Context, userID, id uuid.UUID) error {
+	return m.tx.WithTx(ctx, func(ctx context.Context) error {
+		row, err := m.dorms.get(ctx, nil, id)
+		if err != nil {
+			return err
+		}
+		if row.GoogleMapsURL == nil {
+			return ErrNoMapsURL
+		}
+		return m.jobs.Enqueue(ctx, ImportGooglePlaceArgs{DormID: id, ActorID: userID})
+	})
 }
 
 func (m Module) checkUniversities(ctx context.Context, ids []string) error {

@@ -2137,6 +2137,37 @@ components:
         - totalUnread
         - unreadConversations
       type: object
+    GoogleReview:
+      additionalProperties: false
+      properties:
+        content:
+          examples:
+            - Clean rooms and a friendly reception.
+          type: string
+        dormId:
+          format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        publishedAt:
+          description: When the review was published on Google Maps
+          format: date-time
+          type: string
+        rating:
+          examples:
+            - 4
+          format: int64
+          maximum: 5
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - dormId
+        - rating
+        - content
+        - publishedAt
+      type: object
     GroupRequest:
       additionalProperties: false
       properties:
@@ -2526,6 +2557,24 @@ components:
         items:
           items:
             $ref: "#/components/schemas/Course"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
+    ListDormGoogleReviewsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/GoogleReview"
           type:
             - array
             - "null"
@@ -10821,6 +10870,136 @@ paths:
       summary: Replace the details of a dorm
       tags:
         - housing
+  /housing/dorms/{id}/google-import:
+    post:
+      description: "Moderators and admins only. Runs the import of the dorm's Google Maps link again in the background: it fills only empty details, refreshes the Google rating and reviews, and adds new photos as pending. A dorm without a link is 409. Each import costs Apify credit, so use it sparingly."
+      operationId: importDormFromGoogle
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: Import a dorm's Google Maps details again
+      tags:
+        - housing
+  /housing/dorms/{id}/google-reviews:
+    get:
+      description: Up to the 30 newest Google Maps reviews with text, newest first, imported from the dorm's Google Maps link without their authors. Kept apart from student reviews. Open to guests without a session.
+      operationId: listDormGoogleReviews
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListDormGoogleReviewsOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - {}
+        - bearer: []
+      summary: List the Google Maps reviews of a dorm
+      tags:
+        - housing
   /housing/dorms/{id}/photos:
     get:
       description: Approved photos only, newest first; the first one is the dorm's cover. Open to guests without a session.
@@ -11197,6 +11376,51 @@ paths:
         - {}
         - bearer: []
       summary: List the student reviews of a dorm
+      tags:
+        - housing
+  /housing/google-reviews/{id}:
+    delete:
+      description: Moderators and admins only. The review stays hidden, also after later imports of the dorm. A review that is already gone is left as it is and the call still succeeds.
+      operationId: deleteGoogleReview
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: Delete an imported Google Maps review
       tags:
         - housing
   /housing/photos/pending:

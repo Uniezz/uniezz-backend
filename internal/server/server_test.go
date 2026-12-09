@@ -66,21 +66,22 @@ var publicOutsideAuth = map[string]bool{
 }
 
 var guestOperations = map[string]bool{
-	"GET /faq":                           true,
-	"GET /housing/dorms":                 true,
-	"GET /housing/dorms/{id}":            true,
-	"GET /housing/dorms/{id}/reviews":    true,
-	"GET /housing/dorms/{id}/photos":     true,
-	"GET /study/programmes":              true,
-	"GET /study/courses":                 true,
-	"GET /study/courses/similar":         true,
-	"GET /study/courses/{id}":            true,
-	"GET /study/courses/{id}/comments":   true,
-	"GET /study/courses/{id}/files":      true,
-	"GET /study/files":                   true,
-	"GET /study/professors":              true,
-	"GET /study/professors/{id}":         true,
-	"GET /study/professors/{id}/reviews": true,
+	"GET /faq":                               true,
+	"GET /housing/dorms":                     true,
+	"GET /housing/dorms/{id}":                true,
+	"GET /housing/dorms/{id}/reviews":        true,
+	"GET /housing/dorms/{id}/photos":         true,
+	"GET /housing/dorms/{id}/google-reviews": true,
+	"GET /study/programmes":                  true,
+	"GET /study/courses":                     true,
+	"GET /study/courses/similar":             true,
+	"GET /study/courses/{id}":                true,
+	"GET /study/courses/{id}/comments":       true,
+	"GET /study/courses/{id}/files":          true,
+	"GET /study/files":                       true,
+	"GET /study/professors":                  true,
+	"GET /study/professors/{id}":             true,
+	"GET /study/professors/{id}/reviews":     true,
 }
 
 func TestModules_OnlyListedRoutesSkipTheSession(t *testing.T) {

@@ -12,17 +12,20 @@ import (
 )
 
 const (
-	minNameLength        = 3
-	maxNameLength        = 150
-	maxAddressLength     = 300
-	maxDescriptionLength = 5000
-	maxReviewLength      = 1000
-	minRating            = 1
-	maxRating            = 5
-	maxMapsURLLength     = 500
-	maxUniversities      = 10
-	maxPricePLN          = 100000
-	dateLayout           = time.DateOnly
+	minNameLength           = 3
+	maxNameLength           = 150
+	maxAddressLength        = 300
+	maxDescriptionLength    = 5000
+	maxReviewLength         = 1000
+	minRating               = 1
+	maxRating               = 5
+	maxMapsURLLength        = 500
+	maxGoogleReviewChars    = 4000
+	maxGoogleReviewIDLength = 500
+	maxSourceURLLength      = 2000
+	maxUniversities         = 10
+	maxPricePLN             = 100000
+	dateLayout              = time.DateOnly
 )
 
 var mapsShortHosts = []string{"maps.app.goo.gl", "goo.gl"}
@@ -80,6 +83,14 @@ func cleanReview(s string) (string, error) {
 		return "", fmt.Errorf("%w: %w", ErrContentNotAllowed, err)
 	}
 	return clean, nil
+}
+
+func cleanGoogleReview(s string) string {
+	clean := text.Plain(s, true)
+	if utf8.RuneCountInString(clean) <= maxGoogleReviewChars {
+		return clean
+	}
+	return string([]rune(clean)[:maxGoogleReviewChars])
 }
 
 func cleanMapsURL(s *string) (*string, error) {

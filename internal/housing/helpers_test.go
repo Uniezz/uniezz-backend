@@ -3,12 +3,14 @@ package housing
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/apify"
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/config"
 	"github.com/Uniezz/uniezz-backend/internal/database"
@@ -44,6 +46,7 @@ type testEnv struct {
 	api        humatest.TestAPI
 	module     Module
 	media      *fakeMedia
+	places     *fakePlaces
 	moderators *fakeAnnouncer
 	university string
 }
@@ -59,12 +62,13 @@ func newTestEnv(t *testing.T) *testEnv {
 	api.UseMiddleware(authModule.Guard(api))
 	fake := &fakeMedia{pool: pool}
 	moderators := &fakeAnnouncer{}
-	module, err := New(pool, fake, moderators, jobs.NewRunner(pool, 1, time.Hour))
+	places := &fakePlaces{enabled: true, places: map[string]apify.Place{}}
+	module, err := New(pool, fake, places, moderators, jobs.NewRunner(pool, 1, time.Hour))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
 	module.Register(api)
-	e := &testEnv{pool: pool, api: api, module: module, media: fake, moderators: moderators}
+	e := &testEnv{pool: pool, api: api, module: module, media: fake, places: places, moderators: moderators}
 	e.university = e.newUniversity(t)
 	return e
 }
@@ -214,6 +218,21 @@ type fakeMedia struct {
 	pool    *pgxpool.Pool
 	mu      sync.Mutex
 	deleted []uuid.UUID
+	broken  map[string]bool
+}
+
+func (f *fakeMedia) Import(ctx context.Context, ownerUserID uuid.UUID, kind media.Kind, sourceURL string) (uuid.UUID, error) {
+	f.mu.Lock()
+	broken := f.broken[sourceURL]
+	f.mu.Unlock()
+	if broken {
+		return uuid.Nil, errors.New("download media: status 404")
+	}
+	id := uuid.New()
+	_, err := f.pool.Exec(ctx, `
+		INSERT INTO media (id, owner_user_id, kind, object_key, content_type, size_bytes, status)
+		VALUES ($1, $2, $3, $4, 'image/jpeg', 10, 'ready')`, id, ownerUserID, kind, "dorms/"+id.String()+".jpg")
+	return id, err
 }
 
 func (f *fakeMedia) CheckUpload(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) error {
@@ -296,4 +315,34 @@ func (f *fakeAnnouncer) sent() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.texts...)
+}
+
+type fakePlaces struct {
+	mu      sync.Mutex
+	enabled bool
+	places  map[string]apify.Place
+	calls   int
+}
+
+func (f *fakePlaces) Enabled() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.enabled
+}
+
+func (f *fakePlaces) Place(_ context.Context, mapsURL string) (apify.Place, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	place, ok := f.places[mapsURL]
+	if !ok {
+		return apify.Place{}, apify.ErrPlaceNotFound
+	}
+	return place, nil
+}
+
+func (f *fakePlaces) set(mapsURL string, place apify.Place) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.places[mapsURL] = place
 }

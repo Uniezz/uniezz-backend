@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Uniezz/uniezz-backend/internal/apify"
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/chat"
 	"github.com/Uniezz/uniezz-backend/internal/config"
@@ -69,7 +70,7 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 	}
 
 	moderators := telegram.New(telegram.APIURL, cfg.TelegramBotToken, cfg.TelegramChatID).Thread(cfg.TelegramModerationThreadID)
-	housingModule, err := housing.New(db, mediaModule, moderators, runner)
+	housingModule, err := housing.New(db, mediaModule, apify.New(apify.APIURL, cfg.ApifyToken), moderators, runner)
 	if err != nil {
 		return Modules{}, err
 	}
