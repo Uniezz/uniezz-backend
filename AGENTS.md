@@ -101,7 +101,7 @@ Export only `Module`, `New`, sentinel errors, response types, enum types and the
 - When a lower module calls back into a higher one, the lower module declares the exported interface (`auth.ProfileInitializer`) and the higher one asserts it. `internal/server` wires them together.
 - Map another module's sentinel errors to your own at the boundary (`media.ErrNotFound` becomes `ErrInvalidAvatar`).
 - A method that another module calls inside its own transaction takes that `ctx` and does its writes there.
-- A student blocked in either direction (`blocked_pairs`) does not appear in any read of other students or of their content (profiles, cards, connections, posts, comments, rankings), and a direct read or a like, save or reply on that content returns 404 `not_found`. Undoing a like or save still works.
+- A student blocked in either direction (`blocked_pairs`) or banned (`banned_users`) is hidden: they do not appear in any read of other students or of their content (profiles, cards, connections, posts, comments, rankings, forwards), and a direct read or a like, save or reply on that content returns 404 `not_found`. Undoing a like or save still works. Apply the rule only through `auth.NotHidden(viewer, other)`, never by writing the two `NOT EXISTS` by hand; a read that deliberately checks blocks alone (realtime recipients, unread counts) says why in a comment.
 
 ## HTTP API
 

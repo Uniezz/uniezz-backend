@@ -119,6 +119,7 @@ func (r *memberRepository) userIDs(ctx context.Context, conversationID uuid.UUID
 }
 
 func (r *memberRepository) recipients(ctx context.Context, conversationID, actorID uuid.UUID) ([]uuid.UUID, error) {
+	// Blocks only: a banned student has no session, so cannot be the actor.
 	const query = `
 		SELECT m.user_id
 		FROM chat_members m
@@ -251,6 +252,7 @@ func (r *memberRepository) setRole(ctx context.Context, conversationID, userID u
 }
 
 func (r *memberRepository) countUnread(ctx context.Context, conversationID, senderID uuid.UUID) error {
+	// Blocks only: a banned student has no session, so cannot be the sender.
 	const query = `
 		UPDATE chat_members m
 		SET unread_count = m.unread_count + 1
