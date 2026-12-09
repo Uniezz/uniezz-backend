@@ -17,6 +17,7 @@ type notificationRow struct {
 	ActorID   uuid.UUID
 	FirstName *string
 	LastName  *string
+	Username  *string
 	Avatar    *media.Ref
 	Others    int
 	PostID    *uuid.UUID
@@ -95,7 +96,7 @@ func (r *notificationRepository) list(ctx context.Context, f notificationFilter)
 		where = append(where, "(n.updated_at, n.id) < ("+arg(f.After.UpdatedAt)+", "+arg(f.After.ID)+")")
 	}
 	query := `
-		SELECT n.id, n.event, n.actor_id, u.first_name, u.last_name, a.kind, a.object_key,
+		SELECT n.id, n.event, n.actor_id, u.first_name, u.last_name, u.username, a.kind, a.object_key,
 			n.others, n.post_id, n.comment_id, n.course_id, n.preview, n.updated_at
 		FROM push_notifications n
 		JOIN public_profiles u ON u.id = n.actor_id
@@ -113,7 +114,7 @@ func (r *notificationRepository) list(ctx context.Context, f notificationFilter)
 	for rows.Next() {
 		var n notificationRow
 		var kind, key *string
-		if err := rows.Scan(&n.ID, &n.Event, &n.ActorID, &n.FirstName, &n.LastName, &kind, &key,
+		if err := rows.Scan(&n.ID, &n.Event, &n.ActorID, &n.FirstName, &n.LastName, &n.Username, &kind, &key,
 			&n.Others, &n.PostID, &n.CommentID, &n.CourseID, &n.Preview, &n.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scan notification: %w", err)
 		}

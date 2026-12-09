@@ -57,7 +57,7 @@ components:
           format: uuid
           type: string
         type:
-          description: Reports are the target of review_report and dismiss_report, students of grant_moderator, revoke_moderator, ban and unban, and the named content of the remove actions
+          description: Reports are the target of review_report and dismiss_report, students of grant_moderator, revoke_moderator, ban, unban and reset_username, and the named content of the remove actions
           type: string
           x-extensible-enum:
             - review_report
@@ -73,6 +73,7 @@ components:
             - revoke_moderator
             - ban
             - unban
+            - reset_username
       required:
         - id
         - actorId
@@ -118,10 +119,16 @@ components:
           type:
             - string
             - "null"
+        username:
+          description: Shown when the student has no first or last name
+          type:
+            - string
+            - "null"
       required:
         - id
         - firstName
         - lastName
+        - username
         - avatarUrl
       type: object
     AddChatMembersInputBody:
@@ -287,10 +294,16 @@ components:
           examples:
             - umcs
           type: string
+        username:
+          description: Shown when the author has no first or last name
+          type:
+            - string
+            - "null"
       required:
         - id
         - firstName
         - lastName
+        - username
         - universityId
         - avatarUrl
         - roles
@@ -2786,10 +2799,16 @@ components:
         userId:
           format: uuid
           type: string
+        username:
+          description: Shown when the student has no first or last name
+          type:
+            - string
+            - "null"
       required:
         - userId
         - firstName
         - lastName
+        - username
         - grantedAt
       type: object
     MyChallenge:
@@ -3527,11 +3546,17 @@ components:
           examples:
             - umcs
           type: string
+        username:
+          description: Unique, case-insensitive handle; null until set
+          type:
+            - string
+            - "null"
       required:
         - id
         - email
         - firstName
         - lastName
+        - username
         - gender
         - birthDate
         - openTo
@@ -3619,10 +3644,16 @@ components:
           examples:
             - umcs
           type: string
+        username:
+          description: Null until set; shown when the student has no first or last name
+          type:
+            - string
+            - "null"
       required:
         - id
         - firstName
         - lastName
+        - username
         - gender
         - universityId
         - avatarUrl
@@ -3856,11 +3887,17 @@ components:
           examples:
             - umcs
           type: string
+        username:
+          description: Null until set; shown when the student has no first or last name
+          type:
+            - string
+            - "null"
       required:
         - id
         - email
         - firstName
         - lastName
+        - username
         - gender
         - age
         - universityId
@@ -4548,11 +4585,17 @@ components:
           type:
             - string
             - "null"
+        username:
+          description: Shown when the student has no first or last name
+          type:
+            - string
+            - "null"
       required:
         - id
         - deleted
         - firstName
         - lastName
+        - username
         - universityId
         - avatarUrl
         - roles
@@ -4796,8 +4839,8 @@ components:
           format: date
           type: string
         firstName:
+          description: Optional; an empty string or null clears it
           maxLength: 100
-          minLength: 1
           type: string
         gender:
           description: "Can be set only once: when a gender is already saved, returns 400 gender_immutable"
@@ -4826,8 +4869,8 @@ components:
             - es
           type: string
         lastName:
+          description: Optional; an empty string or null clears it
           maxLength: 100
-          minLength: 1
           type: string
         openTo:
           items:
@@ -4858,6 +4901,11 @@ components:
         songUrl:
           description: http or https URL, up to 500 characters. An empty string clears it. Anything else returns 400 invalid_input and leaves the saved link unchanged.
           maxLength: 2000
+          type: string
+        username:
+          description: 3–30 letters, numbers, underscores or periods; unique without case sensitivity. Can be changed once every 30 days.
+          maxLength: 30
+          minLength: 3
           type: string
       type: object
     UpdateMeOutputBody:
@@ -5034,12 +5082,18 @@ components:
           examples:
             - umcs
           type: string
+        username:
+          description: Unique, case-insensitive handle; null until set
+          type:
+            - string
+            - "null"
       required:
         - coinsEarned
         - id
         - email
         - firstName
         - lastName
+        - username
         - gender
         - birthDate
         - openTo
@@ -5751,12 +5805,12 @@ paths:
             maximum: 50
             minimum: 1
             type: integer
-        - description: Up to 5 words of at least 3 characters; every word must appear in the group's name or the other student's name, case and accents ignored; blank means no search
+        - description: Up to 5 words of at least 3 characters; every word must appear in the group's name or the other student's name or username, case and accents ignored; blank means no search
           explode: false
           in: query
           name: q
           schema:
-            description: Up to 5 words of at least 3 characters; every word must appear in the group's name or the other student's name, case and accents ignored; blank means no search
+            description: Up to 5 words of at least 3 characters; every word must appear in the group's name or the other student's name or username, case and accents ignored; blank means no search
             examples:
               - Jan
             maxLength: 200
@@ -6771,12 +6825,12 @@ paths:
       description: "The students createGroupConversation and addChatMembers accept from the caller: their Connections, and students they follow who follow them back, whose whoCanMessage lets the caller message them and who are not minors while the caller is an adult. Blocked and banned students are left out, and a full group still lists candidates but rejects them with 409 group_full. The order is stable but not alphabetical."
       operationId: listChatMemberCandidates
       parameters:
-        - description: Up to 5 words of at least 3 characters; every word must appear in the student's first or last name, case and accents ignored
+        - description: Up to 5 words of at least 3 characters; every word must appear in the student's name or username, case and accents ignored
           explode: false
           in: query
           name: q
           schema:
-            description: Up to 5 words of at least 3 characters; every word must appear in the student's first or last name, case and accents ignored
+            description: Up to 5 words of at least 3 characters; every word must appear in the student's name or username, case and accents ignored
             examples:
               - Jan
             maxLength: 200
@@ -7654,12 +7708,12 @@ paths:
             maximum: 50
             minimum: 1
             type: integer
-        - description: Up to 5 words of at least 3 characters; every word must appear in the sender's name, case and accents ignored; blank means no search
+        - description: Up to 5 words of at least 3 characters; every word must appear in the sender's name or username, case and accents ignored; blank means no search
           explode: false
           in: query
           name: q
           schema:
-            description: Up to 5 words of at least 3 characters; every word must appear in the sender's name, case and accents ignored; blank means no search
+            description: Up to 5 words of at least 3 characters; every word must appear in the sender's name or username, case and accents ignored; blank means no search
             examples:
               - Jan
             maxLength: 200
@@ -9131,12 +9185,12 @@ paths:
             maximum: 50
             minimum: 1
             type: integer
-        - description: Up to 5 words of at least 3 characters. Every word must match the title, content, author name or target university ID or name, ignoring case and accents; blank means no search
+        - description: Up to 5 words of at least 3 characters. Every word must match the title, content, author name or username, or target university ID or name, ignoring case and accents; blank means no search
           explode: false
           in: query
           name: q
           schema:
-            description: Up to 5 words of at least 3 characters. Every word must match the title, content, author name or target university ID or name, ignoring case and accents; blank means no search
+            description: Up to 5 words of at least 3 characters. Every word must match the title, content, author name or username, or target university ID or name, ignoring case and accents; blank means no search
             examples:
               - sesja umcs
             maxLength: 200
@@ -9853,12 +9907,12 @@ paths:
           schema:
             format: uuid
             type: string
-        - description: Up to 5 words of at least 3 characters. Every word must match the title, content, author name or target university ID or name, ignoring case and accents; blank means no search
+        - description: Up to 5 words of at least 3 characters. Every word must match the title, content, author name or username, or target university ID or name, ignoring case and accents; blank means no search
           explode: false
           in: query
           name: q
           schema:
-            description: Up to 5 words of at least 3 characters. Every word must match the title, content, author name or target university ID or name, ignoring case and accents; blank means no search
+            description: Up to 5 words of at least 3 characters. Every word must match the title, content, author name or username, or target university ID or name, ignoring case and accents; blank means no search
             examples:
               - sesja umcs
             maxLength: 200
@@ -11414,6 +11468,57 @@ paths:
       summary: Ban a student
       tags:
         - moderation
+  /moderation/users/{id}/username:
+    delete:
+      description: Clears the username so the student can choose another one. Moderators and admins only.
+      operationId: resetUsername
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: Reset a student's username
+      tags:
+        - moderation
   /profile/avatar:
     delete:
       description: Clears the avatar and deletes its file. Succeeds when there is no avatar.
@@ -11520,7 +11625,7 @@ paths:
       tags:
         - profile
     patch:
-      description: Changes only the fields that are present. Returns the updated profile. Setting birthDate for the first time pays 10 Uniezz coins once. The update that first fills first name, last name, gender, avatar, banner, bio, song link and interests pays 50 Uniezz coins once.
+      description: Changes only the fields that are present. First and last name are optional; send an empty string to clear either. Username is unique without case sensitivity and can be changed once every 30 days. Setting birthDate for the first time pays 10 Uniezz coins once. Completing the profile pays 50 Uniezz coins once.
       operationId: updateMyProfile
       requestBody:
         content:
@@ -11547,6 +11652,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
         "422":
           content:
             application/json:
@@ -11685,12 +11796,47 @@ paths:
       tags:
         - profile
   /profile/onboarding:
+    post:
+      description: Returns username_required until a username is set. Onboarding is completed only once.
+      operationId: completeMyOnboardingPost
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Complete the logged-in student's onboarding
+      tags:
+        - profile
     put:
-      description: Call it when the student finishes or skips onboarding; onboardedAt on the profile is set once and calling again changes nothing. Until then the student is left out of the student list.
+      description: Call it when the student finishes or skips onboarding; it returns username_required until a username is set. onboardedAt is set once and calling again changes nothing. Until then the student is left out of the student list.
       operationId: completeMyOnboarding
       responses:
         "204":
           description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
         "401":
           content:
             application/json:
@@ -12048,7 +12194,7 @@ paths:
         - profile
   /profiles:
     get:
-      description: Newest accounts first, paginated by cursor. Students who have not finished onboarding or have not set both a first and a last name are left out. Gender is included (null until set) and has no privacy toggle.
+      description: Newest accounts first, paginated by cursor. Students who have not finished onboarding are left out; names are optional. Gender is included (null until set) and has no privacy toggle.
       operationId: listProfiles
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -12080,12 +12226,12 @@ paths:
               - umcs
             maxLength: 32
             type: string
-        - description: Up to 5 words of at least 3 characters. Every word must match the name, university, programme, faculty (unless hidden) or interests, ignoring case and accents. Students whose name matches every word come first.
+        - description: Up to 5 words of at least 3 characters. Every word must match the name, username, university, programme, faculty (unless hidden) or interests, ignoring case and accents. Students whose name or username matches every word come first.
           explode: false
           in: query
           name: q
           schema:
-            description: Up to 5 words of at least 3 characters. Every word must match the name, university, programme, faculty (unless hidden) or interests, ignoring case and accents. Students whose name matches every word come first.
+            description: Up to 5 words of at least 3 characters. Every word must match the name, username, university, programme, faculty (unless hidden) or interests, ignoring case and accents. Students whose name or username matches every word come first.
             examples:
               - kowal informatyka
             maxLength: 200

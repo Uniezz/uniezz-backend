@@ -58,8 +58,8 @@ const upsertByUsosIDQuery = `
 						ON CONFLICT (university_id, usos_user_id) WHERE usos_user_id IS NOT NULL
 						DO UPDATE SET
 							email         = COALESCE(users.email, EXCLUDED.email),
-							first_name    = COALESCE(users.first_name, EXCLUDED.first_name),
-							last_name     = COALESCE(users.last_name, EXCLUDED.last_name),
+							first_name    = CASE WHEN users.profile_names_customized THEN users.first_name ELSE COALESCE(users.first_name, EXCLUDED.first_name) END,
+							last_name     = CASE WHEN users.profile_names_customized THEN users.last_name ELSE COALESCE(users.last_name, EXCLUDED.last_name) END,
 							last_login_at = NOW()
 						RETURNING ` + userColumns + `, (xmax = 0)`
 
@@ -68,8 +68,8 @@ const upsertByEmailQuery = `
 							VALUES ($1, $2, $3, $4, $5, NOW())
 							ON CONFLICT (university_id, LOWER(email)) WHERE email IS NOT NULL
 							DO UPDATE SET
-								first_name    = COALESCE(users.first_name, EXCLUDED.first_name),
-								last_name     = COALESCE(users.last_name, EXCLUDED.last_name),
+								first_name    = CASE WHEN users.profile_names_customized THEN users.first_name ELSE COALESCE(users.first_name, EXCLUDED.first_name) END,
+								last_name     = CASE WHEN users.profile_names_customized THEN users.last_name ELSE COALESCE(users.last_name, EXCLUDED.last_name) END,
 								last_login_at = NOW()
 							RETURNING ` + userColumns + `, (xmax = 0)`
 

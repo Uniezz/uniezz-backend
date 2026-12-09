@@ -21,6 +21,7 @@ type Profile struct {
 	Email          *string     `json:"email" nullable:"true" doc:"University email, null when USOS did not share it" example:"jan.kowalski@umcs.pl"`
 	FirstName      *string     `json:"firstName" nullable:"true" example:"Jan"`
 	LastName       *string     `json:"lastName" nullable:"true" example:"Kowalski"`
+	Username       *string     `json:"username" nullable:"true" doc:"Unique, case-insensitive handle; null until set"`
 	Gender         *Gender     `json:"gender" nullable:"true" enum:"male,female" doc:"Set once; null until set. Visible to other students, with no privacy toggle."`
 	BirthDate      *string     `json:"birthDate" nullable:"true" format:"date" doc:"Set once; age must be 16 to 100"`
 	OpenTo         []string    `json:"openTo" enum:"friends,studyBuddy,dating" doc:"Empty until the student selects modes"`
@@ -89,8 +90,9 @@ type updateMeInput struct {
 }
 
 type updateMeBody struct {
-	FirstName     *string    `json:"firstName,omitempty" minLength:"1" maxLength:"100"`
-	LastName      *string    `json:"lastName,omitempty" minLength:"1" maxLength:"100"`
+	FirstName     *string    `json:"firstName,omitempty" maxLength:"100" doc:"Optional; an empty string or null clears it"`
+	LastName      *string    `json:"lastName,omitempty" maxLength:"100" doc:"Optional; an empty string or null clears it"`
+	Username      *string    `json:"username,omitempty" minLength:"3" maxLength:"30" doc:"3–30 letters, numbers, underscores or periods; unique without case sensitivity. Can be changed once every 30 days."`
 	Gender        *Gender    `json:"gender,omitempty" enum:"male,female" doc:"Can be set only once: when a gender is already saved, returns 400 gender_immutable"`
 	BirthDate     *string    `json:"birthDate,omitempty" format:"date" doc:"Set once; age must be 16 to 100"`
 	OpenTo        *[]string  `json:"openTo,omitempty" enum:"friends,studyBuddy,dating" maxItems:"3"`
@@ -103,6 +105,8 @@ type updateMeBody struct {
 	AvatarMediaID *uuid.UUID `json:"avatarMediaId,omitempty" format:"uuid" doc:"mediaId of an avatar uploaded through createMediaUpload; the previous avatar is deleted"`
 	BannerMediaID *uuid.UUID `json:"bannerMediaId,omitempty" format:"uuid" doc:"mediaId of a banner uploaded through createMediaUpload; the previous banner is deleted"`
 
+	firstNamePresent bool
+	lastNamePresent  bool
 	birthDatePresent bool
 }
 
@@ -119,6 +123,8 @@ func (b *updateMeBody) UnmarshalJSON(data []byte) error {
 	}
 
 	*b = updateMeBody(decoded)
+	_, b.firstNamePresent = fields["firstName"]
+	_, b.lastNamePresent = fields["lastName"]
 	_, b.birthDatePresent = fields["birthDate"]
 	return nil
 }
@@ -135,9 +141,9 @@ var updateMeOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodPatch,
 	Path:        "/profile/me",
 	Summary:     "Update the logged-in student's profile",
-	Description: "Changes only the fields that are present. Returns the updated profile. Setting birthDate for the first time pays 10 Uniezz coins once. The update that first fills first name, last name, gender, avatar, banner, bio, song link and interests pays 50 Uniezz coins once.",
+	Description: "Changes only the fields that are present. First and last name are optional; send an empty string to clear either. Username is unique without case sensitivity and can be changed once every 30 days. Setting birthDate for the first time pays 10 Uniezz coins once. Completing the profile pays 50 Uniezz coins once.",
 	Tags:        []string{"profile"},
-	Errors:      []int{http.StatusBadRequest},
+	Errors:      []int{http.StatusBadRequest, http.StatusConflict},
 })
 
 func (h *profileHandler) updateMe(ctx context.Context, in *updateMeInput) (*updateMeOutput, error) {
@@ -148,7 +154,10 @@ func (h *profileHandler) updateMe(ctx context.Context, in *updateMeInput) (*upda
 
 	earned, err := h.profile.updateProfile(ctx, userID, profileChange{
 		FirstName:        in.Body.FirstName,
+		FirstNamePresent: in.Body.firstNamePresent,
 		LastName:         in.Body.LastName,
+		LastNamePresent:  in.Body.lastNamePresent,
+		Username:         in.Body.Username,
 		Gender:           in.Body.Gender,
 		BirthDate:        in.Body.BirthDate,
 		BirthDatePresent: in.Body.birthDatePresent,
@@ -320,9 +329,21 @@ var completeOnboardingOperation = auth.Authenticated(huma.Operation{
 	Method:        http.MethodPut,
 	Path:          "/profile/onboarding",
 	Summary:       "Mark the logged-in student's onboarding as finished",
-	Description:   "Call it when the student finishes or skips onboarding; onboardedAt on the profile is set once and calling again changes nothing. Until then the student is left out of the student list.",
+	Description:   "Call it when the student finishes or skips onboarding; it returns username_required until a username is set. onboardedAt is set once and calling again changes nothing. Until then the student is left out of the student list.",
 	Tags:          []string{"profile"},
 	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusBadRequest},
+})
+
+var completeOnboardingPostOperation = auth.Authenticated(huma.Operation{
+	OperationID:   "completeMyOnboardingPost",
+	Method:        http.MethodPost,
+	Path:          "/profile/onboarding",
+	Summary:       "Complete the logged-in student's onboarding",
+	Description:   "Returns username_required until a username is set. Onboarding is completed only once.",
+	Tags:          []string{"profile"},
+	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusBadRequest},
 })
 
 func (h *profileHandler) completeOnboarding(ctx context.Context, _ *struct{}) (*struct{}, error) {

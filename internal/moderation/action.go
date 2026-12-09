@@ -22,6 +22,7 @@ const (
 	ActionRevokeModerator       ActionType = "revoke_moderator"
 	ActionBan                   ActionType = "ban"
 	ActionUnban                 ActionType = "unban"
+	ActionResetUsername         ActionType = "reset_username"
 )
 
 type actionQuery struct {

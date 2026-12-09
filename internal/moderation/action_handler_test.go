@@ -58,7 +58,11 @@ func TestListActionsHandler(t *testing.T) {
 	}
 
 	t.Run("every staff action is listed newest first with who did it", func(t *testing.T) {
-		admin, moderator, student, candidate := e.staff(t, auth.RoleAdmin), e.staff(t, auth.RoleModerator), e.user(t), e.user(t)
+		admin, moderator, student, candidate, resetTarget := e.staff(t, auth.RoleAdmin), e.staff(t, auth.RoleModerator), e.user(t), e.user(t), e.user(t)
+		username := "reset" + uuid.NewString()[:8]
+		if rec := e.api.Patch("/profile/me", resetTarget.bearer, map[string]any{"username": username}); rec.Code != http.StatusOK {
+			t.Fatalf("set username: got %d: %s", rec.Code, rec.Body.String())
+		}
 		post := uuid.New()
 		var report uuid.UUID
 		if err := e.pool.QueryRow(ctx, `
@@ -72,10 +76,21 @@ func TestListActionsHandler(t *testing.T) {
 		noContent(t, http.MethodDelete, "/moderation/posts/"+post.String()+"?reason=spam", moderator)
 		noContent(t, http.MethodPut, "/moderation/users/"+student.id.String()+"/ban?reason=spam", moderator)
 		noContent(t, http.MethodDelete, "/moderation/users/"+student.id.String()+"/ban", admin)
+		noContent(t, http.MethodDelete, "/moderation/users/"+resetTarget.id.String()+"/username", moderator)
+		profile := decode[struct {
+			Username *string `json:"username"`
+		}](t, e.api.Get("/profile/me", resetTarget.bearer), http.StatusOK)
+		if profile.Username != nil {
+			t.Errorf("username after moderator reset = %q, want null", *profile.Username)
+		}
+		if rec := e.api.Patch("/profile/me", resetTarget.bearer, map[string]any{"username": "again" + uuid.NewString()[:8]}); rec.Code != http.StatusOK {
+			t.Errorf("set username after moderator reset: got %d: %s", rec.Code, rec.Body.String())
+		}
 		noContent(t, http.MethodPut, "/moderation/moderators/"+candidate.id.String(), admin)
 		noContent(t, http.MethodDelete, "/moderation/moderators/"+candidate.id.String(), admin)
 
 		want := []entry{
+			{moderator.id, ActionResetUsername, resetTarget.id},
 			{admin.id, ActionRevokeModerator, candidate.id},
 			{admin.id, ActionGrantModerator, candidate.id},
 			{admin.id, ActionUnban, student.id},
@@ -86,6 +101,13 @@ func TestListActionsHandler(t *testing.T) {
 		if got := listed(t, admin, admin, moderator); !slices.Equal(got, want) {
 			t.Errorf("listed = %v\nwant %v", got, want)
 		}
+	})
+
+	t.Run("only moderators can reset a username", func(t *testing.T) {
+		target := e.user(t)
+		path := "/moderation/users/" + target.id.String() + "/username"
+		expectError(t, e.api.Delete(path, e.user(t).bearer), http.StatusForbidden, "forbidden")
+		expectError(t, e.api.Delete("/moderation/users/"+uuid.NewString()+"/username", e.staff(t, auth.RoleModerator).bearer), http.StatusNotFound, "not_found")
 	})
 
 	t.Run("a refused action is not listed", func(t *testing.T) {

@@ -12,6 +12,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type profileRow struct {
@@ -20,6 +21,7 @@ type profileRow struct {
 	Email         *string
 	FirstName     *string
 	LastName      *string
+	Username      *string
 	Gender        *Gender
 	Language      Language
 	AvatarMediaID *uuid.UUID
@@ -39,12 +41,14 @@ type profileRow struct {
 type leaverRow struct {
 	FirstName    *string
 	LastName     *string
+	Username     *string
 	UniversityID string
 }
 
 type newcomerRow struct {
 	FirstName    *string
 	LastName     *string
+	Username     *string
 	UniversityID string
 	Number       int
 }
@@ -56,7 +60,7 @@ type connectionPreferencesRow struct {
 }
 
 const profileColumns = `
-	u.id, u.university_id, u.email, u.first_name, u.last_name, u.avatar_media_id,
+	u.id, u.university_id, u.email, u.first_name, u.last_name, u.username, u.avatar_media_id,
 	u.bio, u.song_url, u.interests, u.privacy, u.created_at, u.gender, u.language, avatar.kind, avatar.object_key,
 	ARRAY(SELECT s.role FROM staff_roles s WHERE s.user_id = u.id ORDER BY s.role)`
 
@@ -67,7 +71,7 @@ const profileFrom = `
 func scanProfile(row pgx.Row, extra ...any) (*profileRow, error) {
 	var p profileRow
 	var avatarKind, avatarKey *string
-	dest := []any{&p.ID, &p.UniversityID, &p.Email, &p.FirstName, &p.LastName, &p.AvatarMediaID,
+	dest := []any{&p.ID, &p.UniversityID, &p.Email, &p.FirstName, &p.LastName, &p.Username, &p.AvatarMediaID,
 		&p.Bio, &p.SongURL, &p.Interests, &p.Privacy, &p.CreatedAt, &p.Gender, &p.Language, &avatarKind, &avatarKey, &p.Roles}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return nil, err
@@ -111,6 +115,19 @@ func (r *profileRepository) get(ctx context.Context, userID uuid.UUID) (*profile
 }
 
 func (r *profileRepository) markOnboarded(ctx context.Context, userID uuid.UUID) (bool, error) {
+	var hasUsername bool
+	err := r.db.Conn(ctx).QueryRow(ctx,
+		`SELECT username IS NOT NULL FROM users WHERE id = $1 FOR UPDATE`, userID).Scan(&hasUsername)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, ErrNotFound
+	}
+	if err != nil {
+		return false, fmt.Errorf("check onboarding username: %w", err)
+	}
+	if !hasUsername {
+		return false, ErrUsernameRequired
+	}
+
 	const query = `UPDATE users SET onboarded_at = NOW() WHERE id = $1 AND onboarded_at IS NULL`
 	tag, err := r.db.Conn(ctx).Exec(ctx, query, userID)
 	if err != nil {
@@ -121,14 +138,14 @@ func (r *profileRepository) markOnboarded(ctx context.Context, userID uuid.UUID)
 
 func (r *profileRepository) getNewcomer(ctx context.Context, userID uuid.UUID) (*newcomerRow, error) {
 	const query = `
-		SELECT u.first_name, u.last_name, u.university_id,
+		SELECT u.first_name, u.last_name, u.username, u.university_id,
 			(SELECT COUNT(*) FROM users o
 			 WHERE o.onboarded_at IS NOT NULL AND o.deleted_at IS NULL AND o.banned_at IS NULL
 			   AND (o.onboarded_at, o.id) <= (u.onboarded_at, u.id))
 		FROM users u
 		WHERE u.id = $1 AND u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL AND u.banned_at IS NULL`
 	var n newcomerRow
-	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&n.FirstName, &n.LastName, &n.UniversityID, &n.Number)
+	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&n.FirstName, &n.LastName, &n.Username, &n.UniversityID, &n.Number)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -140,11 +157,11 @@ func (r *profileRepository) getNewcomer(ctx context.Context, userID uuid.UUID) (
 
 func (r *profileRepository) getLeaver(ctx context.Context, userID uuid.UUID) (*leaverRow, error) {
 	const query = `
-		SELECT first_name, last_name, university_id
+		SELECT first_name, last_name, username, university_id
 		FROM users
 		WHERE id = $1 AND onboarded_at IS NOT NULL AND banned_at IS NULL`
 	var l leaverRow
-	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&l.FirstName, &l.LastName, &l.UniversityID)
+	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&l.FirstName, &l.LastName, &l.Username, &l.UniversityID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -265,8 +282,7 @@ func (r *profileRepository) list(ctx context.Context, f profileFilter) ([]profil
 			" AND (u.created_at, u.id) < ("+arg(f.After.CreatedAt)+", "+arg(f.After.ID)+")))")
 	}
 
-	where = append(where, "u.deleted_at IS NULL", "u.banned_at IS NULL", "u.onboarded_at IS NOT NULL",
-		"u.first_name IS NOT NULL", "u.last_name IS NOT NULL")
+	where = append(where, "u.deleted_at IS NULL", "u.banned_at IS NULL", "u.onboarded_at IS NOT NULL")
 
 	query := "SELECT " + profileColumns + ", " + rank + " AS search_rank" + profileFrom
 	query += " WHERE " + strings.Join(where, " AND ")
@@ -295,31 +311,80 @@ func (r *profileRepository) list(ctx context.Context, f profileFilter) ([]profil
 }
 
 type profileFields struct {
-	FirstName  *string
-	LastName   *string
-	Language   *Language
-	SetBio     bool
-	Bio        *string
-	SetSongURL bool
-	SongURL    *string
-	Interests  []string
-	Privacy    Privacy
+	FirstName    *string
+	SetFirstName bool
+	LastName     *string
+	SetLastName  bool
+	Username     *string
+	Language     *Language
+	SetBio       bool
+	Bio          *string
+	SetSongURL   bool
+	SongURL      *string
+	Interests    []string
+	Privacy      Privacy
 }
 
 func (r *profileRepository) update(ctx context.Context, userID uuid.UUID, f profileFields) error {
 	const query = `
 		UPDATE users
-		SET first_name = COALESCE($2, first_name),
-			last_name = COALESCE($3, last_name),
-			bio = CASE WHEN $4 THEN $5 ELSE bio END,
-			song_url = CASE WHEN $6 THEN $7 ELSE song_url END,
-			interests = COALESCE($8, interests),
-			privacy = privacy || COALESCE($9::jsonb, '{}'::jsonb),
-			language = COALESCE($10, language)
+		SET first_name = CASE WHEN $2 THEN $3 ELSE first_name END,
+			last_name = CASE WHEN $4 THEN $5 ELSE last_name END,
+			profile_names_customized = profile_names_customized OR $2 OR $4,
+			bio = CASE WHEN $6 THEN $7 ELSE bio END,
+			song_url = CASE WHEN $8 THEN $9 ELSE song_url END,
+			interests = COALESCE($10, interests),
+			privacy = privacy || COALESCE($11::jsonb, '{}'::jsonb),
+			language = COALESCE($12, language)
 		WHERE id = $1`
 
-	if _, err := r.db.Conn(ctx).Exec(ctx, query, userID, f.FirstName, f.LastName, f.SetBio, f.Bio, f.SetSongURL, f.SongURL, f.Interests, f.Privacy, f.Language); err != nil {
+	if _, err := r.db.Conn(ctx).Exec(ctx, query,
+		userID, f.SetFirstName, f.FirstName, f.SetLastName, f.LastName,
+		f.SetBio, f.Bio, f.SetSongURL, f.SongURL, f.Interests, f.Privacy, f.Language,
+	); err != nil {
 		return fmt.Errorf("update profile: %w", err)
+	}
+	return nil
+}
+
+func (r *profileRepository) updateUsername(ctx context.Context, userID uuid.UUID, username string, now time.Time) error {
+	const query = `
+		UPDATE users
+		SET username = $2,
+			username_changed_at = CASE WHEN username IS DISTINCT FROM $2 THEN $3 ELSE username_changed_at END
+		WHERE id = $1
+		  AND (username IS NULL OR username = $2 OR username_changed_at IS NULL
+		       OR username_changed_at <= $3 - INTERVAL '30 days')`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, userID, username, now); err != nil {
+		var postgresError *pgconn.PgError
+		if errors.As(err, &postgresError) &&
+			postgresError.Code == "23505" && postgresError.ConstraintName == "uq_users_username_lower" {
+			return ErrUsernameTaken
+		}
+		return fmt.Errorf("update username: %w", err)
+	}
+
+	var current *string
+	if err := r.db.Conn(ctx).QueryRow(ctx, `SELECT username FROM users WHERE id = $1`, userID).Scan(&current); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return fmt.Errorf("check username after update: %w", err)
+	}
+	if current != nil && *current == username {
+		return nil
+	}
+	return ErrUsernameChangeTooSoon
+}
+
+func (r *profileRepository) resetUsername(ctx context.Context, userID uuid.UUID) error {
+	const query = `UPDATE users SET username = NULL, username_changed_at = NULL WHERE id = $1 AND deleted_at IS NULL`
+	result, err := r.db.Conn(ctx).Exec(ctx, query, userID)
+	if err != nil {
+		return fmt.Errorf("reset username: %w", err)
+	}
+	if result.RowsAffected() == 0 {
+		return ErrNotFound
 	}
 	return nil
 }
@@ -337,7 +402,7 @@ func (r *profileRepository) hidden(ctx context.Context, viewerID, userID uuid.UU
 
 func (r *profileRepository) isComplete(ctx context.Context, userID uuid.UUID) (bool, error) {
 	const query = `
-		SELECT first_name IS NOT NULL AND last_name IS NOT NULL AND gender IS NOT NULL
+		SELECT username IS NOT NULL AND gender IS NOT NULL
 			AND avatar_media_id IS NOT NULL AND banner_media_id IS NOT NULL
 			AND bio IS NOT NULL AND song_url IS NOT NULL AND cardinality(interests) > 0
 		FROM users

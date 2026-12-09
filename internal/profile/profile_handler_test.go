@@ -27,7 +27,7 @@ func TestGetMe(t *testing.T) {
 		}
 		slices.Sort(keys)
 
-		want := []string{"avatarUrl", "bannerUrl", "bio", "birthDate", "coins", "createdAt", "email", "firstName", "followedByMe", "followersCount", "followingCount", "gender", "id", "intent", "interests", "language", "lastName", "onboardedAt", "openTo", "privacy", "programmes", "roles", "songUrl", "universityId"}
+		want := []string{"avatarUrl", "bannerUrl", "bio", "birthDate", "coins", "createdAt", "email", "firstName", "followedByMe", "followersCount", "followingCount", "gender", "id", "intent", "interests", "language", "lastName", "onboardedAt", "openTo", "privacy", "programmes", "roles", "songUrl", "universityId", "username"}
 
 		if !slices.Equal(keys, want) {
 			t.Errorf("expected keys %v, got %v", want, keys)
@@ -124,9 +124,29 @@ func TestUpdateMe(t *testing.T) {
 		}
 	})
 
-	t.Run("a blank name is a 400", func(t *testing.T) {
+	t.Run("a blank name clears it", func(t *testing.T) {
 		u := e.otpUser(t)
-		expectError(t, e.api.Patch("/profile/me", u.bearer, map[string]any{"lastName": "   "}), http.StatusBadRequest, "invalid_input")
+		body := decode[Profile](t, e.api.Patch("/profile/me", u.bearer, map[string]any{
+			"firstName": nil, "lastName": "   ",
+		}), http.StatusOK)
+		if body.FirstName != nil || body.LastName != nil {
+			t.Errorf("names = %v %v, want null after clearing", body.FirstName, body.LastName)
+		}
+		var firstName, lastName *string
+		if err := e.pool.QueryRow(ctx, "SELECT first_name, last_name FROM users WHERE id = $1", u.id).Scan(&firstName, &lastName); err != nil {
+			t.Fatal(err)
+		}
+		if firstName != nil || lastName != nil {
+			t.Errorf("stored names = %v %v, want NULL", firstName, lastName)
+		}
+	})
+
+	t.Run("an empty string also clears a name", func(t *testing.T) {
+		u := e.otpUser(t)
+		body := decode[Profile](t, e.api.Patch("/profile/me", u.bearer, map[string]any{"firstName": ""}), http.StatusOK)
+		if body.FirstName != nil {
+			t.Errorf("firstName = %v, want null after clearing", body.FirstName)
+		}
 	})
 
 	t.Run("sets an uploaded avatar, then replaces it and deletes the old one", func(t *testing.T) {

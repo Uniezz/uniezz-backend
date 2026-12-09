@@ -62,6 +62,10 @@ func TestDirectConversation(t *testing.T) {
 
 	t.Run("both students get the same conversation in either order", func(t *testing.T) {
 		a, b := e.friends(t)
+		username := "peer" + uuid.NewString()[:8]
+		if _, err := e.pool.Exec(context.Background(), "UPDATE users SET username = $2 WHERE id = $1", b.id, username); err != nil {
+			t.Fatal(err)
+		}
 
 		first := decode[Conversation](t, e.api.Post("/chat/conversations/direct", a.bearer, map[string]any{"userId": b.id}), http.StatusCreated)
 		second := decode[Conversation](t, e.api.Post("/chat/conversations/direct", b.bearer, map[string]any{"userId": a.id}), http.StatusOK)
@@ -70,6 +74,9 @@ func TestDirectConversation(t *testing.T) {
 		}
 		if first.Kind != KindDirect || first.Peer == nil || first.Peer.ID == nil || *first.Peer.ID != b.id {
 			t.Errorf("first = %+v, want a direct conversation with peer b", first)
+		}
+		if first.Peer == nil || first.Peer.Username == nil || *first.Peer.Username != username {
+			t.Errorf("peer = %+v, want username %s", first.Peer, username)
 		}
 		if second.Peer == nil || second.Peer.ID == nil || *second.Peer.ID != a.id {
 			t.Errorf("second peer = %+v, want a", second.Peer)

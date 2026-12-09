@@ -19,6 +19,10 @@ func TestNotifications(t *testing.T) {
 
 	t.Run("likes of one post share an entry that names the latest student and counts the others", func(t *testing.T) {
 		author, first, second := e.user(t, "pl"), e.user(t, "pl"), e.user(t, "pl")
+		username := "liker" + uuid.NewString()[:8]
+		if _, err := e.pool.Exec(ctx, "UPDATE users SET username = $2 WHERE id = $1", second.id, username); err != nil {
+			t.Fatal(err)
+		}
 		postID := uuid.New()
 		for i, liker := range []testUser{first, second} {
 			if err := e.module.Notify(ctx, SendArgs{Event: EventPostLike, RecipientIDs: []uuid.UUID{author.id}, ActorID: liker.id, PostID: &postID, Others: i}); err != nil {
@@ -31,7 +35,8 @@ func TestNotifications(t *testing.T) {
 			t.Fatalf("items = %+v, want one", page.Items)
 		}
 		got := page.Items[0]
-		if got.Event != EventPostLike || got.Actor.ID != second.id || got.Others != 1 || got.PostID == nil || *got.PostID != postID || got.Preview != nil {
+		if got.Event != EventPostLike || got.Actor.ID != second.id || got.Actor.Username == nil || *got.Actor.Username != username ||
+			got.Others != 1 || got.PostID == nil || *got.PostID != postID || got.Preview != nil {
 			t.Errorf("notification = %+v", got)
 		}
 		if jobs := e.queued(t, postID); len(jobs) != 1 {

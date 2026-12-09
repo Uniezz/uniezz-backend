@@ -39,4 +39,21 @@ func TestChatCards(t *testing.T) {
 			t.Errorf("cards = %v, %v", cards, err)
 		}
 	})
+
+	t.Run("a post by a student without names uses the username as subtitle", func(t *testing.T) {
+		author, viewer := e.user(t), e.user(t)
+		username := "post" + uuid.NewString()[:8]
+		if _, err := e.pool.Exec(ctx, "UPDATE users SET first_name = NULL, last_name = NULL, username = $2 WHERE id = $1", author.id, username); err != nil {
+			t.Fatal(err)
+		}
+		post := e.createPost(t, author, nil)
+
+		cards, err := e.module.ChatCards(ctx, viewer.id, []uuid.UUID{post.ID})
+		if err != nil {
+			t.Fatalf("ChatCards: %v", err)
+		}
+		if card := cards[post.ID]; card.Subtitle != "@"+username {
+			t.Errorf("subtitle = %q, want @%s", card.Subtitle, username)
+		}
+	})
 }

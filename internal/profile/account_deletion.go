@@ -32,7 +32,9 @@ func (m Module) deleteAccount(ctx context.Context, userID uuid.UUID, signedInAt 
 		if err != nil {
 			return err
 		}
-		return m.jobs.Enqueue(ctx, AnnounceLeaverArgs{FirstName: leaver.FirstName, LastName: leaver.LastName, UniversityID: leaver.UniversityID})
+		return m.jobs.Enqueue(ctx, AnnounceLeaverArgs{
+			FirstName: leaver.FirstName, LastName: leaver.LastName, Username: leaver.Username, UniversityID: leaver.UniversityID,
+		})
 	})
 	if err != nil {
 		return err

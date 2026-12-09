@@ -19,6 +19,7 @@ type PublicProfile struct {
 	Email          *string           `json:"email" nullable:"true" doc:"Null unless the student shows it"`
 	FirstName      *string           `json:"firstName" nullable:"true" example:"Jan"`
 	LastName       *string           `json:"lastName" nullable:"true" example:"Kowalski"`
+	Username       *string           `json:"username" nullable:"true" doc:"Null until set; shown when the student has no first or last name"`
 	Gender         *Gender           `json:"gender" nullable:"true" enum:"male,female" doc:"Null until set; always visible to other students, with no privacy toggle"`
 	Age            *int              `json:"age" nullable:"true" doc:"Age in years; null until birth date is set"`
 	UniversityID   string            `json:"universityId" example:"umcs"`
@@ -49,6 +50,7 @@ type ProfileSummary struct {
 	ID           uuid.UUID   `json:"id" format:"uuid"`
 	FirstName    *string     `json:"firstName" nullable:"true" example:"Jan"`
 	LastName     *string     `json:"lastName" nullable:"true" example:"Kowalski"`
+	Username     *string     `json:"username" nullable:"true" doc:"Null until set; shown when the student has no first or last name"`
 	Gender       *Gender     `json:"gender" nullable:"true" enum:"male,female" doc:"Null until set; always visible to other students, with no privacy toggle"`
 	UniversityID string      `json:"universityId" example:"umcs"`
 	AvatarURL    *string     `json:"avatarUrl" nullable:"true"`
@@ -58,7 +60,7 @@ type ProfileSummary struct {
 type listProfilesInput struct {
 	httpapi.PageQuery
 	University string `query:"university" maxLength:"32" doc:"Only students of this university" example:"umcs"`
-	Search     string `query:"q" maxLength:"200" doc:"Up to 5 words of at least 3 characters. Every word must match the name, university, programme, faculty (unless hidden) or interests, ignoring case and accents. Students whose name matches every word come first." example:"kowal informatyka"`
+	Search     string `query:"q" maxLength:"200" doc:"Up to 5 words of at least 3 characters. Every word must match the name, username, university, programme, faculty (unless hidden) or interests, ignoring case and accents. Students whose name or username matches every word come first." example:"kowal informatyka"`
 }
 
 type listProfilesOutput struct {
@@ -73,7 +75,7 @@ var listProfilesOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/profiles",
 	Summary:     "List students",
-	Description: "Newest accounts first, paginated by cursor. Students who have not finished onboarding or have not set both a first and a last name are left out. Gender is included (null until set) and has no privacy toggle.",
+	Description: "Newest accounts first, paginated by cursor. Students who have not finished onboarding are left out; names are optional. Gender is included (null until set) and has no privacy toggle.",
 	Tags:        []string{"profile"},
 	Errors:      []int{http.StatusBadRequest},
 })
