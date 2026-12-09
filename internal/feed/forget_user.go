@@ -3,6 +3,7 @@ package feed
 import (
 	"context"
 	"errors"
+	"github.com/Uniezz/uniezz-backend/internal/profile"
 
 	"github.com/google/uuid"
 )
@@ -13,6 +14,8 @@ const forgetPasses = 3
 
 // ForgetUser must run after the user's sessions are revoked, outside any
 // transaction, and before the user row is deleted.
+var _ profile.UserForgetter = Module{}
+
 func (m Module) ForgetUser(ctx context.Context, userID uuid.UUID) error {
 	for range forgetPasses {
 		found, err := m.forgetPass(ctx, userID)

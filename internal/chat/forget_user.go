@@ -3,10 +3,13 @@ package chat
 import (
 	"context"
 	"errors"
+	"github.com/Uniezz/uniezz-backend/internal/profile"
 	"slices"
 
 	"github.com/google/uuid"
 )
+
+var _ profile.UserForgetter = Module{}
 
 func (m Module) ForgetUser(ctx context.Context, userID uuid.UUID) error {
 	messageIDs, err := m.messages.liveIDsBySender(ctx, userID)

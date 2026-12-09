@@ -315,7 +315,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	}
 	newcomers := &fakeAnnouncer{}
 	pushes := &fakePush{}
-	m, err := New(pool, fm, feed, study, chat, rewardsModule, newcomers, pushes, runner)
+	m, err := New(pool, fm, []UserForgetter{feed, study, chat}, rewardsModule, newcomers, pushes, runner)
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
