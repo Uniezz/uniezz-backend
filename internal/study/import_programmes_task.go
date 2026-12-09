@@ -57,10 +57,6 @@ func (m Module) importAllProgrammes(ctx context.Context, _ ImportAllProgrammesAr
 	if err != nil {
 		return err
 	}
-
-	if len(institutions) > 0 {
-		m.jobs.Wake()
-	}
 	return nil
 }
 

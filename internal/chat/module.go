@@ -86,7 +86,6 @@ var _ notifier = push.Module{}
 type notifier interface {
 	Notify(ctx context.Context, args push.SendArgs) error
 	NotifyRead(ctx context.Context, userID, conversationID uuid.UUID, badge int) error
-	Wake()
 }
 
 var _ limiter = (*ratelimit.Limiter)(nil)

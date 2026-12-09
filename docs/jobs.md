@@ -31,16 +31,13 @@ Register the handler in the module's `New`; registering the same task twice fail
 err := jobs.Register(runner, m.sendDigest, jobs.Options{Timeout: 30 * time.Second, MaxAttempts: 5})
 ```
 
-Enqueue inside the transaction that makes the job necessary, then wake the runner after the commit. `Enqueue` joins the transaction carried by `ctx` (see [conventions](CONVENTIONS.md#dependencies-and-transactions)):
+Enqueue inside the transaction that makes the job necessary. `Enqueue` joins the transaction carried by `ctx` (see [conventions](CONVENTIONS.md#dependencies-and-transactions)), and its insert also sends `NOTIFY jobs`. PostgreSQL delivers the notification only when the transaction commits, and drops it on rollback, so there is nothing to call after the commit:
 
 ```go
 err := m.tx.WithTx(ctx, func(ctx context.Context) error {
     // ... your writes ...
     return runner.Enqueue(ctx, SendDigestArgs{UserID: id})
 })
-if err == nil {
-    runner.Wake()
-}
 ```
 
 `Register` takes the args type from the handler, so a handler with the wrong argument type does not compile. Changing the payload in a way old rows cannot decode needs a new task name (`.v2`).
@@ -65,7 +62,8 @@ Every run of a scheduled job is a Sentry Crons check-in under the schedule's nam
 
 ```mermaid
 flowchart LR
-    P[Producer: Enqueue in tx, commit] -- Wake --> C[(wake channel, buffer 1)]
+    P[Producer: Enqueue in tx, commit] -- NOTIFY jobs --> N[Listener: LISTEN jobs]
+    N --> C[(wake channel, buffer 1)]
     T[Ticker, every JOB_POLL_INTERVAL] --> L
     C --> L{Worker loop}
     L -- drain --> Q[(jobs table)]
@@ -75,17 +73,17 @@ flowchart LR
     H -- Permanent / last attempt / panic --> F[failed]
 ```
 
-`Runner.Run(ctx)` starts `JOB_WORKERS` goroutines and waits for all of them to stop. Each worker repeats:
+`Runner.Run(ctx)` starts `JOB_WORKERS` goroutines and a listener, and waits for all of them to stop. The listener holds one connection of its own with `LISTEN jobs` and turns every notification into a wakeup. Every API instance listens, so a job enqueued by one instance wakes the others too. When the connection drops, the listener reports the error, waits 5 s and reconnects, and it wakes the workers once after each connect to pick up anything committed while it was away. Each worker repeats:
 
 1. **Drain**: claim and run jobs one by one until none is due. This also runs right after startup, so jobs committed before a restart are picked up without a wakeup.
 2. **Wait** for whichever comes first:
    - the context is cancelled (shutdown): return;
    - a value on the wake channel: drain again;
-   - the ticker fires (every `JOB_POLL_INTERVAL`, default 30 s): drain again. This catches due retries, expired leases and jobs enqueued by another instance.
+   - the ticker fires (every `JOB_POLL_INTERVAL`, default 30 s): drain again. This catches due retries and expired leases, and any notification lost while the listener reconnected.
 
-Each poll touches the database, so a short interval keeps a scale-to-zero database (Neon) awake. Set a longer `JOB_POLL_INTERVAL` (e.g. `5m`) where idle cost matters more than pickup delay; wakeups still start new jobs immediately.
+Each poll touches the database, so a short interval keeps a scale-to-zero database (Neon) awake. Set a longer `JOB_POLL_INTERVAL` (e.g. `5m`) where idle cost matters more than pickup delay; notifications still start new jobs immediately. The listener keeps one connection open at all times, and `LISTEN` needs a direct or session-mode connection: it does not work through a transaction-mode pooler.
 
-The wake channel has a buffer of one, and `Wake` never blocks: if a wakeup is already waiting, another one adds nothing. A wakeup only means "look at the table"; the job itself is always read from PostgreSQL. A worker that claims a job also calls `Wake`, so an idle second worker joins in when there is more work.
+The wake channel has a buffer of one, and a wakeup never blocks: if one is already waiting, another adds nothing. A wakeup only means "look at the table"; the job itself is always read from PostgreSQL. A worker that claims a job also wakes the channel, so an idle second worker joins in when there is more work.
 
 ### Claiming
 

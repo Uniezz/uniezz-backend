@@ -22,7 +22,10 @@ const (
 	minBackoff          = 10 * time.Second
 	maxBackoff          = 10 * time.Minute
 	finishTimeout       = 5 * time.Second
+	listenRetry         = 5 * time.Second
 )
+
+const notifyChannel = "jobs"
 
 const (
 	jobSucceeded = "succeeded"
@@ -36,6 +39,7 @@ type registration struct {
 }
 
 type Runner struct {
+	pool         *pgxpool.Pool
 	db           database.DB
 	workers      int
 	pollInterval time.Duration
@@ -49,6 +53,7 @@ func NewRunner(db *pgxpool.Pool, workers int, pollInterval time.Duration) *Runne
 		pollInterval = defaultPollInterval
 	}
 	r := &Runner{
+		pool:         db,
 		db:           database.New(db),
 		workers:      max(workers, 1),
 		pollInterval: pollInterval,
@@ -59,7 +64,7 @@ func NewRunner(db *pgxpool.Pool, workers int, pollInterval time.Duration) *Runne
 	return r
 }
 
-func (r *Runner) Wake() {
+func (r *Runner) signal() {
 	select {
 	case r.wake <- struct{}{}:
 	default:
@@ -71,10 +76,52 @@ func (r *Runner) Run(ctx context.Context) {
 
 	var wg sync.WaitGroup
 	wg.Go(func() { r.runSchedules(ctx) })
+	wg.Go(func() { r.listen(ctx) })
 	for range r.workers {
 		wg.Go(func() { r.work(ctx) })
 	}
 	wg.Wait()
+}
+
+// Postgres delivers a NOTIFY only after its transaction commits, so a woken
+// worker always finds the job, and a rolled-back enqueue wakes nobody.
+func (r *Runner) listen(ctx context.Context) {
+	for ctx.Err() == nil {
+		err := r.listenOnce(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		telemetry.ReportError(ctx, "listen for jobs", err)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(listenRetry):
+		}
+	}
+}
+
+func (r *Runner) listenOnce(ctx context.Context) error {
+	pooled, err := r.pool.Acquire(ctx)
+	if err != nil {
+		return fmt.Errorf("acquire listen connection: %w", err)
+	}
+	conn := pooled.Hijack()
+	defer func() {
+		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+		defer cancel()
+		_ = conn.Close(closeCtx)
+	}()
+
+	if _, err := conn.Exec(ctx, "LISTEN "+notifyChannel); err != nil {
+		return fmt.Errorf("listen for jobs: %w", err)
+	}
+	r.signal()
+	for {
+		if _, err := conn.WaitForNotification(ctx); err != nil {
+			return fmt.Errorf("wait for job notification: %w", err)
+		}
+		r.signal()
+	}
 }
 
 func (r *Runner) work(ctx context.Context) {
@@ -124,7 +171,7 @@ func (r *Runner) runNext(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	r.Wake()
+	r.signal()
 
 	attrs := []slog.Attr{slog.String("job_kind", job.kind), slog.String("job_id", job.id.String()), slog.Int("attempt", job.attempts)}
 

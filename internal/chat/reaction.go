@@ -78,7 +78,6 @@ func (m Module) reactToMessage(ctx context.Context, userID uuid.UUID, c reaction
 	}
 
 	m.publish(ctx, notes)
-	m.push.Wake()
 	return m.getMessage(ctx, userID, c.MessageID)
 }
 

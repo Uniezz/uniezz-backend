@@ -100,7 +100,7 @@ func (r *Runner) enqueueDue(ctx context.Context, now time.Time) {
 			continue
 		}
 		if tag.RowsAffected() == 1 {
-			r.Wake()
+			r.signal()
 		}
 	}
 }

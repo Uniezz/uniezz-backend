@@ -300,7 +300,6 @@ func (m Module) createGroup(ctx context.Context, creatorID uuid.UUID, c groupCha
 	}
 
 	m.publish(ctx, notes)
-	m.push.Wake()
 	conversation, err := m.getConversation(ctx, creatorID, conversationID)
 	if err != nil {
 		return nil, false, err

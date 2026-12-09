@@ -469,8 +469,6 @@ func (f *fakePush) NotifyRead(_ context.Context, userID, conversationID uuid.UUI
 	return nil
 }
 
-func (f *fakePush) Wake() {}
-
 func (f *fakePush) notices() []push.SendArgs {
 	f.mu.Lock()
 	defer f.mu.Unlock()

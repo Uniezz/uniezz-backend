@@ -134,8 +134,6 @@ func (f *fakePush) Notify(_ context.Context, args push.SendArgs) error {
 	return nil
 }
 
-func (f *fakePush) Wake() {}
-
 func (f *fakePush) to(userID uuid.UUID) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()

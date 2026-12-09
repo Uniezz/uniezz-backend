@@ -245,8 +245,6 @@ func (m Module) deliverMessage(ctx context.Context, created *messageRow, notes [
 	}
 	notes[0].Hydrated = &views[0]
 	m.publish(ctx, notes)
-	m.push.Wake()
-	m.jobs.Wake()
 	return &views[0], nil
 }
 

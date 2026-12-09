@@ -51,7 +51,6 @@ func (m Module) setPostLike(ctx context.Context, userID, postID uuid.UUID, liked
 	if err != nil {
 		return nil, 0, err
 	}
-	m.push.Wake()
 	return state, earned, nil
 }
 
@@ -81,7 +80,6 @@ func (m Module) setCommentLike(ctx context.Context, userID, commentID uuid.UUID,
 	if err != nil {
 		return nil, err
 	}
-	m.push.Wake()
 	return state, nil
 }
 

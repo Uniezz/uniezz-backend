@@ -107,7 +107,6 @@ func (m Module) createComment(ctx context.Context, userID uuid.UUID, in commentI
 		return nil, 0, false, err
 	}
 
-	m.push.Wake()
 	comment, err := m.comment(ctx, userID, commentID)
 	return comment, earned, false, err
 }

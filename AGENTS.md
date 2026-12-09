@@ -75,7 +75,7 @@ Export only `Module`, `New`, sentinel errors, response types, enum types and the
 **Logic** (methods on `Module` with a value receiver) owns every rule except who may call an operation at all, which the operation declares (see HTTP API):
 - Validate and normalise on value types before any I/O, then build the `<x>Fields` or `<x>Filter`.
 - Wrap writes that must be atomic in `m.tx.WithTx(ctx, func(ctx context.Context) error {…})`, and pass the closure's `ctx` to every call inside it. Only logic opens transactions.
-- Run network and storage work (HEAD requests, `media.Claim`, object deletes, `jobs.Wake`) outside the transaction. Run it before the transaction when it decides whether the write may happen, and after commit when it follows from the write.
+- Run network and storage work (HEAD requests, `media.Claim`, object deletes) outside the transaction. A job is enqueued inside it; `Enqueue` wakes the runners on commit, so nothing is called afterwards. Run it before the transaction when it decides whether the write may happen, and after commit when it follows from the write.
 - Prefer one guarded write (`UPDATE … WHERE gender IS NULL`, then `RowsAffected`) over a read followed by a write. When a read must come first, lock the row in that read (`FOR UPDATE` or `FOR NO KEY UPDATE`). Lock several rows of one table in id order.
 - Count a rate limit inside the transaction of the write it limits, so a rejected or failed write costs no quota. Rate limits use `ratelimit.New` and map `ratelimit.ErrLimited` to the module's `ErrRateLimited`.
 - Treat "nothing to do" as success: deleting something already gone, or sending the current value again, returns success.

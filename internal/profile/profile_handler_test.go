@@ -77,7 +77,7 @@ func TestGetMe(t *testing.T) {
 		ctx := context.Background()
 
 		err := database.New(e.pool).WithTx(ctx, func(ctx context.Context) error {
-			_, err := e.module.InitProfile(ctx, u.id, auth.InitialProfile{Programmes: []auth.InitialProgramme{
+			err := e.module.InitProfile(ctx, u.id, auth.InitialProfile{Programmes: []auth.InitialProgramme{
 				{Faculty: "Wydział Prawa", Programme: "Prawo", Level: "long_cycle"},
 				{Faculty: "Wydział Matematyki, Fizyki i Informatyki", Programme: "Informatyka", ModeOfStudies: "full_time", IsPrimary: true},
 			}})

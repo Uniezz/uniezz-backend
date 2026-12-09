@@ -38,9 +38,5 @@ func (m Module) removeContent(ctx context.Context, actorID uuid.UUID, targetType
 		}
 		return m.queueStatement(ctx, SendStatementArgs{UserID: authorID, Action: action, Reason: d.Reason, Note: d.Note})
 	})
-	if err == nil && authorID != uuid.Nil {
-		m.runner.Wake()
-		m.push.Wake()
-	}
 	return err
 }

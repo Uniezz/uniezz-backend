@@ -28,7 +28,10 @@ func (r *Runner) Enqueue(ctx context.Context, args Args) error {
 		return fmt.Errorf("encode %s payload: %w", kind, err)
 	}
 
-	if _, err := r.db.Conn(ctx).Exec(ctx, `INSERT INTO jobs (kind, payload) VALUES ($1, $2)`, kind, payload); err != nil {
+	const query = `
+		WITH job AS (INSERT INTO jobs (kind, payload) VALUES ($1, $2) RETURNING kind)
+		SELECT pg_notify($3, job.kind) FROM job`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, kind, payload, notifyChannel); err != nil {
 		return fmt.Errorf("enqueue %s: %w", kind, err)
 	}
 	return nil

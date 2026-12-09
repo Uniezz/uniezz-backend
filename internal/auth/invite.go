@@ -25,7 +25,6 @@ func (m Module) redeemInvite(ctx context.Context, userID uuid.UUID, change invit
 	}
 
 	earned := 0
-	var afterCommit func()
 	err := m.logins.tx.WithTx(ctx, func(ctx context.Context) error {
 		inviterID, err := m.logins.users.inviter(ctx, code, userID)
 		if err != nil {
@@ -49,11 +48,8 @@ func (m Module) redeemInvite(ctx context.Context, userID uuid.UUID, change invit
 			}
 			return ErrReferralAlreadySet
 		}
-		earned, afterCommit, err = m.logins.referrals.RewardReferral(ctx, userID, inviterID)
+		earned, err = m.logins.referrals.RewardReferral(ctx, userID, inviterID)
 		return err
 	})
-	if err == nil && afterCommit != nil {
-		afterCommit()
-	}
 	return earned, err
 }

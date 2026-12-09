@@ -24,13 +24,12 @@ type logins struct {
 }
 
 type ProfileInitializer interface {
-	InitProfile(ctx context.Context, userID uuid.UUID, initial InitialProfile) (afterCommit func(), err error)
+	InitProfile(ctx context.Context, userID uuid.UUID, initial InitialProfile) error
 }
 
-// ReferralRewarder pays the inviter and the student they invited, and returns the coins paid to the
-// student and a function to call after commit.
+// ReferralRewarder pays the inviter and the student they invited, and returns the coins paid to the student.
 type ReferralRewarder interface {
-	RewardReferral(ctx context.Context, userID, inviterID uuid.UUID) (earned int, afterCommit func(), err error)
+	RewardReferral(ctx context.Context, userID, inviterID uuid.UUID) (int, error)
 }
 
 func newLogins(tx database.Transactor, users *UserRepository, sessions *SessionRepository, loginCodes *loginCodeRepository, universities universityLookup, sessionTTL time.Duration) *logins {
@@ -108,7 +107,6 @@ func (l *logins) signIn(ctx context.Context, id Identity) (*User, error) {
 		return nil, err
 	}
 	var user *User
-	var afterCommit func()
 	err = l.tx.WithTx(ctx, func(ctx context.Context) error {
 		u, created, err := l.users.upsert(ctx, id)
 		if err != nil {
@@ -131,15 +129,10 @@ func (l *logins) signIn(ctx context.Context, id Identity) (*User, error) {
 		if l.profiles == nil {
 			return nil
 		}
-		afterCommit, err = l.profiles.InitProfile(ctx, u.ID, id.Profile)
-		return err
+		return l.profiles.InitProfile(ctx, u.ID, id.Profile)
 	})
 	if err != nil {
 		return nil, err
-	}
-
-	if afterCommit != nil {
-		afterCommit()
 	}
 	return user, nil
 }

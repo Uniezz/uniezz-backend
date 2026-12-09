@@ -20,8 +20,5 @@ func (m Module) completeOnboarding(ctx context.Context, userID uuid.UUID) error 
 		return err
 	}
 
-	if onboarded {
-		m.jobs.Wake()
-	}
 	return nil
 }

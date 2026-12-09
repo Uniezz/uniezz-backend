@@ -40,7 +40,6 @@ var (
 
 type notifier interface {
 	Notify(ctx context.Context, args push.SendArgs) error
-	Wake()
 }
 
 type mediaService interface {

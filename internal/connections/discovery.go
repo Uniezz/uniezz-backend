@@ -163,7 +163,6 @@ func (m Module) act(ctx context.Context, viewerID, candidateID uuid.UUID, mode M
 	if match == nil {
 		return result, nil
 	}
-	m.push.Wake()
 	if err := m.chat.OpenConnectionChat(ctx, viewerID, targetID); err != nil {
 		telemetry.ReportError(ctx, "open connection chat", err)
 	}
