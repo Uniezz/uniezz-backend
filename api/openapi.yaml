@@ -1486,6 +1486,216 @@ components:
       required:
         - items
       type: object
+    Dorm:
+      additionalProperties: false
+      properties:
+        address:
+          description: Null until a moderator or the Google Maps import sets it
+          examples:
+            - Radziszewskiego 17, 20-031 Lublin
+          type:
+            - string
+            - "null"
+        createdAt:
+          format: date-time
+          type: string
+        description:
+          description: Null when the dorm has no description
+          examples:
+            - Seven floors, two-person rooms, a kitchen on every floor.
+          type:
+            - string
+            - "null"
+        googleMapsUrl:
+          description: Null when the dorm has no Google Maps link
+          examples:
+            - https://maps.app.goo.gl/abc123
+          type:
+            - string
+            - "null"
+        googleRating:
+          description: Average Google Maps rating from 1 to 5, null until imported
+          examples:
+            - 3.9
+          format: double
+          type:
+            - number
+            - "null"
+        googleReviewCount:
+          description: Number of Google Maps reviews, null until imported
+          examples:
+            - 214
+          format: int64
+          type:
+            - integer
+            - "null"
+        id:
+          format: uuid
+          type: string
+        latitude:
+          description: Latitude in decimal degrees (WGS 84), null until a moderator or the Google Maps import sets it
+          examples:
+            - 51.2441
+          format: double
+          type:
+            - number
+            - "null"
+        longitude:
+          description: Longitude in decimal degrees (WGS 84), null exactly when latitude is
+          examples:
+            - 22.5426
+          format: double
+          type:
+            - number
+            - "null"
+        name:
+          examples:
+            - DS Femina
+          type: string
+        priceMax:
+          description: Highest monthly price of a bed in PLN, null exactly when priceMin is
+          examples:
+            - 900
+          format: int64
+          type:
+            - integer
+            - "null"
+        priceMin:
+          description: Lowest monthly price of a bed in PLN, null when nobody entered prices
+          examples:
+            - 550
+          format: int64
+          type:
+            - integer
+            - "null"
+        pricesCheckedOn:
+          description: When a moderator last checked the prices, null exactly when priceMin is
+          examples:
+            - "2026-10-01"
+          format: date
+          type:
+            - string
+            - "null"
+        ratingAverage:
+          description: Average student rating from 1 to 5, 0 when nobody reviewed yet
+          examples:
+            - 4.2
+          format: double
+          type: number
+        ratingCount:
+          examples:
+            - 12
+          format: int64
+          type: integer
+        universityIds:
+          description: Universities near the dorm
+          examples:
+            - - umcs
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - name
+        - address
+        - latitude
+        - longitude
+        - description
+        - priceMin
+        - priceMax
+        - pricesCheckedOn
+        - universityIds
+        - googleMapsUrl
+        - googleRating
+        - googleReviewCount
+        - ratingAverage
+        - ratingCount
+        - createdAt
+        - updatedAt
+      type: object
+    DormRequest:
+      additionalProperties: false
+      properties:
+        address:
+          description: Up to 300 characters after cleaning; omitted or empty means none
+          examples:
+            - Radziszewskiego 17, 20-031 Lublin
+          maxLength: 1200
+          type: string
+        description:
+          description: Up to 5000 characters after HTML is stripped; omitted or empty means none
+          maxLength: 20000
+          type: string
+        googleMapsUrl:
+          description: A https Google Maps link to the dorm; omitted or empty means none
+          examples:
+            - https://maps.app.goo.gl/abc123
+          maxLength: 500
+          type: string
+        latitude:
+          description: Give together with longitude; omitted means no location
+          examples:
+            - 51.2441
+          format: double
+          maximum: 90
+          minimum: -90
+          type: number
+        longitude:
+          description: Give together with latitude
+          examples:
+            - 22.5426
+          format: double
+          maximum: 180
+          minimum: -180
+          type: number
+        name:
+          description: 3 to 150 characters after cleaning
+          examples:
+            - DS Femina
+          maxLength: 600
+          minLength: 1
+          type: string
+        priceMax:
+          description: Highest monthly price of a bed in PLN, at least priceMin
+          examples:
+            - 900
+          format: int64
+          maximum: 100000
+          minimum: 0
+          type: integer
+        priceMin:
+          description: Lowest monthly price of a bed in PLN; give together with priceMax and pricesCheckedOn, or none of them
+          examples:
+            - 550
+          format: int64
+          maximum: 100000
+          minimum: 0
+          type: integer
+        pricesCheckedOn:
+          description: When the prices were checked
+          examples:
+            - "2026-10-01"
+          format: date
+          type: string
+        universityIds:
+          description: Ids of supported universities near the dorm
+          examples:
+            - - umcs
+          items:
+            type: string
+          maxItems: 10
+          type:
+            - array
+            - "null"
+      required:
+        - name
+        - universityIds
+      type: object
     EditChatMessageInputBody:
       additionalProperties: false
       properties:
@@ -2219,6 +2429,24 @@ components:
         items:
           items:
             $ref: "#/components/schemas/Course"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
+    ListDormsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Dorm"
           type:
             - array
             - "null"
@@ -10173,6 +10401,244 @@ paths:
       summary: Save a post
       tags:
         - feed
+  /housing/dorms:
+    get:
+      description: Every dorm in the catalogue, ordered by name, whatever the student's own university. Open to guests without a session.
+      operationId: listDorms
+      parameters:
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+        - description: Only dorms near this university
+          explode: false
+          in: query
+          name: universityId
+          schema:
+            description: Only dorms near this university
+            examples:
+              - umcs
+            maxLength: 32
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListDormsOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - {}
+        - bearer: []
+      summary: List dorms
+      tags:
+        - housing
+    post:
+      description: Moderators and admins only. With a Google Maps link, the address, location, Google rating, Google reviews and photo candidates are imported in the background within a few minutes; fields set here are never overwritten.
+      operationId: createDorm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DormRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dorm"
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: Add a dorm to the catalogue
+      tags:
+        - housing
+  /housing/dorms/{id}:
+    get:
+      description: Open to guests without a session.
+      operationId: getDorm
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dorm"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - {}
+        - bearer: []
+      summary: Get a dorm
+      tags:
+        - housing
+    put:
+      description: Moderators and admins only. Every field is replaced; an omitted optional field is cleared. A new Google Maps link drops the old Google data and imports it again in the background.
+      operationId: replaceDorm
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DormRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dorm"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: Replace the details of a dorm
+      tags:
+        - housing
   /media/images:
     get:
       description: Oldest first, paginated by cursor. An image leaves the list once it is marked checked or removed. Private chat images are left out. Moderators and admins only.

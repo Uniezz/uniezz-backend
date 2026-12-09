@@ -13,6 +13,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/connections"
 	"github.com/Uniezz/uniezz-backend/internal/faq"
 	"github.com/Uniezz/uniezz-backend/internal/feed"
+	"github.com/Uniezz/uniezz-backend/internal/housing"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/mail"
 	"github.com/Uniezz/uniezz-backend/internal/media"
@@ -36,6 +37,7 @@ type Modules struct {
 	FAQ         faq.Module
 	Connections connections.Module
 	Study       study.Module
+	Housing     housing.Module
 	Moderation  moderation.Module
 	Rewards     rewards.Module
 	Jobs        *jobs.Runner
@@ -62,6 +64,11 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 	studyModule, err := study.New(db, mediaModule, rewardsModule, pushModule, runner)
+	if err != nil {
+		return Modules{}, err
+	}
+
+	housingModule, err := housing.New(db)
 	if err != nil {
 		return Modules{}, err
 	}
@@ -96,7 +103,7 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 
-	return Modules{Auth: authModule, Media: mediaModule, Chat: chatModule, Push: pushModule, Profile: profileModule, Feed: feedModule, FAQ: faqModule, Connections: connectionsModule, Study: studyModule, Moderation: moderationModule, Rewards: rewardsModule, Jobs: runner}, nil
+	return Modules{Auth: authModule, Media: mediaModule, Chat: chatModule, Push: pushModule, Profile: profileModule, Feed: feedModule, FAQ: faqModule, Connections: connectionsModule, Study: studyModule, Housing: housingModule, Moderation: moderationModule, Rewards: rewardsModule, Jobs: runner}, nil
 }
 
 func (m Modules) Register(api huma.API) {
@@ -110,6 +117,7 @@ func (m Modules) Register(api huma.API) {
 	m.Chat.Register(api)
 	m.Push.Register(api)
 	m.Study.Register(api)
+	m.Housing.Register(api)
 	m.Moderation.Register(api)
 	m.Rewards.Register(api)
 }
