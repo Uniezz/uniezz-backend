@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/google/uuid"
 )
 
@@ -177,7 +178,7 @@ func (m Module) checkUniversities(ctx context.Context, ids []string) error {
 	return nil
 }
 
-func (m Module) toDorm(_ context.Context, row dormRow) Dorm {
+func (m Module) toDorm(ctx context.Context, row dormRow) Dorm {
 	dorm := Dorm{
 		ID:                row.ID,
 		Name:              row.Name,
@@ -196,6 +197,7 @@ func (m Module) toDorm(_ context.Context, row dormRow) Dorm {
 		MyRating:          row.MyRating,
 		CreatedAt:         row.CreatedAt,
 		UpdatedAt:         row.UpdatedAt,
+		CoverURL:          m.media.URLOrNil(ctx, media.RefOf(row.CoverKind, row.CoverObjectKey)),
 	}
 	if dorm.UniversityIDs == nil {
 		dorm.UniversityIDs = []string{}

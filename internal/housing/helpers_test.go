@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,6 +13,8 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/config"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/jobs"
+	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -40,6 +43,8 @@ type testEnv struct {
 	pool       *pgxpool.Pool
 	api        humatest.TestAPI
 	module     Module
+	media      *fakeMedia
+	moderators *fakeAnnouncer
 	university string
 }
 
@@ -52,12 +57,14 @@ func newTestEnv(t *testing.T) *testEnv {
 	}
 	_, api := humatest.New(t, httpapi.NewConfig(&config.Config{}))
 	api.UseMiddleware(authModule.Guard(api))
-	module, err := New(pool)
+	fake := &fakeMedia{pool: pool}
+	moderators := &fakeAnnouncer{}
+	module, err := New(pool, fake, moderators, jobs.NewRunner(pool, 1, time.Hour))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
 	module.Register(api)
-	e := &testEnv{pool: pool, api: api, module: module}
+	e := &testEnv{pool: pool, api: api, module: module, media: fake, moderators: moderators}
 	e.university = e.newUniversity(t)
 	return e
 }
@@ -94,6 +101,8 @@ func (e *testEnv) student(t *testing.T) student {
 	t.Cleanup(func() {
 		for _, query := range []string{
 			"DELETE FROM dorm_reviews WHERE author_id = $1",
+			"DELETE FROM dorm_photos WHERE uploaded_by = $1",
+			"DELETE FROM media WHERE owner_user_id = $1",
 			"DELETE FROM user_roles WHERE user_id = $1",
 			"DELETE FROM users WHERE id = $1",
 		} {
@@ -175,4 +184,116 @@ func expectError(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int, w
 	if body["error"] != wantCode {
 		t.Errorf(`expected {"error":%q}, got %s`, wantCode, rec.Body.String())
 	}
+}
+
+func (e *testEnv) upload(t *testing.T, owner uuid.UUID) uuid.UUID {
+	t.Helper()
+	id := uuid.New()
+	_, err := e.pool.Exec(context.Background(), `
+		INSERT INTO media (id, owner_user_id, kind, object_key, content_type, size_bytes)
+		VALUES ($1, $2, 'dorm', $3, 'image/jpeg', 10)`, id, owner, "dorms/"+id.String()+".jpg")
+	if err != nil {
+		t.Fatalf("insert media: %v", err)
+	}
+	return id
+}
+
+func (e *testEnv) jobCount(t *testing.T, kind string, dormID uuid.UUID) int {
+	t.Helper()
+	t.Cleanup(func() {
+		_, _ = e.pool.Exec(context.Background(), "DELETE FROM jobs WHERE kind = $1 AND payload->>'dormId' = $2", kind, dormID.String())
+	})
+	var n int
+	if err := e.pool.QueryRow(context.Background(), "SELECT count(*) FROM jobs WHERE kind = $1 AND payload->>'dormId' = $2", kind, dormID.String()).Scan(&n); err != nil {
+		t.Fatalf("count jobs: %v", err)
+	}
+	return n
+}
+
+type fakeMedia struct {
+	pool    *pgxpool.Pool
+	mu      sync.Mutex
+	deleted []uuid.UUID
+}
+
+func (f *fakeMedia) CheckUpload(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) error {
+	var found bool
+	err := f.pool.QueryRow(ctx,
+		"SELECT EXISTS (SELECT 1 FROM media WHERE id = $1 AND owner_user_id = $2 AND kind = $3 AND status = 'pending')",
+		mediaID, ownerUserID, kind).Scan(&found)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return media.ErrNotFound
+	}
+	return nil
+}
+
+func (f *fakeMedia) MarkReady(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) error {
+	tag, err := database.New(f.pool).Conn(ctx).Exec(ctx,
+		"UPDATE media SET status = 'ready' WHERE id = $1 AND owner_user_id = $2 AND kind = $3 AND status = 'pending'",
+		mediaID, ownerUserID, kind)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return media.ErrNotFound
+	}
+	return nil
+}
+
+func (f *fakeMedia) MarkDeleting(ctx context.Context, mediaID uuid.UUID) error {
+	tag, err := database.New(f.pool).Conn(ctx).Exec(ctx, "UPDATE media SET status = 'deleting' WHERE id = $1", mediaID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return media.ErrNotFound
+	}
+	return nil
+}
+
+func (f *fakeMedia) Delete(ctx context.Context, mediaID uuid.UUID) error {
+	if _, err := f.pool.Exec(ctx, "DELETE FROM media WHERE id = $1 AND status = 'deleting'", mediaID); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.deleted = append(f.deleted, mediaID)
+	return nil
+}
+
+func (f *fakeMedia) URLOf(_ context.Context, ref media.Ref) (string, error) {
+	return "https://media.test/" + ref.ObjectKey, nil
+}
+
+func (f *fakeMedia) URLOrNil(ctx context.Context, ref *media.Ref) *string {
+	if ref == nil {
+		return nil
+	}
+	url, _ := f.URLOf(ctx, *ref)
+	return &url
+}
+
+type fakeAnnouncer struct {
+	mu    sync.Mutex
+	texts []string
+	err   error
+}
+
+func (f *fakeAnnouncer) Send(_ context.Context, text string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return f.err
+	}
+	f.texts = append(f.texts, text)
+	return nil
+}
+
+func (f *fakeAnnouncer) sent() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.texts...)
 }

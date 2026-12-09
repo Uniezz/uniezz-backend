@@ -30,6 +30,8 @@ type dormRow struct {
 	RatingCount       int
 	RatingSum         int
 	MyRating          *int
+	CoverKind         *string
+	CoverObjectKey    *string
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
@@ -88,6 +90,15 @@ const dormColumns = `d.id, d.name, d.address, d.latitude, d.longitude, d.descrip
 	d.google_maps_url, d.google_rating::float8, d.google_review_count,
 	d.rating_count, d.rating_sum, d.created_at, d.updated_at`
 
+func dormFrom(approved string) string {
+	return `dorms d LEFT JOIN LATERAL (
+		SELECT m.kind, m.object_key FROM dorm_photos p
+		JOIN ready_media m ON m.id = p.media_id
+		WHERE p.dorm_id = d.id AND p.status = ` + approved + `
+		ORDER BY p.created_at DESC, p.id DESC LIMIT 1
+	) cover ON TRUE`
+}
+
 func myRatingOf(viewer string) string {
 	return `(SELECT rating::int FROM dorm_reviews WHERE dorm_id = d.id AND author_id = ` + viewer + `)`
 }
@@ -97,7 +108,7 @@ func scanDorm(row pgx.Row) (*dormRow, error) {
 	err := row.Scan(&d.ID, &d.Name, &d.Address, &d.Latitude, &d.Longitude, &d.Description,
 		&d.PriceMin, &d.PriceMax, &d.PricesCheckedOn, &d.UniversityIDs,
 		&d.GoogleMapsURL, &d.GoogleRating, &d.GoogleReviewCount,
-		&d.RatingCount, &d.RatingSum, &d.CreatedAt, &d.UpdatedAt, &d.MyRating)
+		&d.RatingCount, &d.RatingSum, &d.CreatedAt, &d.UpdatedAt, &d.MyRating, &d.CoverKind, &d.CoverObjectKey)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +126,7 @@ func (r *dormRepository) list(ctx context.Context, f dormFilter) ([]dormRow, err
 	if f.After != nil {
 		where = append(where, "(d.name, d.id) > ("+arg(f.After.Name)+", "+arg(f.After.ID)+")")
 	}
-	query := `SELECT ` + dormColumns + `, ` + myRatingOf(arg(f.ViewerID)) + ` FROM dorms d`
+	query := `SELECT ` + dormColumns + `, ` + myRatingOf(arg(f.ViewerID)) + `, cover.kind, cover.object_key FROM ` + dormFrom(arg(PhotoStatusApproved))
 	if len(where) > 0 {
 		query += ` WHERE ` + strings.Join(where, " AND ")
 	}
@@ -144,7 +155,8 @@ func (r *dormRepository) list(ctx context.Context, f dormFilter) ([]dormRow, err
 func (r *dormRepository) get(ctx context.Context, viewerID *uuid.UUID, id uuid.UUID) (*dormRow, error) {
 	var args database.Args
 	arg := args.Add
-	query := `SELECT ` + dormColumns + `, ` + myRatingOf(arg(viewerID)) + ` FROM dorms d WHERE d.id = ` + arg(id)
+	query := `SELECT ` + dormColumns + `, ` + myRatingOf(arg(viewerID)) + `, cover.kind, cover.object_key FROM ` +
+		dormFrom(arg(PhotoStatusApproved)) + ` WHERE d.id = ` + arg(id)
 	row, err := scanDorm(r.db.Conn(ctx).QueryRow(ctx, query, args...))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound

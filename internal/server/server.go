@@ -68,7 +68,8 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 
-	housingModule, err := housing.New(db)
+	moderators := telegram.New(telegram.APIURL, cfg.TelegramBotToken, cfg.TelegramChatID).Thread(cfg.TelegramModerationThreadID)
+	housingModule, err := housing.New(db, mediaModule, moderators, runner)
 	if err != nil {
 		return Modules{}, err
 	}

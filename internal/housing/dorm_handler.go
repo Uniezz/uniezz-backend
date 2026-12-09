@@ -32,6 +32,7 @@ type Dorm struct {
 	RatingAverage     float64   `json:"ratingAverage" doc:"Average student rating from 1 to 5, 0 when nobody reviewed yet" example:"4.2"`
 	RatingCount       int       `json:"ratingCount" example:"12"`
 	MyRating          *int      `json:"myRating" nullable:"true" minimum:"1" maximum:"5" doc:"The rating in the signed-in student's review, null for guests and when they have not reviewed the dorm" example:"4"`
+	CoverURL          *string   `json:"coverUrl" nullable:"true" format:"uri" doc:"The newest approved photo, null when the dorm has none" example:"https://media.uniezz.pl/dorms/0b6f.jpg"`
 	CreatedAt         time.Time `json:"createdAt"`
 	UpdatedAt         time.Time `json:"updatedAt"`
 }

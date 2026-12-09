@@ -70,6 +70,7 @@ var guestOperations = map[string]bool{
 	"GET /housing/dorms":                 true,
 	"GET /housing/dorms/{id}":            true,
 	"GET /housing/dorms/{id}/reviews":    true,
+	"GET /housing/dorms/{id}/photos":     true,
 	"GET /study/programmes":              true,
 	"GET /study/courses":                 true,
 	"GET /study/courses/similar":         true,

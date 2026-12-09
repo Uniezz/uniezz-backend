@@ -1496,6 +1496,14 @@ components:
           type:
             - string
             - "null"
+        coverUrl:
+          description: The newest approved photo, null when the dorm has none
+          examples:
+            - https://media.uniezz.pl/dorms/0b6f.jpg
+          format: uri
+          type:
+            - string
+            - "null"
         createdAt:
           format: date-time
           type: string
@@ -1626,8 +1634,48 @@ components:
         - ratingAverage
         - ratingCount
         - myRating
+        - coverUrl
         - createdAt
         - updatedAt
+      type: object
+    DormPhoto:
+      additionalProperties: false
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        dormId:
+          format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        source:
+          description: "Who added the photo: a moderator, a student's proposal or the Google Maps import"
+          enum:
+            - staff
+            - student
+            - google
+          type: string
+        status:
+          description: pending until a moderator approves it; only approved photos show on the dorm page
+          enum:
+            - pending
+            - approved
+          type: string
+        url:
+          description: Public URL of the image; it does not expire
+          examples:
+            - https://media.uniezz.pl/dorms/0b6f.jpg
+          format: uri
+          type: string
+      required:
+        - id
+        - dormId
+        - url
+        - source
+        - status
+        - createdAt
       type: object
     DormRequest:
       additionalProperties: false
@@ -2490,6 +2538,24 @@ components:
         - items
         - nextCursor
       type: object
+    ListDormPhotosOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/DormPhoto"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
     ListDormReviewsOutputBody:
       additionalProperties: false
       properties:
@@ -2627,6 +2693,24 @@ components:
             - "null"
         nextCursor:
           description: Pass as cursor to get older notifications; null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
+    ListPendingDormPhotosOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/DormPhoto"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Null on the last page
           type:
             - string
             - "null"
@@ -3313,6 +3397,16 @@ components:
         - university
         - email
         - code
+      type: object
+    PhotoRequest:
+      additionalProperties: false
+      properties:
+        mediaId:
+          description: A dorm upload from POST /media/uploads that the caller uploaded
+          format: uuid
+          type: string
+      required:
+        - mediaId
       type: object
     Poll:
       additionalProperties: false
@@ -10727,6 +10821,210 @@ paths:
       summary: Replace the details of a dorm
       tags:
         - housing
+  /housing/dorms/{id}/photos:
+    get:
+      description: Approved photos only, newest first; the first one is the dorm's cover. Open to guests without a session.
+      operationId: listDormPhotos
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListDormPhotosOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - {}
+        - bearer: []
+      summary: List the photos of a dorm
+      tags:
+        - housing
+    post:
+      description: Moderators and admins only. The photo is approved at once.
+      operationId: addDormPhoto
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhotoRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DormPhoto"
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: Add a photo to a dorm
+      tags:
+        - housing
+  /housing/dorms/{id}/photos/proposals:
+    post:
+      description: The photo stays pending and shows on the dorm page only after a moderator approves it. Counts toward the limit of 20 reviews and photo proposals an hour.
+      operationId: proposeDormPhoto
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhotoRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DormPhoto"
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Propose a photo of a dorm
+      tags:
+        - housing
   /housing/dorms/{id}/review:
     delete:
       description: Removes the rating from the dorm's average. A review or dorm that is already gone is left as it is and the call still succeeds.
@@ -10899,6 +11197,174 @@ paths:
         - {}
         - bearer: []
       summary: List the student reviews of a dorm
+      tags:
+        - housing
+  /housing/photos/pending:
+    get:
+      description: Student proposals and Google Maps imports of every dorm, newest first. Moderators and admins only.
+      operationId: listPendingDormPhotos
+      parameters:
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListPendingDormPhotosOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: List dorm photos waiting for a moderator
+      tags:
+        - housing
+  /housing/photos/{id}:
+    delete:
+      description: Moderators and admins only. Deletes the photo and its image, approved or pending. A photo that is already gone is left as it is and the call still succeeds.
+      operationId: deleteDormPhoto
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: Delete a dorm photo or reject a proposed one
+      tags:
+        - housing
+  /housing/photos/{id}/approval:
+    put:
+      description: Moderators and admins only. The photo shows on the dorm page from now on; approving it again changes nothing.
+      operationId: approveDormPhoto
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DormPhoto"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: Approve a dorm photo
       tags:
         - housing
   /media/images:
