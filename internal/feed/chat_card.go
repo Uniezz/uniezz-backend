@@ -2,6 +2,7 @@ package feed
 
 import (
 	"context"
+	"strings"
 
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/google/uuid"
@@ -27,4 +28,14 @@ func (m Module) ChatCards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UU
 		cards[row.ID] = row
 	}
 	return cards, nil
+}
+
+func fullName(first, last *string) string {
+	parts := make([]string, 0, 2)
+	for _, part := range []*string{first, last} {
+		if part != nil && *part != "" {
+			parts = append(parts, *part)
+		}
+	}
+	return strings.Join(parts, " ")
 }

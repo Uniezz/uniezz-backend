@@ -511,7 +511,7 @@ func (r *postRepository) featured(ctx context.Context, viewerID uuid.UUID, limit
 
 func (r *postRepository) chatCards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]ChatCard, error) {
 	query := `
-		SELECT p.id, p.title, a.first_name || ' ' || a.last_name, img.kind, img.object_key
+		SELECT p.id, p.title, a.first_name, a.last_name, img.kind, img.object_key
 		FROM feed_posts p
 		JOIN public_profiles a ON a.id = p.author_id
 		LEFT JOIN LATERAL (
@@ -532,10 +532,11 @@ func (r *postRepository) chatCards(ctx context.Context, viewerID uuid.UUID, ids 
 	var cards []ChatCard
 	for rows.Next() {
 		var c ChatCard
-		var kind, objectKey *string
-		if err := rows.Scan(&c.ID, &c.Title, &c.Subtitle, &kind, &objectKey); err != nil {
+		var firstName, lastName, kind, objectKey *string
+		if err := rows.Scan(&c.ID, &c.Title, &firstName, &lastName, &kind, &objectKey); err != nil {
 			return nil, fmt.Errorf("scan post card: %w", err)
 		}
+		c.Subtitle = fullName(firstName, lastName)
 		c.Image = media.RefOf(kind, objectKey)
 		cards = append(cards, c)
 	}

@@ -39,4 +39,23 @@ func TestChatCards(t *testing.T) {
 			t.Errorf("cards = %v, %v", cards, err)
 		}
 	})
+	t.Run("a post whose author has no last name still gives a card", func(t *testing.T) {
+		author, viewer := e.user(t), e.user(t)
+		post := e.createPost(t, author, nil)
+		if _, err := e.pool.Exec(ctx, "UPDATE users SET last_name = NULL WHERE id = $1", author.id); err != nil {
+			t.Fatalf("clear last name: %v", err)
+		}
+
+		cards, err := e.module.ChatCards(ctx, viewer.id, []uuid.UUID{post.ID})
+		if err != nil {
+			t.Fatalf("ChatCards: %v", err)
+		}
+		var firstName string
+		if err := e.pool.QueryRow(ctx, "SELECT first_name FROM users WHERE id = $1", author.id).Scan(&firstName); err != nil {
+			t.Fatalf("read first name: %v", err)
+		}
+		if card, ok := cards[post.ID]; !ok || card.Subtitle != firstName {
+			t.Errorf("cards = %+v, want the first name %q as subtitle", cards, firstName)
+		}
+	})
 }
