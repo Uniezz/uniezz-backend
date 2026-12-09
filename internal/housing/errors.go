@@ -13,6 +13,7 @@ var (
 	ErrContentNotAllowed = errors.New("content not allowed")
 	ErrUnknownUniversity = errors.New("unknown university")
 	ErrInvalidMapsURL    = errors.New("not a google maps link")
+	ErrRateLimited       = errors.New("too many reviews or photo proposals")
 )
 
 var errorResponses = httpapi.ErrorResponses{
@@ -21,5 +22,6 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrContentNotAllowed, Status: http.StatusBadRequest, Code: "content_not_allowed"},
 	{Err: ErrUnknownUniversity, Status: http.StatusBadRequest, Code: "unknown_university"},
 	{Err: ErrInvalidMapsURL, Status: http.StatusBadRequest, Code: "invalid_maps_url"},
+	{Err: ErrRateLimited, Status: http.StatusTooManyRequests, Code: "rate_limited"},
 	{Err: httpapi.ErrInvalidCursor, Status: http.StatusBadRequest, Code: "invalid_cursor"},
 }

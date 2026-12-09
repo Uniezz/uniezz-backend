@@ -31,6 +31,7 @@ type Dorm struct {
 	GoogleReviewCount *int      `json:"googleReviewCount" nullable:"true" doc:"Number of Google Maps reviews, null until imported" example:"214"`
 	RatingAverage     float64   `json:"ratingAverage" doc:"Average student rating from 1 to 5, 0 when nobody reviewed yet" example:"4.2"`
 	RatingCount       int       `json:"ratingCount" example:"12"`
+	MyRating          *int      `json:"myRating" nullable:"true" minimum:"1" maximum:"5" doc:"The rating in the signed-in student's review, null for guests and when they have not reviewed the dorm" example:"4"`
 	CreatedAt         time.Time `json:"createdAt"`
 	UpdatedAt         time.Time `json:"updatedAt"`
 }

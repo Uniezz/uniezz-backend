@@ -93,6 +93,7 @@ func (e *testEnv) student(t *testing.T) student {
 	}
 	t.Cleanup(func() {
 		for _, query := range []string{
+			"DELETE FROM dorm_reviews WHERE author_id = $1",
 			"DELETE FROM user_roles WHERE user_id = $1",
 			"DELETE FROM users WHERE id = $1",
 		} {
@@ -106,6 +107,16 @@ func (e *testEnv) student(t *testing.T) student {
 		t.Fatalf("create session: %v", err)
 	}
 	return student{id: id, bearer: "Authorization: Bearer " + token.String()}
+}
+
+func (e *testEnv) block(t *testing.T, blocker, blocked uuid.UUID) {
+	t.Helper()
+	if _, err := e.pool.Exec(context.Background(), "INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2)", blocker, blocked); err != nil {
+		t.Fatalf("block: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = e.pool.Exec(context.Background(), "DELETE FROM blocks WHERE blocker_id = $1 AND blocked_id = $2", blocker, blocked)
+	})
 }
 
 func (e *testEnv) moderator(t *testing.T) student {

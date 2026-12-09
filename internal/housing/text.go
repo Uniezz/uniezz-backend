@@ -16,6 +16,9 @@ const (
 	maxNameLength        = 150
 	maxAddressLength     = 300
 	maxDescriptionLength = 5000
+	maxReviewLength      = 1000
+	minRating            = 1
+	maxRating            = 5
 	maxMapsURLLength     = 500
 	maxUniversities      = 10
 	maxPricePLN          = 100000
@@ -66,6 +69,17 @@ func cleanDescription(s *string) (*string, error) {
 		return nil, fmt.Errorf("%w: %w", ErrContentNotAllowed, err)
 	}
 	return &clean, nil
+}
+
+func cleanReview(s string) (string, error) {
+	clean := text.Plain(s, true)
+	if n := utf8.RuneCountInString(clean); n == 0 || n > maxReviewLength {
+		return "", ErrInvalidInput
+	}
+	if err := text.Allowed("content", clean); err != nil {
+		return "", fmt.Errorf("%w: %w", ErrContentNotAllowed, err)
+	}
+	return clean, nil
 }
 
 func cleanMapsURL(s *string) (*string, error) {

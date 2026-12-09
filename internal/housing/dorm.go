@@ -193,6 +193,7 @@ func (m Module) toDorm(_ context.Context, row dormRow) Dorm {
 		GoogleReviewCount: row.GoogleReviewCount,
 		RatingAverage:     ratingAverage(row.RatingSum, row.RatingCount),
 		RatingCount:       row.RatingCount,
+		MyRating:          row.MyRating,
 		CreatedAt:         row.CreatedAt,
 		UpdatedAt:         row.UpdatedAt,
 	}

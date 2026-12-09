@@ -1548,6 +1548,16 @@ components:
           type:
             - number
             - "null"
+        myRating:
+          description: The rating in the signed-in student's review, null for guests and when they have not reviewed the dorm
+          examples:
+            - 4
+          format: int64
+          maximum: 5
+          minimum: 1
+          type:
+            - integer
+            - "null"
         name:
           examples:
             - DS Femina
@@ -1615,6 +1625,7 @@ components:
         - googleReviewCount
         - ratingAverage
         - ratingCount
+        - myRating
         - createdAt
         - updatedAt
       type: object
@@ -1695,6 +1706,44 @@ components:
       required:
         - name
         - universityIds
+      type: object
+    DormReview:
+      additionalProperties: false
+      properties:
+        content:
+          examples:
+            - Quiet floors, but the kitchen is shared by 30 people.
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        dormId:
+          format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        isMine:
+          description: True when the signed-in student wrote the review and may change or delete it; false for guests
+          type: boolean
+        rating:
+          examples:
+            - 4
+          format: int64
+          maximum: 5
+          minimum: 1
+          type: integer
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - dormId
+        - rating
+        - content
+        - isMine
+        - createdAt
+        - updatedAt
       type: object
     EditChatMessageInputBody:
       additionalProperties: false
@@ -2429,6 +2478,24 @@ components:
         items:
           items:
             $ref: "#/components/schemas/Course"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
+    ListDormReviewsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/DormReview"
           type:
             - array
             - "null"
@@ -4509,6 +4576,27 @@ components:
         - details
         - status
         - createdAt
+      type: object
+    ReviewDormInputBody:
+      additionalProperties: false
+      properties:
+        content:
+          description: Up to 1000 characters after HTML is stripped
+          examples:
+            - Quiet floors, but the kitchen is shared by 30 people.
+          maxLength: 4000
+          minLength: 1
+          type: string
+        rating:
+          examples:
+            - 4
+          format: int64
+          maximum: 5
+          minimum: 1
+          type: integer
+      required:
+        - rating
+        - content
       type: object
     ReviewProfessorInputBody:
       additionalProperties: false
@@ -10637,6 +10725,180 @@ paths:
             - moderator
             - admin
       summary: Replace the details of a dorm
+      tags:
+        - housing
+  /housing/dorms/{id}/review:
+    delete:
+      description: Removes the rating from the dorm's average. A review or dorm that is already gone is left as it is and the call still succeeds.
+      operationId: deleteMyDormReview
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Delete the student's own review of a dorm
+      tags:
+        - housing
+    put:
+      description: One review per student and dorm; reviewing again replaces the rating and text. Reviews are shown without their author. Counts toward the limit of 20 reviews and photo proposals an hour.
+      operationId: reviewDorm
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewDormInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DormReview"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Review a dorm
+      tags:
+        - housing
+  /housing/dorms/{id}/reviews:
+    get:
+      description: Newest first. Reviews of blocked students are left out. Open to guests without a session.
+      operationId: listDormReviews
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListDormReviewsOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - {}
+        - bearer: []
+      summary: List the student reviews of a dorm
       tags:
         - housing
   /media/images:
