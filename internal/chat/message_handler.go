@@ -6,7 +6,9 @@ import (
 	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
+	"github.com/Uniezz/uniezz-backend/internal/feed"
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 )
@@ -62,12 +64,45 @@ func (CardType) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.Sche
 }
 
 type SharedCard struct {
-	ItemType  CardType  `json:"itemType" doc:"More types may be added; show an unknown one as the message body"`
-	ItemID    uuid.UUID `json:"itemId" format:"uuid"`
-	Available bool      `json:"available" doc:"False when the item was deleted or the viewer may not see it, and in stream events; fetch the message to resolve it"`
-	Title     *string   `json:"title" nullable:"true" doc:"Null when the card is not available"`
-	Subtitle  *string   `json:"subtitle" nullable:"true" doc:"The post author, the faculty of the course, the course of the notes or the primary programme of the student; null when not available or unknown"`
-	ImageURL  *string   `json:"imageUrl" nullable:"true" doc:"First image of a post or the avatar of a student; null otherwise"`
+	ItemType  CardType       `json:"itemType" doc:"More types may be added; show an unknown one as the message body"`
+	ItemID    uuid.UUID      `json:"itemId" format:"uuid"`
+	Available bool           `json:"available" doc:"False when the item was deleted or the viewer may not see it, and in stream events; fetch the message to resolve it"`
+	Title     *string        `json:"title" nullable:"true" doc:"Null when the card is not available"`
+	Subtitle  *string        `json:"subtitle" nullable:"true" doc:"The post author, the faculty of the course, the course of the notes or the primary programme of the student; null when not available or unknown"`
+	ImageURL  *string        `json:"imageUrl" nullable:"true" doc:"First image of a post, the image of notes that are a photo, or the avatar of a student; null otherwise"`
+	Post      *SharedPost    `json:"post,omitempty" doc:"Set only when itemType is post and the card is available"`
+	Course    *SharedCourse  `json:"course,omitempty" doc:"Set only when itemType is course and the card is available"`
+	Notes     *SharedNotes   `json:"notes,omitempty" doc:"Set only when itemType is notes and the card is available"`
+	Profile   *SharedProfile `json:"profile,omitempty" doc:"Set only when itemType is profile and the card is available"`
+}
+
+type SharedPost struct {
+	Author        feed.Author `json:"author"`
+	CreatedAt     time.Time   `json:"createdAt"`
+	Type          string      `json:"type" enum:"announcement,event,question"`
+	LikesCount    int         `json:"likesCount" example:"12"`
+	CommentsCount int         `json:"commentsCount" example:"3"`
+}
+
+type SharedCourse struct {
+	UniversityID  string  `json:"universityId" example:"umcs"`
+	Faculty       string  `json:"faculty" doc:"Name of the faculty" example:"Wydział Matematyki, Fizyki i Informatyki"`
+	Difficulty    int     `json:"difficulty" minimum:"1" maximum:"5" example:"4"`
+	RatingAverage float64 `json:"ratingAverage" doc:"Average student rating from 1 to 5, 0 when nobody rated yet" example:"4.2"`
+	RatingCount   int     `json:"ratingCount" example:"17"`
+}
+
+type SharedNotes struct {
+	Type         study.FileType `json:"type" enum:"exam,colloquium,lab,notes"`
+	CourseName   string         `json:"courseName" example:"Calculus I"`
+	UniversityID string         `json:"universityId" example:"umcs"`
+	CreatedAt    time.Time      `json:"createdAt"`
+}
+
+type SharedProfile struct {
+	AvatarURL    *string `json:"avatarUrl" nullable:"true" doc:"Null when the student has no avatar"`
+	UniversityID string  `json:"universityId" example:"umcs"`
+	Programme    *string `json:"programme" nullable:"true" doc:"The student's primary programme; null when they have none" example:"Computer Science"`
 }
 
 type cardRequest struct {

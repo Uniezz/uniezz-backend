@@ -4470,8 +4470,11 @@ components:
         available:
           description: False when the item was deleted or the viewer may not see it, and in stream events; fetch the message to resolve it
           type: boolean
+        course:
+          $ref: "#/components/schemas/SharedCourse"
+          description: Set only when itemType is course and the card is available
         imageUrl:
-          description: First image of a post or the avatar of a student; null otherwise
+          description: First image of a post, the image of notes that are a photo, or the avatar of a student; null otherwise
           type:
             - string
             - "null"
@@ -4486,6 +4489,15 @@ components:
             - course
             - notes
             - profile
+        notes:
+          $ref: "#/components/schemas/SharedNotes"
+          description: Set only when itemType is notes and the card is available
+        post:
+          $ref: "#/components/schemas/SharedPost"
+          description: Set only when itemType is post and the card is available
+        profile:
+          $ref: "#/components/schemas/SharedProfile"
+          description: Set only when itemType is profile and the card is available
         subtitle:
           description: The post author, the faculty of the course, the course of the notes or the primary programme of the student; null when not available or unknown
           type:
@@ -4503,6 +4515,125 @@ components:
         - title
         - subtitle
         - imageUrl
+      type: object
+    SharedCourse:
+      additionalProperties: false
+      properties:
+        difficulty:
+          examples:
+            - 4
+          format: int64
+          maximum: 5
+          minimum: 1
+          type: integer
+        faculty:
+          description: Name of the faculty
+          examples:
+            - Wydział Matematyki, Fizyki i Informatyki
+          type: string
+        ratingAverage:
+          description: Average student rating from 1 to 5, 0 when nobody rated yet
+          examples:
+            - 4.2
+          format: double
+          type: number
+        ratingCount:
+          examples:
+            - 17
+          format: int64
+          type: integer
+        universityId:
+          examples:
+            - umcs
+          type: string
+      required:
+        - universityId
+        - faculty
+        - difficulty
+        - ratingAverage
+        - ratingCount
+      type: object
+    SharedNotes:
+      additionalProperties: false
+      properties:
+        courseName:
+          examples:
+            - Calculus I
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        type:
+          enum:
+            - exam
+            - colloquium
+            - lab
+            - notes
+          type: string
+        universityId:
+          examples:
+            - umcs
+          type: string
+      required:
+        - type
+        - courseName
+        - universityId
+        - createdAt
+      type: object
+    SharedPost:
+      additionalProperties: false
+      properties:
+        author:
+          $ref: "#/components/schemas/Author"
+        commentsCount:
+          examples:
+            - 3
+          format: int64
+          type: integer
+        createdAt:
+          format: date-time
+          type: string
+        likesCount:
+          examples:
+            - 12
+          format: int64
+          type: integer
+        type:
+          enum:
+            - announcement
+            - event
+            - question
+          type: string
+      required:
+        - author
+        - createdAt
+        - type
+        - likesCount
+        - commentsCount
+      type: object
+    SharedProfile:
+      additionalProperties: false
+      properties:
+        avatarUrl:
+          description: Null when the student has no avatar
+          type:
+            - string
+            - "null"
+        programme:
+          description: The student's primary programme; null when they have none
+          examples:
+            - Computer Science
+          type:
+            - string
+            - "null"
+        universityId:
+          examples:
+            - umcs
+          type: string
+      required:
+        - avatarUrl
+        - universityId
+        - programme
       type: object
     Student:
       additionalProperties: false

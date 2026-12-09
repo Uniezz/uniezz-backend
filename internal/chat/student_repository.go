@@ -20,11 +20,12 @@ type studentRow struct {
 }
 
 type profileCardRow struct {
-	ID        uuid.UUID
-	FirstName string
-	LastName  string
-	Programme string
-	Avatar    *media.Ref
+	ID           uuid.UUID
+	FirstName    string
+	LastName     string
+	UniversityID string
+	Programme    string
+	Avatar       *media.Ref
 }
 
 type studentRepository struct {
@@ -79,7 +80,7 @@ func (r *studentRepository) listBlocked(ctx context.Context, viewerID uuid.UUID,
 
 func (r *studentRepository) cards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]profileCardRow, error) {
 	const query = `
-		SELECT p.id, p.first_name, p.last_name, COALESCE(p.programme_name, ''), a.kind, a.object_key
+		SELECT p.id, p.first_name, p.last_name, p.university_id, COALESCE(p.programme_name, ''), a.kind, a.object_key
 		FROM profile_cards p
 		LEFT JOIN ready_media a ON a.id = p.avatar_media_id
 		WHERE p.id = ANY($2)
@@ -94,7 +95,7 @@ func (r *studentRepository) cards(ctx context.Context, viewerID uuid.UUID, ids [
 	for rows.Next() {
 		var c profileCardRow
 		var kind, key *string
-		if err := rows.Scan(&c.ID, &c.FirstName, &c.LastName, &c.Programme, &kind, &key); err != nil {
+		if err := rows.Scan(&c.ID, &c.FirstName, &c.LastName, &c.UniversityID, &c.Programme, &kind, &key); err != nil {
 			return nil, fmt.Errorf("scan profile card: %w", err)
 		}
 		c.Avatar = media.RefOf(kind, key)
