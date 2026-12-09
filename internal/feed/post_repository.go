@@ -23,8 +23,6 @@ type authorRow struct {
 	Roles        []auth.Role
 }
 
-const authorRoles = `ARRAY(SELECT s.role FROM staff_roles s WHERE s.user_id = a.id ORDER BY s.role)`
-
 type postRow struct {
 	ID            uuid.UUID
 	Author        authorRow
@@ -48,7 +46,7 @@ const postColumns = `
 		p.likes_count, p.comments_count, p.created_at, p.edited_at,
 		EXISTS (SELECT 1 FROM feed_post_likes l WHERE l.post_id = p.id AND l.user_id = $1),
 		EXISTS (SELECT 1 FROM feed_post_saves s WHERE s.post_id = p.id AND s.user_id = $1),
-		a.id, a.first_name, a.last_name, a.university_id, avatar.kind, avatar.object_key, ` + authorRoles
+		a.id, a.first_name, a.last_name, a.university_id, avatar.kind, avatar.object_key, a.roles`
 
 const postFrom = `
 	FROM feed_posts p

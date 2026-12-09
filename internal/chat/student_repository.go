@@ -38,8 +38,7 @@ func newStudentRepository(db database.DB) *studentRepository {
 
 func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]studentRow, error) {
 	const query = `
-		SELECT u.id, u.first_name, u.last_name, u.university_id, a.kind, a.object_key,
-			ARRAY(SELECT s.role FROM staff_roles s WHERE s.user_id = u.id ORDER BY s.role)
+		SELECT u.id, u.first_name, u.last_name, u.university_id, a.kind, a.object_key, u.roles
 		FROM public_profiles u
 		LEFT JOIN ready_media a ON a.id = u.avatar_media_id
 		WHERE u.id = ANY($1)`
