@@ -47,6 +47,7 @@ type mediaService interface {
 	CheckUpload(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) error
 	MarkReady(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) error
 	URLOf(ctx context.Context, ref media.Ref) (string, error)
+	URLOrNil(ctx context.Context, ref *media.Ref) *string
 	MarkDeleting(ctx context.Context, mediaID uuid.UUID) error
 	Delete(ctx context.Context, mediaID uuid.UUID) error
 }

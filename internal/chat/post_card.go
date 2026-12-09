@@ -140,7 +140,7 @@ func (m Module) cardViews(ctx context.Context, viewerID uuid.UUID, rows []messag
 		if subtitle != "" {
 			card.Subtitle = &subtitle
 		}
-		card.ImageURL = m.mediaURL(ctx, item.Image)
+		card.ImageURL = m.media.URLOrNil(ctx, item.Image)
 	}
 	return cards, nil
 }

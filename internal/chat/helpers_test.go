@@ -96,6 +96,14 @@ func (f *fakeMedia) URLOf(_ context.Context, ref media.Ref) (string, error) {
 	return "https://media.test/" + ref.ObjectKey, nil
 }
 
+func (f *fakeMedia) URLOrNil(_ context.Context, ref *media.Ref) *string {
+	if ref == nil {
+		return nil
+	}
+	url := "https://media.test/" + ref.ObjectKey
+	return &url
+}
+
 func (f *fakeMedia) Import(ctx context.Context, ownerUserID uuid.UUID, kind media.Kind, sourceURL string) (uuid.UUID, error) {
 	f.mu.Lock()
 	f.imported = append(f.imported, sourceURL)

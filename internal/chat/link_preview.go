@@ -278,7 +278,7 @@ func (m Module) previewViews(ctx context.Context, messageIDs []uuid.UUID) (map[u
 		return nil, err
 	}
 	for _, p := range rows {
-		views[p.MessageID] = &LinkPreview{URL: p.URL, Title: p.Title, Description: p.Description, SiteName: p.SiteName, ImageURL: m.mediaURL(ctx, p.Image)}
+		views[p.MessageID] = &LinkPreview{URL: p.URL, Title: p.Title, Description: p.Description, SiteName: p.SiteName, ImageURL: m.media.URLOrNil(ctx, p.Image)}
 	}
 	return views, nil
 }

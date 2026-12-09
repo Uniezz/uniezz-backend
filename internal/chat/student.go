@@ -2,10 +2,8 @@ package chat
 
 import (
 	"context"
-	"log/slog"
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
-	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/Uniezz/uniezz-backend/internal/text"
 	"github.com/google/uuid"
 )
@@ -28,7 +26,7 @@ func (m Module) studentMap(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]
 			FirstName:    row.FirstName,
 			LastName:     row.LastName,
 			UniversityID: &university,
-			AvatarURL:    m.mediaURL(ctx, row.Avatar),
+			AvatarURL:    m.media.URLOrNil(ctx, row.Avatar),
 			Roles:        text.NonNil(row.Roles),
 		}
 	}
@@ -43,16 +41,4 @@ func studentOf(students map[uuid.UUID]Student, id *uuid.UUID) Student {
 		return s
 	}
 	return Student{Deleted: true, Roles: []auth.Role{}}
-}
-
-func (m Module) mediaURL(ctx context.Context, ref *media.Ref) *string {
-	if ref == nil {
-		return nil
-	}
-	url, err := m.media.URLOf(ctx, *ref)
-	if err != nil {
-		slog.WarnContext(ctx, "build media url", slog.Any("error", err))
-		return nil
-	}
-	return &url
 }

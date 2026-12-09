@@ -663,7 +663,7 @@ func (m Module) messageViews(ctx context.Context, viewerID uuid.UUID, rows []mes
 	expiresAt := m.now().Add(media.PrivateURLTTL)
 	attachments := make(map[uuid.UUID][]Attachment, len(rows))
 	for _, a := range attachmentRows {
-		url := m.mediaURL(ctx, &a.Ref)
+		url := m.media.URLOrNil(ctx, &a.Ref)
 		if url == nil {
 			continue
 		}

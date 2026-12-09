@@ -57,6 +57,7 @@ type mediaService interface {
 	MarkDeletingMany(ctx context.Context, mediaIDs []uuid.UUID) error
 	Delete(ctx context.Context, mediaID uuid.UUID) error
 	URLOf(ctx context.Context, ref media.Ref) (string, error)
+	URLOrNil(ctx context.Context, ref *media.Ref) *string
 	Import(ctx context.Context, ownerUserID uuid.UUID, kind media.Kind, sourceURL string) (uuid.UUID, error)
 	Copy(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) (uuid.UUID, error)
 }

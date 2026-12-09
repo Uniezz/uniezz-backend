@@ -99,6 +99,14 @@ func (f *fakeMedia) URLOf(_ context.Context, ref media.Ref) (string, error) {
 	return "https://media.test/" + ref.ObjectKey, nil
 }
 
+func (f *fakeMedia) URLOrNil(_ context.Context, ref *media.Ref) *string {
+	if ref == nil {
+		return nil
+	}
+	url := "https://media.test/" + ref.ObjectKey
+	return &url
+}
+
 func avatarURL(mediaID uuid.UUID) string {
 	return "https://media.test/avatars/" + mediaID.String() + ".jpg"
 }

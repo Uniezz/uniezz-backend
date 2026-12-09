@@ -6,7 +6,6 @@ import (
 	"log/slog"
 
 	"github.com/Uniezz/uniezz-backend/internal/media"
-	"github.com/Uniezz/uniezz-backend/internal/telemetry"
 	"github.com/google/uuid"
 )
 
@@ -31,18 +30,6 @@ var (
 		current: func(p *profileRow) *uuid.UUID { return p.BannerMediaID },
 	}
 )
-
-func (m Module) mediaURL(ctx context.Context, ref *media.Ref) *string {
-	if ref == nil {
-		return nil
-	}
-	url, err := m.media.URLOf(ctx, *ref)
-	if err != nil {
-		telemetry.ReportError(ctx, "resolve profile media URL", err, slog.String("object_key", ref.ObjectKey))
-		return nil
-	}
-	return &url
-}
 
 func (m Module) claimMedia(ctx context.Context, userID uuid.UUID, slot mediaSlot, mediaID *uuid.UUID) (*uuid.UUID, error) {
 	if mediaID == nil {
