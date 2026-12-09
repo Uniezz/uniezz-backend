@@ -137,4 +137,18 @@ func TestForward(t *testing.T) {
 			t.Errorf("forward = %+v", seen.Forward)
 		}
 	})
+	t.Run("a banned original author is left out", func(t *testing.T) {
+		a, b := e.friends(t)
+		c := e.befriend(t, b)
+		original := e.send(t, a, e.direct(t, a, b).ID, "hello")
+		forwarded := e.forward(t, b, e.direct(t, b, c).ID, original.ID)
+		if _, err := e.pool.Exec(context.Background(), "UPDATE users SET banned_at = NOW() WHERE id = $1", a.id); err != nil {
+			t.Fatalf("ban: %v", err)
+		}
+
+		seen := decode[Message](t, e.api.Get("/chat/messages/"+forwarded.ID.String(), c.bearer), http.StatusOK)
+		if seen.Forward == nil || !seen.Forward.Available || seen.Forward.Sender != nil {
+			t.Errorf("forward = %+v", seen.Forward)
+		}
+	})
 }

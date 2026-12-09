@@ -93,7 +93,7 @@ func (m Module) forwardViews(ctx context.Context, viewerID uuid.UUID, rows []mes
 		return forwards, nil
 	}
 
-	hidden, err := m.students.listBlocked(ctx, viewerID, senderIDs)
+	hidden, err := m.students.listHidden(ctx, viewerID, senderIDs)
 	if err != nil {
 		return nil, err
 	}

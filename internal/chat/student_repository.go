@@ -65,14 +65,14 @@ func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]stu
 	return students, nil
 }
 
-func (r *studentRepository) listBlocked(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
-	const query = `SELECT other_id FROM blocked_pairs WHERE user_id = $1 AND other_id = ANY($2)`
-	blocked, err := scanUUIDs(ctx, r.db, "list blocked students", query, viewerID, ids)
+func (r *studentRepository) listHidden(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	query := `SELECT s.id FROM unnest($2::uuid[]) s(id) WHERE NOT ` + auth.NotHidden("$1", "s.id")
+	hidden, err := scanUUIDs(ctx, r.db, "list hidden students", query, viewerID, ids)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]bool, len(blocked))
-	for _, id := range blocked {
+	out := make(map[uuid.UUID]bool, len(hidden))
+	for _, id := range hidden {
 		out[id] = true
 	}
 	return out, nil
