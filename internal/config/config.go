@@ -41,10 +41,13 @@ type Config struct {
 	SentryEnvironment string
 	SentryRelease     string
 
-	TelegramBotToken          string
-	TelegramChatID            string
-	TelegramAlertsThreadID    int
-	TelegramNewcomersThreadID int
+	TelegramBotToken           string
+	TelegramChatID             string
+	TelegramAlertsThreadID     int
+	TelegramNewcomersThreadID  int
+	TelegramModerationThreadID int
+
+	ApifyToken string
 
 	S3Region          string
 	S3Bucket          string
@@ -93,6 +96,7 @@ func Load() (*Config, error) {
 		SentryRelease:      os.Getenv("SENTRY_RELEASE"),
 		TelegramBotToken:   os.Getenv("TELEGRAM_BOT_TOKEN"),
 		TelegramChatID:     os.Getenv("TELEGRAM_CHAT_ID"),
+		ApifyToken:         os.Getenv("APIFY_TOKEN"),
 		S3Region:           getEnv("S3_REGION", "us-east-1"),
 		S3Bucket:           getEnv("S3_BUCKET", "uniezz-media"),
 		S3AccessKeyID:      os.Getenv("S3_ACCESS_KEY_ID"),
@@ -143,6 +147,7 @@ func Load() (*Config, error) {
 	}
 	cfg.TelegramAlertsThreadID = threads["alerts"]
 	cfg.TelegramNewcomersThreadID = threads["newcomers"]
+	cfg.TelegramModerationThreadID = threads["moderation"]
 
 	cfg.CORSAllowedOrigins = splitOrigins(getEnv("CORS_ALLOWED_ORIGINS", cfg.AppWebURL))
 

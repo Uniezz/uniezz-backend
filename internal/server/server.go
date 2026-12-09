@@ -7,12 +7,14 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Uniezz/uniezz-backend/internal/apify"
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/chat"
 	"github.com/Uniezz/uniezz-backend/internal/config"
 	"github.com/Uniezz/uniezz-backend/internal/connections"
 	"github.com/Uniezz/uniezz-backend/internal/faq"
 	"github.com/Uniezz/uniezz-backend/internal/feed"
+	"github.com/Uniezz/uniezz-backend/internal/housing"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/mail"
 	"github.com/Uniezz/uniezz-backend/internal/media"
@@ -36,6 +38,7 @@ type Modules struct {
 	FAQ         faq.Module
 	Connections connections.Module
 	Study       study.Module
+	Housing     housing.Module
 	Moderation  moderation.Module
 	Rewards     rewards.Module
 	Jobs        *jobs.Runner
@@ -66,13 +69,19 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 
+	moderators := telegram.New(telegram.APIURL, cfg.TelegramBotToken, cfg.TelegramChatID).Thread(cfg.TelegramModerationThreadID)
+	housingModule, err := housing.New(db, mediaModule, apify.New(apify.APIURL, cfg.ApifyToken), moderators, runner)
+	if err != nil {
+		return Modules{}, err
+	}
+
 	chatModule, err := chat.New(db, mediaModule, feedModule, studyModule, pushModule, runner)
 	if err != nil {
 		return Modules{}, err
 	}
 
 	newcomers := telegram.New(telegram.APIURL, cfg.TelegramBotToken, cfg.TelegramChatID).Thread(cfg.TelegramNewcomersThreadID)
-	profileModule, err := profile.New(db, mediaModule, []profile.UserForgetter{feedModule, studyModule, chatModule}, rewardsModule, newcomers, pushModule, runner)
+	profileModule, err := profile.New(db, mediaModule, []profile.UserForgetter{feedModule, studyModule, chatModule, housingModule}, rewardsModule, newcomers, pushModule, runner)
 	if err != nil {
 		return Modules{}, err
 	}
@@ -91,12 +100,12 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 
-	moderationModule, err := moderation.New(db, feedModule, profileModule, connectionsModule, studyModule, chatModule, authModule, mailModule, pushModule, runner)
+	moderationModule, err := moderation.New(db, feedModule, profileModule, connectionsModule, studyModule, chatModule, housingModule, authModule, mailModule, pushModule, runner)
 	if err != nil {
 		return Modules{}, err
 	}
 
-	return Modules{Auth: authModule, Media: mediaModule, Chat: chatModule, Push: pushModule, Profile: profileModule, Feed: feedModule, FAQ: faqModule, Connections: connectionsModule, Study: studyModule, Moderation: moderationModule, Rewards: rewardsModule, Jobs: runner}, nil
+	return Modules{Auth: authModule, Media: mediaModule, Chat: chatModule, Push: pushModule, Profile: profileModule, Feed: feedModule, FAQ: faqModule, Connections: connectionsModule, Study: studyModule, Housing: housingModule, Moderation: moderationModule, Rewards: rewardsModule, Jobs: runner}, nil
 }
 
 func (m Modules) Register(api huma.API) {
@@ -110,6 +119,7 @@ func (m Modules) Register(api huma.API) {
 	m.Chat.Register(api)
 	m.Push.Register(api)
 	m.Study.Register(api)
+	m.Housing.Register(api)
 	m.Moderation.Register(api)
 	m.Rewards.Register(api)
 }

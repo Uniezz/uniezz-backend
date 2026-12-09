@@ -15,9 +15,9 @@ type uploadHandler struct {
 
 type createUploadInput struct {
 	Body struct {
-		Kind        Kind    `json:"kind" enum:"avatar,banner,feed,chat,exam" doc:"What the file will be used for"`
+		Kind        Kind    `json:"kind" enum:"avatar,banner,feed,chat,exam,dorm" doc:"What the file will be used for"`
 		ContentType string  `json:"contentType" enum:"image/jpeg,image/png,image/webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/markdown,application/zip" doc:"MIME type the file will be uploaded with; images for every kind, application/pdf also for exam, and every other type for chat only"`
-		Size        int64   `json:"size" minimum:"1" doc:"Exact file size in bytes; 5 MiB max for avatars, 10 MiB for banners, feed, chat and exam images, 20 MiB for exam PDFs and chat files"`
+		Size        int64   `json:"size" minimum:"1" doc:"Exact file size in bytes; 5 MiB max for avatars, 10 MiB for banners, feed, dorm, chat and exam images, 20 MiB for exam PDFs and chat files"`
 		FileName    *string `json:"fileName,omitempty" maxLength:"1000" example:"Lecture 3 - Thermodynamics.pdf" doc:"Name shown to others and used for the download; required for chat files, 255 characters at most after cleaning"`
 	}
 }
@@ -31,7 +31,7 @@ var createUploadOperation = auth.Authenticated(huma.Operation{
 	Method:        http.MethodPost,
 	Path:          "/media/uploads",
 	Summary:       "Start a media upload",
-	Description:   "Creates a pending media item owned by the caller and returns a presigned URL to upload the file to. Avatars, banners and feed take images only; exam also takes PDFs; chat also takes PDF, Word, Excel, PowerPoint, text, Markdown and ZIP files, which need a fileName. A type the kind does not take, a file over its limit or a missing chat file name is a 400 invalid_upload.",
+	Description:   "Creates a pending media item owned by the caller and returns a presigned URL to upload the file to. Avatars, banners, feed and dorm photos take images only; exam also takes PDFs; chat also takes PDF, Word, Excel, PowerPoint, text, Markdown and ZIP files, which need a fileName. A type the kind does not take, a file over its limit or a missing chat file name is a 400 invalid_upload.",
 	Tags:          []string{"media"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest},
