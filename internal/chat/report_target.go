@@ -6,7 +6,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func (m Module) ReportTarget(ctx context.Context, reporterID, messageID uuid.UUID) (uuid.UUID, map[string]any, error) {
+func (m Module) ReportTarget(ctx context.Context, reporterID uuid.UUID, _ string, messageID uuid.UUID) (uuid.UUID, map[string]any, error) {
 	row, err := m.messages.getVisible(ctx, reporterID, messageID)
 	if err != nil {
 		return uuid.Nil, nil, err

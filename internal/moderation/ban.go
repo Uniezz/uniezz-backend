@@ -36,9 +36,6 @@ func (m Module) banUser(ctx context.Context, actorID, userID uuid.UUID, d decisi
 		// No push: a banned student has no active session to receive it.
 		return m.runner.Enqueue(ctx, SendStatementArgs{UserID: userID, Action: ActionBan, Reason: d.Reason, Note: d.Note})
 	})
-	if err == nil && banned {
-		m.runner.Wake()
-	}
 	return err
 }
 
@@ -56,10 +53,6 @@ func (m Module) unbanUser(ctx context.Context, actorID, userID uuid.UUID) error 
 		}
 		return m.queueStatement(ctx, SendStatementArgs{UserID: userID, Action: ActionUnban})
 	})
-	if err == nil && lifted {
-		m.runner.Wake()
-		m.push.Wake()
-	}
 	return err
 }
 

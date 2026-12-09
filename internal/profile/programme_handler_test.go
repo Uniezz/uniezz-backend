@@ -219,7 +219,7 @@ func TestProgrammes(t *testing.T) {
 		ctx := context.Background()
 
 		err := database.New(e.pool).WithTx(ctx, func(ctx context.Context) error {
-			_, err := e.module.InitProfile(ctx, u.id, auth.InitialProfile{Programmes: []auth.InitialProgramme{
+			err := e.module.InitProfile(ctx, u.id, auth.InitialProfile{Programmes: []auth.InitialProgramme{
 				{Faculty: "Wydział Matematyki, Fizyki i Informatyki", Programme: name, Level: "first_cycle", IsPrimary: true},
 				{Faculty: "Wydział Prawa i Administracji", Programme: "Prawo " + uuid.NewString()[:8]},
 			}})

@@ -28,6 +28,13 @@ func TestSendCard(t *testing.T) {
 		if !got.Available || got.Title == nil || *got.Title != "Free tutoring" || got.Subtitle == nil {
 			t.Errorf("card = %+v", got)
 		}
+		if p := got.Post; p == nil || p.Type != "question" || p.LikesCount != 4 || p.CommentsCount != 2 ||
+			p.Author.FirstName == nil || *p.Author.FirstName != "Jan" || p.Author.UniversityID != "umcs" {
+			t.Errorf("post = %+v", got.Post)
+		}
+		if got.Course != nil || got.Notes != nil || got.Profile != nil {
+			t.Errorf("a post card carries another type's details: %+v", got)
+		}
 	})
 
 	t.Run("courses and notes resolve through study", func(t *testing.T) {
@@ -36,8 +43,19 @@ func TestSendCard(t *testing.T) {
 		for _, itemType := range []CardType{CardCourse, CardNotes} {
 			id := e.cards.add(itemType, "Calculus")
 			sent := decode[Message](t, e.rawSend(a, conversation.ID, uuid.New(), cardBody(itemType, id)), http.StatusCreated)
-			if got := e.message(t, b, sent.ID).Card; !got.Available || *got.Title != "Calculus" {
+			got := e.message(t, b, sent.ID).Card
+			if !got.Available || *got.Title != "Calculus" {
 				t.Errorf("%s card = %+v", itemType, got)
+			}
+			switch itemType {
+			case CardCourse:
+				if c := got.Course; c == nil || c.UniversityID != "umcs" || c.Difficulty != 3 || c.RatingAverage != 4.5 || c.RatingCount != 2 || got.Notes != nil {
+					t.Errorf("course = %+v, notes = %+v", got.Course, got.Notes)
+				}
+			case CardNotes:
+				if n := got.Notes; n == nil || n.Type != "exam" || n.CourseName != "Analysis" || n.UniversityID != "umcs" || got.Course != nil {
+					t.Errorf("notes = %+v, course = %+v", got.Notes, got.Course)
+				}
 			}
 		}
 	})
@@ -53,7 +71,8 @@ func TestSendCard(t *testing.T) {
 
 		for _, id := range []uuid.UUID{first.ID, second.ID} {
 			got := e.message(t, b, id).Card
-			if got.Available || got.Title != nil || got.Subtitle != nil || got.ImageURL != nil {
+			if got.Available || got.Title != nil || got.Subtitle != nil || got.ImageURL != nil ||
+				got.Post != nil || got.Course != nil || got.Notes != nil || got.Profile != nil {
 				t.Errorf("card = %+v, want unavailable and empty", got)
 			}
 		}
@@ -114,6 +133,9 @@ func TestShareProfile(t *testing.T) {
 		if !got.Available || got.Title == nil || *got.Title != "Anna Nowak" || got.Subtitle == nil || *got.Subtitle != "Informatyka" || got.ImageURL != nil {
 			t.Errorf("card = %+v", got)
 		}
+		if p := got.Profile; p == nil || p.UniversityID != "umcs" || p.Programme == nil || *p.Programme != "Informatyka" || p.AvatarURL != nil {
+			t.Errorf("profile = %+v", got.Profile)
+		}
 	})
 
 	t.Run("a student without a programme has no subtitle", func(t *testing.T) {
@@ -123,7 +145,7 @@ func TestShareProfile(t *testing.T) {
 		conversation := e.direct(t, a, b)
 
 		sent := decode[Message](t, e.rawSend(a, conversation.ID, uuid.New(), cardBody(CardProfile, student.id)), http.StatusCreated)
-		if got := e.message(t, b, sent.ID).Card; !got.Available || got.Subtitle != nil {
+		if got := e.message(t, b, sent.ID).Card; !got.Available || got.Subtitle != nil || got.Profile == nil || got.Profile.Programme != nil {
 			t.Errorf("card = %+v", got)
 		}
 	})
@@ -144,7 +166,7 @@ func TestShareProfile(t *testing.T) {
 
 		for _, id := range []uuid.UUID{first.ID, second.ID} {
 			got := e.message(t, b, id).Card
-			if got.Available || got.Title != nil || got.Subtitle != nil {
+			if got.Available || got.Title != nil || got.Subtitle != nil || got.Profile != nil {
 				t.Errorf("card = %+v, want unavailable and empty", got)
 			}
 		}

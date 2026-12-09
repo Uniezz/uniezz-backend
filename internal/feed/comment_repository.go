@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/google/uuid"
@@ -31,7 +32,7 @@ const commentSelect = `
 	SELECT c.id, c.post_id, c.parent_id, c.reply_to_comment_id, c.content, c.likes_count, c.replies_count,
 		c.deleted_at IS NOT NULL, c.created_at, c.edited_at,
 		EXISTS (SELECT 1 FROM feed_comment_likes l WHERE l.comment_id = c.id AND l.user_id = $1),
-		a.id, a.first_name, a.last_name, a.university_id, avatar.kind, avatar.object_key, ` + authorRoles + `
+		a.id, a.first_name, a.last_name, a.university_id, avatar.kind, avatar.object_key, a.roles
 	FROM feed_comments c
 	LEFT JOIN public_profiles a ON a.id = c.author_id
 	LEFT JOIN ready_media avatar ON avatar.id = a.avatar_media_id`
@@ -65,7 +66,7 @@ func newCommentRepository(db database.DB) *commentRepository {
 }
 
 func (r *commentRepository) get(ctx context.Context, viewerID, commentID uuid.UUID) (*commentRow, error) {
-	c, err := scanComment(r.db.Conn(ctx).QueryRow(ctx, commentSelect+` WHERE c.id = $2 AND `+notHidden("$1", "c.author_id"), viewerID, commentID))
+	c, err := scanComment(r.db.Conn(ctx).QueryRow(ctx, commentSelect+` WHERE c.id = $2 AND `+auth.NotHidden("$1", "c.author_id"), viewerID, commentID))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
@@ -91,7 +92,7 @@ func (r *commentRepository) list(ctx context.Context, where string, viewerID, sc
 	}
 
 	rows, err := r.db.Conn(ctx).Query(ctx, commentSelect+`
-		WHERE `+where+` AND `+notHidden("$1", "c.author_id")+`
+		WHERE `+where+` AND `+auth.NotHidden("$1", "c.author_id")+`
 		ORDER BY c.created_at, c.id
 		LIMIT $3`, args...)
 	if err != nil {
@@ -152,7 +153,7 @@ func (r *commentRepository) visible(ctx context.Context, viewerID, commentID uui
 	query := `
 		SELECT EXISTS (
 			SELECT 1 FROM feed_comments c JOIN feed_posts p ON p.id = c.post_id
-			WHERE c.id = $2 AND ` + notHidden("$1", "c.author_id") + ` AND ` + notHidden("$1", "p.author_id") + `)`
+			WHERE c.id = $2 AND ` + auth.NotHidden("$1", "c.author_id") + ` AND ` + auth.NotHidden("$1", "p.author_id") + `)`
 	var found bool
 	if err := r.db.Conn(ctx).QueryRow(ctx, query, viewerID, commentID).Scan(&found); err != nil {
 		return fmt.Errorf("check comment: %w", err)

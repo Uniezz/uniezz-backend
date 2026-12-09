@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -82,7 +83,7 @@ func (r *professorReviewRepository) list(ctx context.Context, f professorReviewF
 	arg := args.Add
 
 	query := `SELECT ` + professorReviewColumns + ` FROM professor_reviews r
-		WHERE r.professor_id = ` + arg(f.ProfessorID) + ` AND ` + notHidden(arg(f.ViewerID), "r.author_id")
+		WHERE r.professor_id = ` + arg(f.ProfessorID) + ` AND ` + auth.NotHidden(arg(f.ViewerID), "r.author_id")
 	if f.After != nil {
 		query += " AND (r.created_at, r.id) < (" + arg(f.After.CreatedAt) + ", " + arg(f.After.ID) + ")"
 	}

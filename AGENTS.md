@@ -75,7 +75,7 @@ Export only `Module`, `New`, sentinel errors, response types, enum types and the
 **Logic** (methods on `Module` with a value receiver) owns every rule except who may call an operation at all, which the operation declares (see HTTP API):
 - Validate and normalise on value types before any I/O, then build the `<x>Fields` or `<x>Filter`.
 - Wrap writes that must be atomic in `m.tx.WithTx(ctx, func(ctx context.Context) error {…})`, and pass the closure's `ctx` to every call inside it. Only logic opens transactions.
-- Run network and storage work (HEAD requests, `media.Claim`, object deletes, `jobs.Wake`) outside the transaction. Run it before the transaction when it decides whether the write may happen, and after commit when it follows from the write.
+- Run network and storage work (HEAD requests, `media.Claim`, object deletes) outside the transaction. A job is enqueued inside it; `Enqueue` wakes the runners on commit, so nothing is called afterwards. Run it before the transaction when it decides whether the write may happen, and after commit when it follows from the write.
 - Prefer one guarded write (`UPDATE … WHERE gender IS NULL`, then `RowsAffected`) over a read followed by a write. When a read must come first, lock the row in that read (`FOR UPDATE` or `FOR NO KEY UPDATE`). Lock several rows of one table in id order.
 - Count a rate limit inside the transaction of the write it limits, so a rejected or failed write costs no quota. Rate limits use `ratelimit.New` and map `ratelimit.ErrLimited` to the module's `ErrRateLimited`.
 - Treat "nothing to do" as success: deleting something already gone, or sending the current value again, returns success.
@@ -101,7 +101,7 @@ Export only `Module`, `New`, sentinel errors, response types, enum types and the
 - When a lower module calls back into a higher one, the lower module declares the exported interface (`auth.ProfileInitializer`) and the higher one asserts it. `internal/server` wires them together.
 - Map another module's sentinel errors to your own at the boundary (`media.ErrNotFound` becomes `ErrInvalidAvatar`).
 - A method that another module calls inside its own transaction takes that `ctx` and does its writes there.
-- A student blocked in either direction (`blocked_pairs`) does not appear in any read of other students or of their content (profiles, cards, connections, posts, comments, rankings), and a direct read or a like, save or reply on that content returns 404 `not_found`. Undoing a like or save still works.
+- A student blocked in either direction (`blocked_pairs`) or banned (`banned_users`) is hidden: they do not appear in any read of other students or of their content (profiles, cards, connections, posts, comments, rankings, forwards), and a direct read or a like, save or reply on that content returns 404 `not_found`. Undoing a like or save still works. Apply the rule only through `auth.NotHidden(viewer, other)`, never by writing the two `NOT EXISTS` by hand; a read that deliberately checks blocks alone (realtime recipients, unread counts) says why in a comment.
 
 ## HTTP API
 

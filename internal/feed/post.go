@@ -11,7 +11,6 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
-	"github.com/Uniezz/uniezz-backend/internal/telemetry"
 	"github.com/Uniezz/uniezz-backend/internal/text"
 	"github.com/google/uuid"
 	"golang.org/x/sync/errgroup"
@@ -366,7 +365,7 @@ func (m Module) toPosts(ctx context.Context, rows []postRow) ([]Post, error) {
 	for _, row := range rows {
 		urls := make([]string, 0, len(refs[row.ID]))
 		for _, ref := range refs[row.ID] {
-			if url := m.mediaURL(ctx, &ref); url != nil {
+			if url := m.media.URLOrNil(ctx, &ref); url != nil {
 				urls = append(urls, *url)
 			}
 		}
@@ -397,21 +396,9 @@ func (m Module) toAuthor(ctx context.Context, a authorRow) Author {
 		FirstName:    a.FirstName,
 		LastName:     a.LastName,
 		UniversityID: a.UniversityID,
-		AvatarURL:    m.mediaURL(ctx, a.Avatar),
+		AvatarURL:    m.media.URLOrNil(ctx, a.Avatar),
 		Roles:        text.NonNil(a.Roles),
 	}
-}
-
-func (m Module) mediaURL(ctx context.Context, ref *media.Ref) *string {
-	if ref == nil {
-		return nil
-	}
-	url, err := m.media.URLOf(ctx, *ref)
-	if err != nil {
-		telemetry.ReportError(ctx, "resolve feed media URL", err, slog.String("object_key", ref.ObjectKey))
-		return nil
-	}
-	return &url
 }
 
 type postEdit struct {
@@ -530,7 +517,7 @@ func (m Module) featuredPosts(ctx context.Context, viewerID uuid.UUID) ([]Featur
 	}
 	cards := make([]FeaturedPost, 0, len(rows))
 	for _, row := range rows {
-		imageURL := m.mediaURL(ctx, &row.Image)
+		imageURL := m.media.URLOrNil(ctx, &row.Image)
 		if imageURL == nil {
 			continue
 		}

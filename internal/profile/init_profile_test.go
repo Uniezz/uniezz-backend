@@ -16,17 +16,11 @@ func TestInitProfile(t *testing.T) {
 	ctx := context.Background()
 	u := e.otpUser(t)
 
-	var afterCommit func()
 	err := database.New(e.pool).WithTx(ctx, func(ctx context.Context) error {
-		var err error
-		afterCommit, err = e.module.InitProfile(ctx, u.id, auth.InitialProfile{PhotoURL: "https://usos.test/photo.jpg"})
-		return err
+		return e.module.InitProfile(ctx, u.id, auth.InitialProfile{PhotoURL: "https://usos.test/photo.jpg"})
 	})
 	if err != nil {
 		t.Fatalf("InitProfile failed: %v", err)
-	}
-	if afterCommit == nil {
-		t.Error("expected a wakeup to run after commit")
 	}
 
 	var payload ImportAvatarArgs
@@ -44,8 +38,7 @@ func TestInitProfile(t *testing.T) {
 	}
 
 	err = database.New(e.pool).WithTx(ctx, func(ctx context.Context) error {
-		_, err := e.module.InitProfile(ctx, u.id, auth.InitialProfile{})
-		return err
+		return e.module.InitProfile(ctx, u.id, auth.InitialProfile{})
 	})
 	if err != nil {
 		t.Fatalf("second InitProfile failed: %v", err)
@@ -61,8 +54,7 @@ func TestInitProfileAwardsReferralCoins(t *testing.T) {
 	inviter, invited := e.otpUser(t), e.otpUser(t)
 
 	err := database.New(e.pool).WithTx(ctx, func(ctx context.Context) error {
-		_, err := e.module.InitProfile(ctx, invited.id, auth.InitialProfile{InviterID: &inviter.id})
-		return err
+		return e.module.InitProfile(ctx, invited.id, auth.InitialProfile{InviterID: &inviter.id})
 	})
 	if err != nil {
 		t.Fatalf("InitProfile: %v", err)

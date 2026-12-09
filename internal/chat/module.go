@@ -57,6 +57,7 @@ type mediaService interface {
 	MarkDeletingMany(ctx context.Context, mediaIDs []uuid.UUID) error
 	Delete(ctx context.Context, mediaID uuid.UUID) error
 	URLOf(ctx context.Context, ref media.Ref) (string, error)
+	URLOrNil(ctx context.Context, ref *media.Ref) *string
 	Import(ctx context.Context, ownerUserID uuid.UUID, kind media.Kind, sourceURL string) (uuid.UUID, error)
 	Copy(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) (uuid.UUID, error)
 }
@@ -70,8 +71,8 @@ type postCards interface {
 var _ studyCards = study.Module{}
 
 type studyCards interface {
-	CourseCards(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]study.ChatCard, error)
-	NotesCards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]study.ChatCard, error)
+	CourseCards(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]study.CourseCard, error)
+	NotesCards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]study.NotesCard, error)
 }
 
 var _ pageFetcher = safehttp.Client{}
@@ -85,7 +86,6 @@ var _ notifier = push.Module{}
 type notifier interface {
 	Notify(ctx context.Context, args push.SendArgs) error
 	NotifyRead(ctx context.Context, userID, conversationID uuid.UUID, badge int) error
-	Wake()
 }
 
 var _ limiter = (*ratelimit.Limiter)(nil)

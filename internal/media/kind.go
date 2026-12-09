@@ -1,6 +1,9 @@
 package media
 
-import "maps"
+import (
+	"maps"
+	"slices"
+)
 
 type Kind string
 
@@ -75,6 +78,10 @@ var extensions = map[string]string{
 	"text/plain":      ".txt",
 	"text/markdown":   ".md",
 	"application/zip": ".zip",
+}
+
+func IsImage(contentType string) bool {
+	return slices.Contains(imageTypes, contentType)
 }
 
 func sizes(maxSize int64, contentTypes ...string) map[string]int64 {

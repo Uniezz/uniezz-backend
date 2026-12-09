@@ -338,9 +338,26 @@ func (r *courseRepository) ratedBy(ctx context.Context, userID uuid.UUID) ([]uui
 	return ids, nil
 }
 
-func (r *courseRepository) chatCards(ctx context.Context, ids []uuid.UUID) ([]ChatCard, error) {
-	const query = `SELECT c.id, c.name, f.name FROM courses c` + courseFaculty + ` WHERE c.id = ANY($1)`
-	return scanChatCards(ctx, r.db, "list course cards", query, ids)
+func (r *courseRepository) chatCards(ctx context.Context, ids []uuid.UUID) ([]courseRow, error) {
+	const query = `SELECT ` + courseColumns + `, NULL::smallint FROM courses c` + courseFaculty + ` WHERE c.id = ANY($1)`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, ids)
+	if err != nil {
+		return nil, fmt.Errorf("list course cards: %w", err)
+	}
+	defer rows.Close()
+
+	var courses []courseRow
+	for rows.Next() {
+		c, err := scanCourse(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan course card: %w", err)
+		}
+		courses = append(courses, *c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list course cards: %w", err)
+	}
+	return courses, nil
 }
 
 func (r *courseRepository) author(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {

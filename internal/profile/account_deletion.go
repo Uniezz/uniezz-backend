@@ -38,8 +38,5 @@ func (m Module) deleteAccount(ctx context.Context, userID uuid.UUID, signedInAt 
 		return err
 	}
 
-	if started {
-		m.jobs.Wake()
-	}
 	return nil
 }

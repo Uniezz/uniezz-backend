@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/google/uuid"
 )
@@ -128,8 +129,7 @@ func (r *reactionRepository) list(ctx context.Context, f reactionFilter) ([]reac
 	arg := args.Add
 	where := []string{
 		"r.message_id = " + arg(f.MessageID),
-		"NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = " + arg(f.ViewerID) + " AND b.other_id = r.user_id)",
-		"NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = r.user_id)",
+		auth.NotHidden(arg(f.ViewerID), "r.user_id"),
 	}
 	if f.Emoji != "" {
 		where = append(where, "r.emoji = "+arg(f.Emoji))

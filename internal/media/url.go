@@ -2,8 +2,10 @@ package media
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/telemetry"
 	"github.com/google/uuid"
 )
 
@@ -20,6 +22,18 @@ func RefOf(kind, objectKey *string) *Ref {
 		return nil
 	}
 	return &Ref{Kind: Kind(*kind), ObjectKey: *objectKey}
+}
+
+func (m Module) URLOrNil(ctx context.Context, ref *Ref) *string {
+	if ref == nil {
+		return nil
+	}
+	url, err := m.URLOf(ctx, *ref)
+	if err != nil {
+		telemetry.ReportError(ctx, "resolve media url", err, slog.String("object_key", ref.ObjectKey))
+		return nil
+	}
+	return &url
 }
 
 func (m Module) URL(ctx context.Context, mediaID uuid.UUID) (string, error) {

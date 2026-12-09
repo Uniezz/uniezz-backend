@@ -46,6 +46,10 @@ type resolvedCard struct {
 	Title    string
 	Subtitle string
 	Image    *media.Ref
+	Post     *SharedPost
+	Course   *SharedCourse
+	Notes    *SharedNotes
+	Profile  *profileCardRow
 }
 
 func (m Module) resolveCards(ctx context.Context, viewerID uuid.UUID, byType map[CardType][]uuid.UUID) (map[uuid.UUID]resolvedCard, error) {
@@ -56,7 +60,13 @@ func (m Module) resolveCards(ctx context.Context, viewerID uuid.UUID, byType map
 			return nil, err
 		}
 		for id, c := range posts {
-			resolved[id] = resolvedCard{Title: c.Title, Subtitle: c.Subtitle, Image: c.Image}
+			resolved[id] = resolvedCard{Title: c.Title, Subtitle: c.Subtitle, Image: c.Image, Post: &SharedPost{
+				Author:        c.Author,
+				CreatedAt:     c.CreatedAt,
+				Type:          c.Type,
+				LikesCount:    c.LikesCount,
+				CommentsCount: c.CommentsCount,
+			}}
 		}
 	}
 	if ids := byType[CardCourse]; len(ids) > 0 {
@@ -65,7 +75,13 @@ func (m Module) resolveCards(ctx context.Context, viewerID uuid.UUID, byType map
 			return nil, err
 		}
 		for id, c := range courses {
-			resolved[id] = resolvedCard{Title: c.Title, Subtitle: c.Subtitle}
+			resolved[id] = resolvedCard{Title: c.Title, Subtitle: c.Subtitle, Course: &SharedCourse{
+				UniversityID:  c.UniversityID,
+				Faculty:       c.Faculty,
+				Difficulty:    c.Difficulty,
+				RatingAverage: c.RatingAverage,
+				RatingCount:   c.RatingCount,
+			}}
 		}
 	}
 	if ids := byType[CardNotes]; len(ids) > 0 {
@@ -74,7 +90,12 @@ func (m Module) resolveCards(ctx context.Context, viewerID uuid.UUID, byType map
 			return nil, err
 		}
 		for id, c := range notes {
-			resolved[id] = resolvedCard{Title: c.Title, Subtitle: c.Subtitle}
+			resolved[id] = resolvedCard{Title: c.Title, Subtitle: c.Subtitle, Image: c.Image, Notes: &SharedNotes{
+				Type:         c.Type,
+				CourseName:   c.CourseName,
+				UniversityID: c.UniversityID,
+				CreatedAt:    c.CreatedAt,
+			}}
 		}
 	}
 	if ids := byType[CardProfile]; len(ids) > 0 {
@@ -83,7 +104,7 @@ func (m Module) resolveCards(ctx context.Context, viewerID uuid.UUID, byType map
 			return nil, err
 		}
 		for _, p := range profiles {
-			resolved[p.ID] = resolvedCard{Title: p.FirstName + " " + p.LastName, Subtitle: p.Programme, Image: p.Avatar}
+			resolved[p.ID] = resolvedCard{Title: p.FirstName + " " + p.LastName, Subtitle: p.Programme, Image: p.Avatar, Profile: &p}
 		}
 	}
 	return resolved, nil
@@ -140,7 +161,14 @@ func (m Module) cardViews(ctx context.Context, viewerID uuid.UUID, rows []messag
 		if subtitle != "" {
 			card.Subtitle = &subtitle
 		}
-		card.ImageURL = m.mediaURL(ctx, item.Image)
+		card.ImageURL = m.media.URLOrNil(ctx, item.Image)
+		card.Post, card.Course, card.Notes = item.Post, item.Course, item.Notes
+		if p := item.Profile; p != nil {
+			card.Profile = &SharedProfile{AvatarURL: card.ImageURL, UniversityID: p.UniversityID}
+			if p.Programme != "" {
+				card.Profile.Programme = &p.Programme
+			}
+		}
 	}
 	return cards, nil
 }

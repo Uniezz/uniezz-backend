@@ -148,3 +148,35 @@ func TestRefOf(t *testing.T) {
 		t.Error("RefOf must be nil when either column is null")
 	}
 }
+
+func TestURLOrNil(t *testing.T) {
+	module := Module{storage: newTestStorage(t)}
+	ctx := context.Background()
+
+	if got := module.URLOrNil(ctx, nil); got != nil {
+		t.Errorf("URLOrNil(nil) = %q, want nil", *got)
+	}
+	got := module.URLOrNil(ctx, &Ref{Kind: KindAvatar, ObjectKey: "avatars/a.jpg"})
+	if got == nil || *got != "https://media.uniezz.pl/avatars/a.jpg" {
+		t.Errorf("URLOrNil(avatar) = %v, want the public URL", got)
+	}
+}
+
+func TestIsImage(t *testing.T) {
+	tests := []struct {
+		contentType string
+		want        bool
+	}{
+		{"image/jpeg", true},
+		{"image/png", true},
+		{"image/webp", true},
+		{"application/pdf", false},
+		{"image/gif", false},
+		{"", false},
+	}
+	for _, tc := range tests {
+		if got := IsImage(tc.contentType); got != tc.want {
+			t.Errorf("IsImage(%q) = %v, want %v", tc.contentType, got, tc.want)
+		}
+	}
+}

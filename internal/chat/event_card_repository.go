@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/google/uuid"
 )
@@ -113,15 +114,14 @@ func (r *eventRepository) answersOf(ctx context.Context, messageIDs []uuid.UUID,
 }
 
 func (r *eventRepository) recentAttendees(ctx context.Context, messageIDs []uuid.UUID, viewerID uuid.UUID, limit int) (map[uuid.UUID][]uuid.UUID, error) {
-	const query = `
+	query := `
 		SELECT message_id, user_id
 		FROM (
 			SELECT a.message_id, a.user_id,
 				ROW_NUMBER() OVER (PARTITION BY a.message_id ORDER BY a.updated_at DESC, a.user_id) AS n
 			FROM chat_event_answers a
 			WHERE a.message_id = ANY($1) AND a.answer = ANY($4)
-			  AND NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = $2 AND b.other_id = a.user_id)
-			  AND NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = a.user_id)
+			  AND ` + auth.NotHidden("$2", "a.user_id") + `
 		) ranked
 		WHERE n <= $3
 		ORDER BY message_id, n`

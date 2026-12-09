@@ -18,10 +18,10 @@ func TestRemoveContent(t *testing.T) {
 		post := e.createPost(t, author, map[string]any{"mediaIds": []uuid.UUID{mediaID}})
 		e.comment(t, other, post.ID, nil, "Comment on a removed post")
 
-		if err := e.module.RemovePost(ctx, post.ID); err != nil {
+		if _, err := e.module.RemoveContent(ctx, TargetPost, post.ID); err != nil {
 			t.Fatalf("RemovePost: %v", err)
 		}
-		if err := e.module.RemovePost(ctx, post.ID); err != nil {
+		if _, err := e.module.RemoveContent(ctx, TargetPost, post.ID); err != nil {
 			t.Fatalf("second RemovePost must be a no-op: %v", err)
 		}
 
@@ -44,10 +44,10 @@ func TestRemoveContent(t *testing.T) {
 		post := e.createPost(t, author, nil)
 		comment := e.comment(t, commenter, post.ID, nil, "Rude comment")
 
-		if err := e.module.RemoveComment(ctx, comment.ID); err != nil {
+		if _, err := e.module.RemoveContent(ctx, TargetComment, comment.ID); err != nil {
 			t.Fatalf("RemoveComment: %v", err)
 		}
-		if err := e.module.RemoveComment(ctx, comment.ID); err != nil {
+		if _, err := e.module.RemoveContent(ctx, TargetComment, comment.ID); err != nil {
 			t.Fatalf("second RemoveComment must be a no-op: %v", err)
 		}
 		if got := e.commentsCount(t, post.ID); got != 0 {

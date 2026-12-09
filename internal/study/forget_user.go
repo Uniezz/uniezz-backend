@@ -2,6 +2,7 @@ package study
 
 import (
 	"context"
+	"github.com/Uniezz/uniezz-backend/internal/profile"
 
 	"github.com/google/uuid"
 )
@@ -11,6 +12,8 @@ import (
 // file uploads leave storage. Courses the student created stay, without an
 // author. It must run before the user row is deleted: the foreign keys of
 // files, comments and reviews refuse the delete while anything is left.
+var _ profile.UserForgetter = Module{}
+
 func (m Module) ForgetUser(ctx context.Context, userID uuid.UUID) error {
 	fileIDs, err := m.files.idsByAuthor(ctx, userID)
 	if err != nil {

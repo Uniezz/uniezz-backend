@@ -91,6 +91,14 @@ func (f *fakeMedia) URLOf(_ context.Context, ref media.Ref) (string, error) {
 	return "https://media.test/" + ref.ObjectKey, nil
 }
 
+func (f *fakeMedia) URLOrNil(_ context.Context, ref *media.Ref) *string {
+	if ref == nil {
+		return nil
+	}
+	url := "https://media.test/" + ref.ObjectKey
+	return &url
+}
+
 func (f *fakeMedia) MarkDeleting(ctx context.Context, mediaID uuid.UUID) error {
 	result, err := database.New(f.pool).Conn(ctx).Exec(ctx, "UPDATE media SET status = 'deleting' WHERE id = $1 AND status = 'ready'", mediaID)
 	if err != nil {
@@ -154,8 +162,6 @@ func (f *fakePush) Notify(_ context.Context, args push.SendArgs) error {
 	f.sent = append(f.sent, args)
 	return nil
 }
-
-func (f *fakePush) Wake() {}
 
 func (f *fakePush) of(event push.Event, recipientID uuid.UUID) []push.SendArgs {
 	f.mu.Lock()

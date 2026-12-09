@@ -17,7 +17,7 @@ func TestRemoveMessage(t *testing.T) {
 		conversation := e.direct(t, a, b)
 		message := e.send(t, a, conversation.ID, "reported")
 
-		senderID, err := e.module.RemoveMessage(t.Context(), message.ID)
+		senderID, err := e.module.RemoveContent(t.Context(), "message", message.ID)
 		if err != nil || senderID != a.id {
 			t.Fatalf("RemoveMessage = %v, %v; want %v", senderID, err, a.id)
 		}
@@ -31,7 +31,7 @@ func TestRemoveMessage(t *testing.T) {
 			t.Errorf("changeSeq = %d, did not move past %d", got.ChangeSeq, message.ChangeSeq)
 		}
 
-		senderID, err = e.module.RemoveMessage(t.Context(), message.ID)
+		senderID, err = e.module.RemoveContent(t.Context(), "message", message.ID)
 		if err != nil || senderID != uuid.Nil {
 			t.Errorf("removing again = %v, %v; want nil sender", senderID, err)
 		}
@@ -45,7 +45,7 @@ func TestRemoveMessage(t *testing.T) {
 		senders := make([]uuid.UUID, 2)
 		for i := range senders {
 			wg.Go(func() {
-				id, err := e.module.RemoveMessage(t.Context(), message.ID)
+				id, err := e.module.RemoveContent(t.Context(), "message", message.ID)
 				if err != nil {
 					t.Errorf("RemoveMessage: %v", err)
 				}
@@ -59,7 +59,7 @@ func TestRemoveMessage(t *testing.T) {
 	})
 
 	t.Run("an unknown message is not found", func(t *testing.T) {
-		if _, err := e.module.RemoveMessage(t.Context(), uuid.New()); !errors.Is(err, ErrNotFound) {
+		if _, err := e.module.RemoveContent(t.Context(), "message", uuid.New()); !errors.Is(err, ErrNotFound) {
 			t.Errorf("err = %v, want ErrNotFound", err)
 		}
 	})

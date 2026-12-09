@@ -216,7 +216,6 @@ func (m Module) addMembers(ctx context.Context, userID uuid.UUID, c addChange) (
 	}
 
 	m.publish(ctx, notes)
-	m.push.Wake()
 	return m.memberViews(ctx, added)
 }
 
@@ -389,7 +388,6 @@ func (m Module) markRead(ctx context.Context, userID uuid.UUID, c readChange) (*
 	}
 
 	m.publish(ctx, notes)
-	m.push.Wake()
 	return read, nil
 }
 

@@ -11,7 +11,7 @@ const (
 	TargetComment = "comment"
 )
 
-func (m Module) ReportTarget(ctx context.Context, targetType string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
+func (m Module) ReportTarget(ctx context.Context, _ uuid.UUID, targetType string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
 	switch targetType {
 	case TargetPost:
 		return m.posts.reportTarget(ctx, id)

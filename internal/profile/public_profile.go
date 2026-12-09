@@ -50,7 +50,7 @@ func (m Module) publicProfile(ctx context.Context, viewerID, userID uuid.UUID) (
 	}
 
 	photos := make([]string, 0)
-	avatarURL := m.mediaURL(ctx, p.Avatar)
+	avatarURL := m.media.URLOrNil(ctx, p.Avatar)
 	if avatarURL != nil {
 		photos = append(photos, *avatarURL)
 	}
@@ -60,7 +60,7 @@ func (m Module) publicProfile(ctx context.Context, viewerID, userID uuid.UUID) (
 		return nil, err
 	}
 	for i := range refs {
-		if photoURL := m.mediaURL(ctx, &refs[i].Ref); photoURL != nil {
+		if photoURL := m.media.URLOrNil(ctx, &refs[i].Ref); photoURL != nil {
 			photos = append(photos, *photoURL)
 		}
 	}
@@ -75,7 +75,7 @@ func (m Module) publicProfile(ctx context.Context, viewerID, userID uuid.UUID) (
 		UniversityID:   p.UniversityID,
 		AvatarURL:      avatarURL,
 		Photos:         photos,
-		BannerURL:      m.mediaURL(ctx, p.Banner),
+		BannerURL:      m.media.URLOrNil(ctx, p.Banner),
 		Bio:            p.Bio,
 		SongURL:        p.SongURL,
 		Interests:      text.NonNil(p.Interests),
@@ -163,7 +163,7 @@ func (m Module) Photos(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]
 	for _, id := range userIDs {
 		urls := make([]string, 0, len(refs[id]))
 		for i := range refs[id] {
-			if url := m.mediaURL(ctx, &refs[id][i]); url != nil {
+			if url := m.media.URLOrNil(ctx, &refs[id][i]); url != nil {
 				urls = append(urls, *url)
 			}
 		}
@@ -179,7 +179,7 @@ func (m Module) summary(ctx context.Context, p profileRow) ProfileSummary {
 		LastName:     p.LastName,
 		Gender:       p.Gender,
 		UniversityID: p.UniversityID,
-		AvatarURL:    m.mediaURL(ctx, p.Avatar),
+		AvatarURL:    m.media.URLOrNil(ctx, p.Avatar),
 		Roles:        text.NonNil(p.Roles),
 	}
 }

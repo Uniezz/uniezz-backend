@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/google/uuid"
 )
@@ -55,8 +56,7 @@ func (r *connectionRepository) list(ctx context.Context, userID uuid.UUID, after
 		FROM connections c
 		CROSS JOIN LATERAL (SELECT CASE WHEN c.user_low = $1 THEN c.user_high ELSE c.user_low END AS id) other
 		WHERE (c.user_low = $1 OR c.user_high = $1)
-		  AND NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = $1 AND b.other_id = other.id)
-		  AND NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = other.id)` + where + `
+		  AND ` + auth.NotHidden("$1", "other.id") + where + `
 		ORDER BY c.created_at DESC, c.id DESC
 		LIMIT ` + arg(limit)
 

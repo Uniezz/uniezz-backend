@@ -38,9 +38,5 @@ func (m Module) resumeDeletions(ctx context.Context, _ ResumeDeletionsArgs) erro
 	if err != nil {
 		return err
 	}
-
-	if len(ids) > 0 {
-		m.jobs.Wake()
-	}
 	return nil
 }

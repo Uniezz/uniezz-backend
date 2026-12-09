@@ -10,24 +10,20 @@ import (
 
 var _ auth.ProfileInitializer = Module{}
 
-func (m Module) InitProfile(ctx context.Context, userID uuid.UUID, initial auth.InitialProfile) (func(), error) {
+func (m Module) InitProfile(ctx context.Context, userID uuid.UUID, initial auth.InitialProfile) error {
 	if _, err := m.rewards.Grant(ctx, userID, rewards.ReasonWelcome, nil, nil); err != nil {
-		return nil, err
+		return err
 	}
 	if initial.InviterID != nil {
 		if _, err := m.RewardReferral(ctx, userID, *initial.InviterID); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if err := m.programmes.insertInitial(ctx, userID, initial.Programmes); err != nil {
-		return nil, err
+		return err
 	}
 	if initial.PhotoURL == "" {
-		return nil, nil
+		return nil
 	}
-
-	if err := m.jobs.Enqueue(ctx, ImportAvatarArgs{UserID: userID, SourceURL: initial.PhotoURL}); err != nil {
-		return nil, err
-	}
-	return m.jobs.Wake, nil
+	return m.jobs.Enqueue(ctx, ImportAvatarArgs{UserID: userID, SourceURL: initial.PhotoURL})
 }

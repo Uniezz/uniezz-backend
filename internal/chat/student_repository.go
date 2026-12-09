@@ -20,11 +20,12 @@ type studentRow struct {
 }
 
 type profileCardRow struct {
-	ID        uuid.UUID
-	FirstName string
-	LastName  string
-	Programme string
-	Avatar    *media.Ref
+	ID           uuid.UUID
+	FirstName    string
+	LastName     string
+	UniversityID string
+	Programme    string
+	Avatar       *media.Ref
 }
 
 type studentRepository struct {
@@ -37,8 +38,7 @@ func newStudentRepository(db database.DB) *studentRepository {
 
 func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]studentRow, error) {
 	const query = `
-		SELECT u.id, u.first_name, u.last_name, u.university_id, a.kind, a.object_key,
-			ARRAY(SELECT s.role FROM staff_roles s WHERE s.user_id = u.id ORDER BY s.role)
+		SELECT u.id, u.first_name, u.last_name, u.university_id, a.kind, a.object_key, u.roles
 		FROM public_profiles u
 		LEFT JOIN ready_media a ON a.id = u.avatar_media_id
 		WHERE u.id = ANY($1)`
@@ -64,26 +64,26 @@ func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]stu
 	return students, nil
 }
 
-func (r *studentRepository) listBlocked(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
-	const query = `SELECT other_id FROM blocked_pairs WHERE user_id = $1 AND other_id = ANY($2)`
-	blocked, err := scanUUIDs(ctx, r.db, "list blocked students", query, viewerID, ids)
+func (r *studentRepository) listHidden(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	query := `SELECT s.id FROM unnest($2::uuid[]) s(id) WHERE NOT ` + auth.NotHidden("$1", "s.id")
+	hidden, err := scanUUIDs(ctx, r.db, "list hidden students", query, viewerID, ids)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]bool, len(blocked))
-	for _, id := range blocked {
+	out := make(map[uuid.UUID]bool, len(hidden))
+	for _, id := range hidden {
 		out[id] = true
 	}
 	return out, nil
 }
 
 func (r *studentRepository) cards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]profileCardRow, error) {
-	const query = `
-		SELECT p.id, p.first_name, p.last_name, COALESCE(p.programme_name, ''), a.kind, a.object_key
+	query := `
+		SELECT p.id, p.first_name, p.last_name, p.university_id, COALESCE(p.programme_name, ''), a.kind, a.object_key
 		FROM profile_cards p
 		LEFT JOIN ready_media a ON a.id = p.avatar_media_id
 		WHERE p.id = ANY($2)
-		  AND NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = $1 AND b.other_id = p.id)`
+		  AND ` + auth.NotHidden("$1", "p.id")
 	rows, err := r.db.Conn(ctx).Query(ctx, query, viewerID, ids)
 	if err != nil {
 		return nil, fmt.Errorf("list profile cards: %w", err)
@@ -94,7 +94,7 @@ func (r *studentRepository) cards(ctx context.Context, viewerID uuid.UUID, ids [
 	for rows.Next() {
 		var c profileCardRow
 		var kind, key *string
-		if err := rows.Scan(&c.ID, &c.FirstName, &c.LastName, &c.Programme, &kind, &key); err != nil {
+		if err := rows.Scan(&c.ID, &c.FirstName, &c.LastName, &c.UniversityID, &c.Programme, &kind, &key); err != nil {
 			return nil, fmt.Errorf("scan profile card: %w", err)
 		}
 		c.Avatar = media.RefOf(kind, key)

@@ -52,7 +52,6 @@ func (m Module) addComment(ctx context.Context, userID uuid.UUID, change comment
 	if err != nil {
 		return nil, err
 	}
-	m.push.Wake()
 	comment := toComment(*row, &userID)
 	return &comment, nil
 }

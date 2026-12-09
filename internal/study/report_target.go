@@ -17,7 +17,7 @@ const (
 
 // ReportTarget returns the author of a reported course, file, course comment
 // or professor review and a copy of what was reported, kept with the report.
-func (m Module) ReportTarget(ctx context.Context, targetType string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
+func (m Module) ReportTarget(ctx context.Context, _ uuid.UUID, targetType string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
 	switch reportTarget(targetType) {
 	case reportTargetCourse:
 		row, err := m.courses.get(ctx, nil, id)

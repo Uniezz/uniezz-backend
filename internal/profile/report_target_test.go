@@ -12,9 +12,12 @@ func TestReportTarget(t *testing.T) {
 	e := newTestEnv(t)
 	u := e.otpUser(t)
 
-	snapshot, err := e.module.ReportTarget(context.Background(), u.id)
+	authorID, snapshot, err := e.module.ReportTarget(context.Background(), uuid.Nil, "user", u.id)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if authorID != u.id {
+		t.Errorf("authorID = %s, want %s", authorID, u.id)
 	}
 	if name, _ := snapshot["firstName"].(*string); name == nil || *name != "Jan" {
 		t.Errorf("snapshot = %v", snapshot)
@@ -24,7 +27,7 @@ func TestReportTarget(t *testing.T) {
 		t.Error("the snapshot must not carry the email")
 	}
 
-	if _, err := e.module.ReportTarget(context.Background(), uuid.New()); !errors.Is(err, ErrNotFound) {
+	if _, _, err := e.module.ReportTarget(context.Background(), uuid.Nil, "user", uuid.New()); !errors.Is(err, ErrNotFound) {
 		t.Errorf("missing user: error = %v, want ErrNotFound", err)
 	}
 }

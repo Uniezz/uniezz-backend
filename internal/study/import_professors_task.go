@@ -55,10 +55,6 @@ func (m Module) importAllProfessors(ctx context.Context, _ ImportAllProfessorsAr
 	if err != nil {
 		return err
 	}
-
-	if len(institutions) > 0 {
-		m.jobs.Wake()
-	}
 	return nil
 }
 

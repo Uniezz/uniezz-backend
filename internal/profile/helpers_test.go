@@ -99,6 +99,14 @@ func (f *fakeMedia) URLOf(_ context.Context, ref media.Ref) (string, error) {
 	return "https://media.test/" + ref.ObjectKey, nil
 }
 
+func (f *fakeMedia) URLOrNil(_ context.Context, ref *media.Ref) *string {
+	if ref == nil {
+		return nil
+	}
+	url := "https://media.test/" + ref.ObjectKey
+	return &url
+}
+
 func avatarURL(mediaID uuid.UUID) string {
 	return "https://media.test/avatars/" + mediaID.String() + ".jpg"
 }
@@ -273,8 +281,6 @@ func (f *fakePush) Notify(_ context.Context, args push.SendArgs) error {
 	return nil
 }
 
-func (f *fakePush) Wake() {}
-
 func (f *fakePush) of(event push.Event, recipientID uuid.UUID) []push.SendArgs {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -302,7 +308,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	}
 	newcomers := &fakeAnnouncer{}
 	pushes := &fakePush{}
-	m, err := New(pool, fm, feed, study, chat, rewardsModule, newcomers, pushes, runner)
+	m, err := New(pool, fm, []UserForgetter{feed, study, chat}, rewardsModule, newcomers, pushes, runner)
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}

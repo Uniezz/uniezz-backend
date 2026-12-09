@@ -351,6 +351,52 @@ func TestEnqueueRollsBackWithTheTransaction(t *testing.T) {
 	}
 }
 
+func TestEnqueueNotifiesOnlyAfterCommit(t *testing.T) {
+	pool := setupTestDB(t)
+	ctx := context.Background()
+	cleanJobs(t, pool)
+
+	listener, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := listener.Hijack()
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	if _, err := conn.Exec(ctx, "LISTEN "+notifyChannel); err != nil {
+		t.Fatal(err)
+	}
+
+	r := NewRunner(pool, 1, 0)
+	boom := errors.New("rolled back")
+	err = database.New(pool).WithTx(ctx, func(ctx context.Context) error {
+		if err := r.Enqueue(ctx, otherArgs{}); err != nil {
+			return err
+		}
+		return boom
+	})
+	if !errors.Is(err, boom) {
+		t.Fatalf("expected the transaction error, got %v", err)
+	}
+	if err := r.Enqueue(ctx, testArgs{}); err != nil {
+		t.Fatal(err)
+	}
+
+	waitCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	for {
+		n, err := conn.WaitForNotification(waitCtx)
+		if err != nil {
+			t.Fatalf("no notification for the committed job: %v", err)
+		}
+		if n.Payload == (otherArgs{}).Kind() {
+			t.Fatal("the rolled-back job sent a notification")
+		}
+		if n.Payload == (testArgs{}).Kind() {
+			return
+		}
+	}
+}
+
 func runInBackground(t *testing.T, r *Runner) {
 	t.Helper()
 
@@ -404,7 +450,7 @@ func TestRun(t *testing.T) {
 		waitFor(t, "the job to succeed", func() bool { return countSucceeded(t, pool, testArgs{}.Kind()) == 1 })
 	})
 
-	t.Run("one wakeup drains every due job, and a delayed retry does not block them", func(t *testing.T) {
+	t.Run("committed jobs wake the runner, which drains every due job, and a delayed retry does not block them", func(t *testing.T) {
 		r := NewRunner(pool, 1, 0)
 		r.pollInterval = time.Hour
 		cleanJobs(t, pool)
@@ -421,7 +467,6 @@ func TestRun(t *testing.T) {
 		for i := range 10 {
 			enqueue(t, pool, testArgs{N: i})
 		}
-		r.Wake()
 
 		waitFor(t, "nine jobs to succeed", func() bool { return countSucceeded(t, pool, testArgs{}.Kind()) == 9 })
 	})

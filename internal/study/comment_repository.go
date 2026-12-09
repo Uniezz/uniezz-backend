@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -80,7 +81,7 @@ func (r *commentRepository) list(ctx context.Context, f commentFilter) ([]commen
 	arg := args.Add
 
 	query := `SELECT ` + commentColumns + ` FROM course_comments c
-		WHERE c.course_id = ` + arg(f.CourseID) + ` AND ` + notHidden(arg(f.ViewerID), "c.author_id")
+		WHERE c.course_id = ` + arg(f.CourseID) + ` AND ` + auth.NotHidden(arg(f.ViewerID), "c.author_id")
 	if f.After != nil {
 		query += " AND (c.created_at, c.id) > (" + arg(f.After.CreatedAt) + ", " + arg(f.After.ID) + ")"
 	}

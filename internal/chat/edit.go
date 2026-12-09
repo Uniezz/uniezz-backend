@@ -76,7 +76,6 @@ func (m Module) editMessage(ctx context.Context, userID uuid.UUID, c editChange)
 	}
 
 	m.publish(ctx, notes)
-	m.jobs.Wake()
 	return m.getMessage(ctx, userID, c.MessageID)
 }
 

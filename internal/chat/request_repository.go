@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/google/uuid"
 )
@@ -29,7 +30,7 @@ func newRequestRepository(db database.DB) *requestRepository {
 }
 
 func (r *requestRepository) canStart(ctx context.Context, f requestFilter) (bool, error) {
-	const query = `
+	query := `
 		SELECT EXISTS (
 			SELECT 1
 			FROM public_profiles o
@@ -38,8 +39,7 @@ func (r *requestRepository) canStart(ctx context.Context, f requestFilter) (bool
 			LEFT JOIN connection_preferences vp ON vp.user_id = v.id
 			LEFT JOIN connection_preferences op ON op.user_id = o.id
 			WHERE o.id = $2
-			  AND NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = $1 AND b.other_id = $2)
-			  AND NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = $2)
+			  AND ` + auth.NotHidden("$1", "$2") + `
 			  AND (COALESCE(s.who_can_message, $3) = $3 OR (s.who_can_message = $4 AND o.university_id = v.university_id))
 			  AND NOT COALESCE(
 			      vp.birth_date <= CURRENT_DATE - make_interval(years => $5)

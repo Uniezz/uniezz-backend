@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/google/uuid"
@@ -88,8 +89,7 @@ func (r *notificationRepository) list(ctx context.Context, f notificationFilter)
 	arg := args.Add
 	where := []string{
 		"n.user_id = " + arg(f.UserID),
-		"NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = n.user_id AND b.other_id = n.actor_id)",
-		"NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = n.actor_id)",
+		auth.NotHidden("n.user_id", "n.actor_id"),
 	}
 	if f.After != nil {
 		where = append(where, "(n.updated_at, n.id) < ("+arg(f.After.UpdatedAt)+", "+arg(f.After.ID)+")")

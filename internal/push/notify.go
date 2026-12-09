@@ -59,10 +59,6 @@ func (m Module) NotifyRead(ctx context.Context, userID, conversationID uuid.UUID
 	})
 }
 
-func (m Module) Wake() {
-	m.runner.Wake()
-}
-
 func groupKey(args SendArgs) *uuid.UUID {
 	switch args.Event {
 	case EventMatch, EventFollow, EventReferral:

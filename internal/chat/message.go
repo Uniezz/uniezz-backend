@@ -245,8 +245,6 @@ func (m Module) deliverMessage(ctx context.Context, created *messageRow, notes [
 	}
 	notes[0].Hydrated = &views[0]
 	m.publish(ctx, notes)
-	m.push.Wake()
-	m.jobs.Wake()
 	return &views[0], nil
 }
 
@@ -663,7 +661,7 @@ func (m Module) messageViews(ctx context.Context, viewerID uuid.UUID, rows []mes
 	expiresAt := m.now().Add(media.PrivateURLTTL)
 	attachments := make(map[uuid.UUID][]Attachment, len(rows))
 	for _, a := range attachmentRows {
-		url := m.mediaURL(ctx, &a.Ref)
+		url := m.media.URLOrNil(ctx, &a.Ref)
 		if url == nil {
 			continue
 		}

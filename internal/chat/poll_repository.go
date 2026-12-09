@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/google/uuid"
 )
@@ -160,15 +161,14 @@ func (r *pollRepository) votesOf(ctx context.Context, messageIDs []uuid.UUID, us
 }
 
 func (r *pollRepository) recentVoters(ctx context.Context, messageIDs []uuid.UUID, viewerID uuid.UUID, limit int) (map[uuid.UUID][]uuid.UUID, error) {
-	const query = `
+	query := `
 		SELECT message_id, user_id
 		FROM (
 			SELECT v.message_id, v.user_id,
 				ROW_NUMBER() OVER (PARTITION BY v.message_id ORDER BY MAX(v.created_at) DESC, v.user_id) AS n
 			FROM chat_poll_votes v
 			WHERE v.message_id = ANY($1)
-			  AND NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = $2 AND b.other_id = v.user_id)
-			  AND NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = v.user_id)
+			  AND ` + auth.NotHidden("$2", "v.user_id") + `
 			GROUP BY v.message_id, v.user_id
 		) ranked
 		WHERE n <= $3

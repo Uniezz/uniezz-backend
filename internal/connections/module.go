@@ -44,7 +44,6 @@ var _ notifier = push.Module{}
 
 type notifier interface {
 	Notify(ctx context.Context, args push.SendArgs) error
-	Wake()
 }
 
 var _ chatService = chat.Module{}

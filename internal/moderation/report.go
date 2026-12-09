@@ -5,12 +5,7 @@ import (
 	"errors"
 	"unicode/utf8"
 
-	"github.com/Uniezz/uniezz-backend/internal/chat"
-	"github.com/Uniezz/uniezz-backend/internal/connections"
-	"github.com/Uniezz/uniezz-backend/internal/feed"
-	"github.com/Uniezz/uniezz-backend/internal/profile"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
-	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/Uniezz/uniezz-backend/internal/text"
 	"github.com/google/uuid"
 )
@@ -98,37 +93,12 @@ func toReport(row reportRow) Report {
 }
 
 func (m Module) target(ctx context.Context, reporterID uuid.UUID, targetType string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
-	if targetType == targetCandidate {
-		authorID, snapshot, err := m.candidates.ReportTarget(ctx, reporterID, id)
-		if errors.Is(err, connections.ErrNotFound) {
-			return uuid.Nil, nil, ErrNotFound
-		}
-		return authorID, snapshot, err
+	t, ok := m.targets[targetType]
+	if !ok {
+		return uuid.Nil, nil, ErrNotFound
 	}
-	if targetType == targetUser {
-		snapshot, err := m.profiles.ReportTarget(ctx, id)
-		if errors.Is(err, profile.ErrNotFound) {
-			return uuid.Nil, nil, ErrNotFound
-		}
-		return id, snapshot, err
-	}
-	if targetType == targetMessage {
-		authorID, snapshot, err := m.chat.ReportTarget(ctx, reporterID, id)
-		if errors.Is(err, chat.ErrNotFound) {
-			return uuid.Nil, nil, ErrNotFound
-		}
-		return authorID, snapshot, err
-	}
-	if targetType == targetFile || targetType == targetCourse || targetType == targetCourseComment || targetType == targetProfessorReview {
-		authorID, snapshot, err := m.study.ReportTarget(ctx, targetType, id)
-		if errors.Is(err, study.ErrNotFound) {
-			return uuid.Nil, nil, ErrNotFound
-		}
-		return authorID, snapshot, err
-	}
-
-	authorID, snapshot, err := m.feed.ReportTarget(ctx, targetType, id)
-	if errors.Is(err, feed.ErrNotFound) {
+	authorID, snapshot, err := t.owner.ReportTarget(ctx, reporterID, targetType, id)
+	if errors.Is(err, t.notFound) {
 		return uuid.Nil, nil, ErrNotFound
 	}
 	return authorID, snapshot, err

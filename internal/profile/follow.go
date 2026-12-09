@@ -44,11 +44,7 @@ func (m Module) follow(ctx context.Context, followerID, followedID uuid.UUID) er
 		}
 		return m.push.Notify(ctx, push.SendArgs{Event: push.EventFollow, RecipientIDs: []uuid.UUID{followedID}, ActorID: followerID})
 	})
-	if err != nil {
-		return err
-	}
-	m.push.Wake()
-	return nil
+	return err
 }
 
 func (m Module) unfollow(ctx context.Context, followerID, followedID uuid.UUID) error {

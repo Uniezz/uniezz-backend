@@ -8,14 +8,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Uniezz/uniezz-backend/internal/chat"
 	"github.com/Uniezz/uniezz-backend/internal/database"
-	"github.com/Uniezz/uniezz-backend/internal/feed"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
-	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/Uniezz/uniezz-backend/internal/telegram"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -31,9 +28,6 @@ const (
 
 var (
 	_ mediaService  = media.Module{}
-	_ forgetter     = feed.Module{}
-	_ forgetter     = study.Module{}
-	_ forgetter     = chat.Module{}
 	_ rewardService = rewards.Module{}
 	_ announcer     = telegram.Thread{}
 	_ notifier      = push.Module{}
@@ -42,6 +36,7 @@ var (
 type mediaService interface {
 	Claim(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) error
 	URLOf(ctx context.Context, ref media.Ref) (string, error)
+	URLOrNil(ctx context.Context, ref *media.Ref) *string
 	MarkDeleting(ctx context.Context, mediaID uuid.UUID) error
 	Delete(ctx context.Context, mediaID uuid.UUID) error
 	Import(ctx context.Context, ownerUserID uuid.UUID, kind media.Kind, sourceURL string) (uuid.UUID, error)
@@ -57,14 +52,15 @@ type rewardService interface {
 
 type notifier interface {
 	Notify(ctx context.Context, args push.SendArgs) error
-	Wake()
 }
 
 type announcer interface {
 	Send(ctx context.Context, text string) error
 }
 
-type forgetter interface {
+// UserForgetter deletes or anonymises what one student left in another module, before
+// their account row is deleted.
+type UserForgetter interface {
 	ForgetUser(ctx context.Context, userID uuid.UUID) error
 }
 
@@ -86,9 +82,7 @@ type Module struct {
 	connections connectionService
 	programmes  *programmeRepository
 	media       mediaService
-	feed        forgetter
-	study       forgetter
-	chat        forgetter
+	forgetters  []UserForgetter
 	rewards     rewardService
 	newcomers   announcer
 	push        notifier
@@ -96,7 +90,7 @@ type Module struct {
 	now         func() time.Time
 }
 
-func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule, studyModule, chatModule forgetter, rewardsModule rewardService, newcomers announcer, pushModule notifier, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, mediaModule mediaService, forgetters []UserForgetter, rewardsModule rewardService, newcomers announcer, pushModule notifier, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:         db,
@@ -104,9 +98,7 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule, studyModule, 
 		follows:    newFollowRepository(db),
 		programmes: newProgrammeRepository(db),
 		media:      mediaModule,
-		feed:       feedModule,
-		study:      studyModule,
-		chat:       chatModule,
+		forgetters: forgetters,
 		rewards:    rewardsModule,
 		newcomers:  newcomers,
 		push:       pushModule,

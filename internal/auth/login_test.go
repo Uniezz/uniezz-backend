@@ -240,17 +240,16 @@ type recordingProfiles struct {
 	initialized     []uuid.UUID
 	initialProfiles []InitialProfile
 	err             error
-	afterCommit     int
 }
 
-func (s *recordingProfiles) InitProfile(ctx context.Context, userID uuid.UUID, initial InitialProfile) (func(), error) {
+func (s *recordingProfiles) InitProfile(ctx context.Context, userID uuid.UUID, initial InitialProfile) error {
 	var n int
 	if err := s.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM users WHERE id = $1", userID).Scan(&n); err != nil || n != 1 {
-		return nil, fmt.Errorf("profiles must see the new user in its transaction: n=%d err=%v", n, err)
+		return fmt.Errorf("profiles must see the new user in its transaction: n=%d err=%v", n, err)
 	}
 	s.initialized = append(s.initialized, userID)
 	s.initialProfiles = append(s.initialProfiles, initial)
-	return func() { s.afterCommit++ }, s.err
+	return s.err
 }
 
 func TestSignInAppliesReferralToNewAccount(t *testing.T) {
@@ -308,9 +307,6 @@ func TestLogins_InitializesOnlyNewAccounts(t *testing.T) {
 		if len(profiles.initialized) != 1 || profiles.initialized[0] != first.ID {
 			t.Errorf("expected one initialization for %v, got %v", first.ID, profiles.initialized)
 		}
-		if profiles.afterCommit != 1 {
-			t.Errorf("expected afterCommit to run once, ran %d times", profiles.afterCommit)
-		}
 	})
 
 	t.Run("a failed profile initialization rolls back the new account", func(t *testing.T) {
@@ -330,9 +326,6 @@ func TestLogins_InitializesOnlyNewAccounts(t *testing.T) {
 		}
 		if n != 0 {
 			t.Errorf("expected no user after a failed initialization, got %d", n)
-		}
-		if profiles.afterCommit != 0 {
-			t.Error("afterCommit must not run when the transaction rolls back")
 		}
 	})
 }
