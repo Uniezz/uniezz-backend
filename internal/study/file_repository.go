@@ -21,14 +21,15 @@ const (
 )
 
 type fileRow struct {
-	ID        uuid.UUID
-	CourseID  uuid.UUID
-	AuthorID  uuid.UUID
-	Title     string
-	Type      FileType
-	CreatedAt time.Time
-	MediaKind media.Kind
-	ObjectKey string
+	ID          uuid.UUID
+	CourseID    uuid.UUID
+	AuthorID    uuid.UUID
+	Title       string
+	Type        FileType
+	CreatedAt   time.Time
+	MediaKind   media.Kind
+	ObjectKey   string
+	ContentType string
 }
 
 type fileFields struct {
@@ -57,11 +58,13 @@ func newFileRepository(db database.DB) *fileRepository {
 	return &fileRepository{db: db}
 }
 
-const fileColumns = `f.id, f.course_id, f.author_id, f.title, f.file_type, f.created_at, m.kind, m.object_key`
+const fileColumns = `f.id, f.course_id, f.author_id, f.title, f.file_type, f.created_at, m.kind, m.object_key,
+	m.content_type`
 
-func scanFile(row pgx.Row) (*fileRow, error) {
+func scanFile(row pgx.Row, extra ...any) (*fileRow, error) {
 	var f fileRow
-	if err := row.Scan(&f.ID, &f.CourseID, &f.AuthorID, &f.Title, &f.Type, &f.CreatedAt, &f.MediaKind, &f.ObjectKey); err != nil {
+	dest := []any{&f.ID, &f.CourseID, &f.AuthorID, &f.Title, &f.Type, &f.CreatedAt, &f.MediaKind, &f.ObjectKey, &f.ContentType}
+	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return nil, err
 	}
 	return &f, nil
@@ -203,33 +206,37 @@ func (r *fileRepository) idsByAuthor(ctx context.Context, authorID uuid.UUID) ([
 	return ids, nil
 }
 
-func (r *fileRepository) chatCards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]ChatCard, error) {
-	query := `
-		SELECT f.id, f.title, c.name
-		FROM course_files f
-		JOIN courses c ON c.id = f.course_id
-		JOIN ready_media m ON m.id = f.media_id
-		WHERE f.id = ANY($1) AND ` + notHidden("$2", "f.author_id")
-	return scanChatCards(ctx, r.db, "list notes cards", query, ids, viewerID)
+type notesCardRow struct {
+	File         fileRow
+	CourseName   string
+	UniversityID string
 }
 
-func scanChatCards(ctx context.Context, db database.DB, what, query string, args ...any) ([]ChatCard, error) {
-	rows, err := db.Conn(ctx).Query(ctx, query, args...)
+func (r *fileRepository) chatCards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]notesCardRow, error) {
+	query := `
+		SELECT ` + fileColumns + `, c.name, c.university_id
+		FROM course_files f
+		JOIN ready_media m ON m.id = f.media_id
+		JOIN courses c ON c.id = f.course_id
+		WHERE f.id = ANY($1) AND ` + notHidden("$2", "f.author_id")
+	rows, err := r.db.Conn(ctx).Query(ctx, query, ids, viewerID)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", what, err)
+		return nil, fmt.Errorf("list notes cards: %w", err)
 	}
 	defer rows.Close()
 
-	var cards []ChatCard
+	var cards []notesCardRow
 	for rows.Next() {
-		var c ChatCard
-		if err := rows.Scan(&c.ID, &c.Title, &c.Subtitle); err != nil {
-			return nil, fmt.Errorf("%s: %w", what, err)
+		var c notesCardRow
+		f, err := scanFile(rows, &c.CourseName, &c.UniversityID)
+		if err != nil {
+			return nil, fmt.Errorf("scan notes card: %w", err)
 		}
+		c.File = *f
 		cards = append(cards, c)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("%s: %w", what, err)
+		return nil, fmt.Errorf("list notes cards: %w", err)
 	}
 	return cards, nil
 }

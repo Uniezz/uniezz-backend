@@ -425,18 +425,18 @@ func (f *fakeCards) ChatCards(_ context.Context, viewerID uuid.UUID, ids []uuid.
 	return cards, nil
 }
 
-func (f *fakeCards) CourseCards(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]study.ChatCard, error) {
-	cards := map[uuid.UUID]study.ChatCard{}
+func (f *fakeCards) CourseCards(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]study.CourseCard, error) {
+	cards := map[uuid.UUID]study.CourseCard{}
 	for id, title := range f.find(CardCourse, uuid.Nil, ids) {
-		cards[id] = study.ChatCard{ID: id, Title: title, Subtitle: "Analysis"}
+		cards[id] = study.CourseCard{ID: id, Title: title, Subtitle: "Analysis"}
 	}
 	return cards, nil
 }
 
-func (f *fakeCards) NotesCards(_ context.Context, viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]study.ChatCard, error) {
-	cards := map[uuid.UUID]study.ChatCard{}
+func (f *fakeCards) NotesCards(_ context.Context, viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]study.NotesCard, error) {
+	cards := map[uuid.UUID]study.NotesCard{}
 	for id, title := range f.find(CardNotes, viewerID, ids) {
-		cards[id] = study.ChatCard{ID: id, Title: title, Subtitle: "Analysis"}
+		cards[id] = study.NotesCard{ID: id, Title: title, Subtitle: "Analysis"}
 	}
 	return cards, nil
 }

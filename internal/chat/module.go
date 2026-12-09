@@ -71,8 +71,8 @@ type postCards interface {
 var _ studyCards = study.Module{}
 
 type studyCards interface {
-	CourseCards(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]study.ChatCard, error)
-	NotesCards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]study.ChatCard, error)
+	CourseCards(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]study.CourseCard, error)
+	NotesCards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]study.NotesCard, error)
 }
 
 var _ pageFetcher = safehttp.Client{}
