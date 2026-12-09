@@ -25,7 +25,12 @@ func (m Module) ChatCards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UU
 		return nil, err
 	}
 	for _, row := range rows {
-		cards[row.ID] = row
+		cards[row.Post.ID] = ChatCard{
+			ID:       row.Post.ID,
+			Title:    row.Post.Title,
+			Subtitle: fullName(row.Post.Author.FirstName, row.Post.Author.LastName),
+			Image:    row.Image,
+		}
 	}
 	return cards, nil
 }

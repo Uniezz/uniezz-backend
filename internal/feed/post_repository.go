@@ -509,11 +509,13 @@ func (r *postRepository) featured(ctx context.Context, viewerID uuid.UUID, limit
 	return out, nil
 }
 
-func (r *postRepository) chatCards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]ChatCard, error) {
-	query := `
-		SELECT p.id, p.title, a.first_name, a.last_name, img.kind, img.object_key
-		FROM feed_posts p
-		JOIN public_profiles a ON a.id = p.author_id
+type postCardRow struct {
+	Post  postRow
+	Image *media.Ref
+}
+
+func (r *postRepository) chatCards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]postCardRow, error) {
+	query := postColumns + `, img.kind, img.object_key` + postFrom + `
 		LEFT JOIN LATERAL (
 			SELECT m.kind, m.object_key
 			FROM feed_post_media pm
@@ -529,16 +531,14 @@ func (r *postRepository) chatCards(ctx context.Context, viewerID uuid.UUID, ids 
 	}
 	defer rows.Close()
 
-	var cards []ChatCard
+	var cards []postCardRow
 	for rows.Next() {
-		var c ChatCard
-		var firstName, lastName, kind, objectKey *string
-		if err := rows.Scan(&c.ID, &c.Title, &firstName, &lastName, &kind, &objectKey); err != nil {
+		var kind, objectKey *string
+		p, err := scanPost(rows, &kind, &objectKey)
+		if err != nil {
 			return nil, fmt.Errorf("scan post card: %w", err)
 		}
-		c.Subtitle = fullName(firstName, lastName)
-		c.Image = media.RefOf(kind, objectKey)
-		cards = append(cards, c)
+		cards = append(cards, postCardRow{Post: *p, Image: media.RefOf(kind, objectKey)})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("list post cards: %w", err)
