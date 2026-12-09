@@ -1427,9 +1427,10 @@ components:
             - feed
             - chat
             - exam
+            - dorm
           type: string
         size:
-          description: Exact file size in bytes; 5 MiB max for avatars, 10 MiB for banners, feed, chat and exam images, 20 MiB for exam PDFs and chat files
+          description: Exact file size in bytes; 5 MiB max for avatars, 10 MiB for banners, feed, dorm, chat and exam images, 20 MiB for exam PDFs and chat files
           format: int64
           minimum: 1
           type: integer
@@ -10344,7 +10345,7 @@ paths:
         - media
   /media/uploads:
     post:
-      description: Creates a pending media item owned by the caller and returns a presigned URL to upload the file to. Avatars, banners and feed take images only; exam also takes PDFs; chat also takes PDF, Word, Excel, PowerPoint, text, Markdown and ZIP files, which need a fileName. A type the kind does not take, a file over its limit or a missing chat file name is a 400 invalid_upload.
+      description: Creates a pending media item owned by the caller and returns a presigned URL to upload the file to. Avatars, banners, feed and dorm photos take images only; exam also takes PDFs; chat also takes PDF, Word, Excel, PowerPoint, text, Markdown and ZIP files, which need a fileName. A type the kind does not take, a file over its limit or a missing chat file name is a 400 invalid_upload.
       operationId: createMediaUpload
       requestBody:
         content:

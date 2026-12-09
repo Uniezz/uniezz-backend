@@ -96,6 +96,16 @@ func TestUploadHandler(t *testing.T) {
 		}
 	})
 
+	t.Run("a dorm photo takes images only", func(t *testing.T) {
+		rec := api.Post("/media/uploads", bearer, map[string]any{"kind": "dorm", "contentType": "image/webp", "size": 2 << 20})
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+		}
+
+		rec = api.Post("/media/uploads", bearer, map[string]any{"kind": "dorm", "contentType": "application/pdf", "size": 1024})
+		expectError(t, rec.Code, rec.Body.Bytes(), http.StatusBadRequest, "invalid_upload")
+	})
+
 	t.Run("a PDF outside exam or an exam PDF over 20 MiB is a 400", func(t *testing.T) {
 		rec := api.Post("/media/uploads", bearer, map[string]any{"kind": "feed", "contentType": "application/pdf", "size": 1024})
 		expectError(t, rec.Code, rec.Body.Bytes(), http.StatusBadRequest, "invalid_upload")

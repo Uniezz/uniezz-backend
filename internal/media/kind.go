@@ -13,6 +13,7 @@ const (
 	KindFeed   Kind = "feed"
 	KindChat   Kind = "chat"
 	KindExam   Kind = "exam"
+	KindDorm   Kind = "dorm"
 
 	KindLinkPreview Kind = "link_preview"
 )
@@ -59,6 +60,7 @@ var kindRules = map[Kind]kindRule{
 	KindBanner: {prefix: "banners", public: true, maxSizes: sizes(imageMaxSize, imageTypes...)},
 	KindFeed:   {prefix: "feed", public: true, maxSizes: sizes(imageMaxSize, imageTypes...)},
 	KindChat:   {prefix: "chat", maxSizes: join(sizes(imageMaxSize, imageTypes...), sizes(documentMaxSize, documentTypes...))},
+	KindDorm:   {prefix: "dorms", public: true, maxSizes: sizes(imageMaxSize, imageTypes...)},
 	KindExam:   {prefix: "exams", maxSizes: join(sizes(imageMaxSize, imageTypes...), sizes(documentMaxSize, "application/pdf"))},
 
 	KindLinkPreview: {prefix: "link-previews", maxSizes: sizes(linkPreviewMaxSize, imageTypes...)},
