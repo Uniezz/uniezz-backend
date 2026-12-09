@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -87,8 +88,7 @@ func pairConnected(viewer string) string {
 }
 
 func pairOpen(viewer string) string {
-	return "NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = " + viewer + " AND b.other_id = " + peerOf(viewer) + ")" +
-		" AND NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = " + peerOf(viewer) + ")"
+	return auth.NotHidden(viewer, peerOf(viewer))
 }
 
 func directVisible(arg func(any) string, viewer string, inbox bool) string {

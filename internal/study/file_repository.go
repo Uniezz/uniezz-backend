@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/google/uuid"
@@ -70,11 +71,6 @@ func scanFile(row pgx.Row, extra ...any) (*fileRow, error) {
 	return &f, nil
 }
 
-func notHidden(viewer, author string) string {
-	return "(NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = " + viewer + " AND b.other_id = " + author + ")" +
-		" AND NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = " + author + "))"
-}
-
 func (r *fileRepository) create(ctx context.Context, authorID uuid.UUID, f fileFields) (uuid.UUID, error) {
 	const query = `
 		INSERT INTO course_files (course_id, media_id, author_id, title, file_type)
@@ -97,7 +93,7 @@ func (r *fileRepository) get(ctx context.Context, viewerID, id uuid.UUID) (*file
 		SELECT ` + fileColumns + `
 		FROM course_files f
 		JOIN ready_media m ON m.id = f.media_id
-		WHERE f.id = $1 AND ` + notHidden("$2", "f.author_id")
+		WHERE f.id = $1 AND ` + auth.NotHidden("$2", "f.author_id")
 	row, err := scanFile(r.db.Conn(ctx).QueryRow(ctx, query, id, viewerID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -112,7 +108,7 @@ func (r *fileRepository) list(ctx context.Context, f fileFilter) ([]fileRow, err
 	var args database.Args
 	arg := args.Add
 
-	where := []string{notHidden(arg(f.ViewerID), "f.author_id")}
+	where := []string{auth.NotHidden(arg(f.ViewerID), "f.author_id")}
 	if f.CourseID != uuid.Nil {
 		where = append(where, "f.course_id = "+arg(f.CourseID))
 	}
@@ -218,7 +214,7 @@ func (r *fileRepository) chatCards(ctx context.Context, viewerID uuid.UUID, ids 
 		FROM course_files f
 		JOIN ready_media m ON m.id = f.media_id
 		JOIN courses c ON c.id = f.course_id
-		WHERE f.id = ANY($1) AND ` + notHidden("$2", "f.author_id")
+		WHERE f.id = ANY($1) AND ` + auth.NotHidden("$2", "f.author_id")
 	rows, err := r.db.Conn(ctx).Query(ctx, query, ids, viewerID)
 	if err != nil {
 		return nil, fmt.Errorf("list notes cards: %w", err)

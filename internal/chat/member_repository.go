@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -60,8 +61,7 @@ func (r *memberRepository) list(ctx context.Context, f memberFilter) ([]memberRo
 
 	where := []string{
 		"m.conversation_id = $1",
-		"NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = $2 AND b.other_id = m.user_id)",
-		"NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = m.user_id)",
+		auth.NotHidden("$2", "m.user_id"),
 	}
 	if f.After != nil {
 		where = append(where, "((m.role <> $3), m.joined_at, m.user_id) > ("+arg(f.After.NotOwner)+", "+arg(f.After.JoinedAt)+", "+arg(f.After.UserID)+")")
@@ -134,13 +134,12 @@ func (r *memberRepository) existing(ctx context.Context, conversationID uuid.UUI
 }
 
 func (r *memberRepository) connected(ctx context.Context, viewerID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {
-	const query = `
+	query := `
 		SELECT p.other_id
 		FROM connected_pairs p
 		JOIN public_profiles u ON u.id = p.other_id
 		WHERE p.user_id = $1 AND p.other_id = ANY($2)
-		  AND NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = $1 AND b.other_id = p.other_id)
-		  AND NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = p.other_id)
+		  AND ` + auth.NotHidden("$1", "p.other_id") + `
 		ORDER BY p.other_id`
 	return scanUUIDs(ctx, r.db, "list connected students", query, viewerID, userIDs)
 }
@@ -179,8 +178,7 @@ func groupableSelect(arg func(any) string, viewer string) string {
 			      AND op.birth_date > CURRENT_DATE - make_interval(years => ` + adult + `), false)
 		) p
 		JOIN public_profiles u ON u.id = p.other_id
-		WHERE NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = ` + viewer + ` AND b.other_id = p.other_id)
-		  AND NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = p.other_id)`
+		WHERE ` + auth.NotHidden(viewer, "p.other_id")
 }
 
 func (r *memberRepository) groupable(ctx context.Context, viewerID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {

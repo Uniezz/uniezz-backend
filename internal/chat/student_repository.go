@@ -79,12 +79,12 @@ func (r *studentRepository) listBlocked(ctx context.Context, viewerID uuid.UUID,
 }
 
 func (r *studentRepository) cards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]profileCardRow, error) {
-	const query = `
+	query := `
 		SELECT p.id, p.first_name, p.last_name, p.university_id, COALESCE(p.programme_name, ''), a.kind, a.object_key
 		FROM profile_cards p
 		LEFT JOIN ready_media a ON a.id = p.avatar_media_id
 		WHERE p.id = ANY($2)
-		  AND NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = $1 AND b.other_id = p.id)`
+		  AND ` + auth.NotHidden("$1", "p.id")
 	rows, err := r.db.Conn(ctx).Query(ctx, query, viewerID, ids)
 	if err != nil {
 		return nil, fmt.Errorf("list profile cards: %w", err)

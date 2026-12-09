@@ -57,11 +57,6 @@ const postFrom = `
 
 const postSelect = postColumns + postFrom
 
-func notHidden(viewer, author string) string {
-	return "(NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = " + viewer + " AND b.other_id = " + author + ")" +
-		" AND NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = " + author + "))"
-}
-
 func scanPost(row pgx.Row, extra ...any) (*postRow, error) {
 	var p postRow
 	var avatarKind, avatarKey *string
@@ -127,7 +122,7 @@ func (r *postRepository) attachMedia(ctx context.Context, postID uuid.UUID, posi
 }
 
 func (r *postRepository) get(ctx context.Context, viewerID, postID uuid.UUID) (*postRow, error) {
-	p, err := scanPost(r.db.Conn(ctx).QueryRow(ctx, postSelect+` WHERE p.id = $2 AND `+notHidden("$1", "p.author_id"), viewerID, postID))
+	p, err := scanPost(r.db.Conn(ctx).QueryRow(ctx, postSelect+` WHERE p.id = $2 AND `+auth.NotHidden("$1", "p.author_id"), viewerID, postID))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
@@ -159,7 +154,7 @@ func postWhere(f postFilter, args *database.Args) string {
 	arg := args.Add
 	var where []string
 	if f.ViewerID != uuid.Nil {
-		where = append(where, notHidden(arg(f.ViewerID), "p.author_id"))
+		where = append(where, auth.NotHidden(arg(f.ViewerID), "p.author_id"))
 	}
 	if f.AuthorID != "" {
 		where = append(where, "p.author_id = "+arg(f.AuthorID))
@@ -235,7 +230,7 @@ func (r *postRepository) list(ctx context.Context, f postFilter) ([]postRow, err
 
 func (r *postRepository) listByActivity(ctx context.Context, table string, viewerID uuid.UUID, after *pageCursor, limit int) ([]postRow, error) {
 	args := database.Args{viewerID}
-	where := "mine.user_id = $1 AND " + notHidden("$1", "p.author_id")
+	where := "mine.user_id = $1 AND " + auth.NotHidden("$1", "p.author_id")
 	if after != nil {
 		where += " AND (mine.created_at, mine.post_id) < (" + args.Add(after.CreatedAt) + ", " + args.Add(after.ID) + ")"
 	}
@@ -418,7 +413,7 @@ func (r *postRepository) countComments(ctx context.Context, postID uuid.UUID, de
 }
 
 func (r *postRepository) visible(ctx context.Context, viewerID, postID uuid.UUID) error {
-	query := `SELECT EXISTS (SELECT 1 FROM feed_posts p WHERE p.id = $2 AND ` + notHidden("$1", "p.author_id") + `)`
+	query := `SELECT EXISTS (SELECT 1 FROM feed_posts p WHERE p.id = $2 AND ` + auth.NotHidden("$1", "p.author_id") + `)`
 	var found bool
 	if err := r.db.Conn(ctx).QueryRow(ctx, query, viewerID, postID).Scan(&found); err != nil {
 		return fmt.Errorf("check post: %w", err)
@@ -487,7 +482,7 @@ func (r *postRepository) featured(ctx context.Context, viewerID uuid.UUID, limit
 			ORDER BY pm.position
 			LIMIT 1
 		) image ON true
-		WHERE weekly.week = `+weekOf("NOW()")+` AND weekly.likes > 0 AND `+notHidden("$2", "p.author_id")+`
+		WHERE weekly.week = `+weekOf("NOW()")+` AND weekly.likes > 0 AND `+auth.NotHidden("$2", "p.author_id")+`
 		ORDER BY weekly.likes DESC, weekly.post_created_at DESC, weekly.post_id DESC
 		LIMIT $1`, limit, viewerID)
 	if err != nil {
@@ -524,7 +519,7 @@ func (r *postRepository) chatCards(ctx context.Context, viewerID uuid.UUID, ids 
 			ORDER BY pm.position
 			LIMIT 1
 		) img ON TRUE
-		WHERE p.id = ANY($2) AND ` + notHidden("$1", "p.author_id")
+		WHERE p.id = ANY($2) AND ` + auth.NotHidden("$1", "p.author_id")
 	rows, err := r.db.Conn(ctx).Query(ctx, query, viewerID, ids)
 	if err != nil {
 		return nil, fmt.Errorf("list post cards: %w", err)

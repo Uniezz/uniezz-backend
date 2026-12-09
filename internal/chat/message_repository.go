@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/google/uuid"
@@ -98,9 +99,7 @@ func newMessageRepository(db database.DB) *messageRepository {
 }
 
 func messageVisible(viewer, sender string) string {
-	return "(" + sender + " IS NULL OR (" +
-		"NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = " + viewer + " AND b.other_id = " + sender + ")" +
-		" AND NOT EXISTS (SELECT 1 FROM banned_users x WHERE x.id = " + sender + ")))"
+	return "(" + sender + " IS NULL OR " + auth.NotHidden(viewer, sender) + ")"
 }
 
 func clearedSeq(conversation, viewer string) string {

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -210,8 +211,7 @@ func (r *followRepository) list(ctx context.Context, f followFilter) ([]followRo
 	where := []string{
 		targetColumn + " = " + arg(f.ProfileID),
 		"u.deleted_at IS NULL",
-		"u.banned_at IS NULL",
-		"NOT EXISTS (SELECT 1 FROM blocked_pairs b WHERE b.user_id = " + arg(f.ViewerID) + " AND b.other_id = u.id)",
+		auth.NotHidden(arg(f.ViewerID), "u.id"),
 	}
 	if f.After != nil {
 		where = append(where, "(f.created_at, "+sourceColumn+") < ("+arg(f.After.CreatedAt)+", "+arg(f.After.UserID)+")")
