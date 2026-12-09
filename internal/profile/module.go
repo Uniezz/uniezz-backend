@@ -139,6 +139,10 @@ func (m *Module) SetConnectionsService(service connectionService) {
 	m.connections = service
 }
 
+func (m Module) ResetUsername(ctx context.Context, userID uuid.UUID) error {
+	return m.profiles.resetUsername(ctx, userID)
+}
+
 func (m Module) Register(api huma.API) {
 	profiles := &profileHandler{profile: m}
 	programmes := &programmeHandler{programmes: m.programmes}
@@ -149,6 +153,7 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, updateMeOperation, profiles.updateMe)
 	huma.Register(api, deleteMeOperation, profiles.deleteMe)
 	huma.Register(api, completeOnboardingOperation, profiles.completeOnboarding)
+	huma.Register(api, completeOnboardingPostOperation, profiles.completeOnboarding)
 	huma.Register(api, deleteAvatarOperation, profiles.deleteAvatar)
 	huma.Register(api, reorderProfilePhotosOperation, profiles.reorderProfilePhotos)
 	huma.Register(api, listProfilePhotosOperation, profiles.listProfilePhotos)

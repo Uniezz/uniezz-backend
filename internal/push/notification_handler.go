@@ -28,6 +28,7 @@ type Actor struct {
 	ID        uuid.UUID `json:"id" format:"uuid"`
 	FirstName *string   `json:"firstName" nullable:"true" example:"Anna" doc:"Null when the student has not set it"`
 	LastName  *string   `json:"lastName" nullable:"true" example:"Kowalska" doc:"Null when the student has not set it"`
+	Username  *string   `json:"username" nullable:"true" doc:"Shown when the student has no first or last name"`
 	AvatarURL *string   `json:"avatarUrl" nullable:"true" doc:"Null when the student has no avatar"`
 }
 

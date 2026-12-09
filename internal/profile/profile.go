@@ -3,7 +3,9 @@ package profile
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
@@ -47,6 +49,7 @@ func (m Module) profile(ctx context.Context, userID uuid.UUID, roles []auth.Role
 		Email:          p.Email,
 		FirstName:      p.FirstName,
 		LastName:       p.LastName,
+		Username:       p.Username,
 		Gender:         p.Gender,
 		BirthDate:      birthDate,
 		OpenTo:         openTo,
@@ -95,7 +98,10 @@ const (
 
 type profileChange struct {
 	FirstName        *string
+	FirstNamePresent bool
 	LastName         *string
+	LastNamePresent  bool
+	Username         *string
 	Gender           *Gender
 	BirthDate        *string
 	BirthDatePresent bool
@@ -113,10 +119,11 @@ type profileChange struct {
 func (c profileChange) fields() (profileFields, error) {
 	var f profileFields
 	var err error
-	if f.FirstName, err = trimmedName(c.FirstName); err != nil {
-		return profileFields{}, err
-	}
-	if f.LastName, err = trimmedName(c.LastName); err != nil {
+	f.FirstName = trimmedName(c.FirstName)
+	f.SetFirstName = c.FirstNamePresent
+	f.LastName = trimmedName(c.LastName)
+	f.SetLastName = c.LastNamePresent
+	if f.Username, err = cleanUsername(c.Username); err != nil {
 		return profileFields{}, err
 	}
 	if f.Bio, f.SetBio, err = cleanBio(c.Bio); err != nil {
@@ -161,6 +168,11 @@ func (m Module) updateProfile(ctx context.Context, userID uuid.UUID, change prof
 	}
 
 	err = m.tx.WithTx(ctx, func(ctx context.Context) error {
+		if fields.Username != nil {
+			if err := m.profiles.updateUsername(ctx, userID, *fields.Username, m.now().UTC()); err != nil {
+				return err
+			}
+		}
 		if change.AvatarMediaID != nil {
 			if err := m.profiles.checkAvatarPhotoLimit(ctx, userID); err != nil {
 				return err
@@ -218,15 +230,28 @@ func (m Module) updateProfile(ctx context.Context, userID uuid.UUID, change prof
 	return earned, nil
 }
 
-func trimmedName(name *string) (*string, error) {
+func trimmedName(name *string) *string {
 	if name == nil {
-		return nil, nil
+		return nil
 	}
 	trimmed := text.Plain(*name, false)
 	if trimmed == "" {
+		return nil
+	}
+	return &trimmed
+}
+
+var usernamePattern = regexp.MustCompile(`^[a-z0-9_.]{3,30}$`)
+
+func cleanUsername(username *string) (*string, error) {
+	if username == nil {
+		return nil, nil
+	}
+	normalized := strings.ToLower(strings.TrimSpace(*username))
+	if !usernamePattern.MatchString(normalized) || slices.Contains([]string{"admin", "uniezz", "moderator"}, normalized) {
 		return nil, ErrInvalidInput
 	}
-	return &trimmed, nil
+	return &normalized, nil
 }
 
 func (m Module) checkText(ctx context.Context, userID uuid.UUID, change profileChange, f profileFields) error {
@@ -238,6 +263,9 @@ func (m Module) checkText(ctx context.Context, userID uuid.UUID, change profileC
 		return err
 	}
 	if err := allowedChange("lastName", f.LastName, current.LastName); err != nil {
+		return err
+	}
+	if err := allowedChange("username", f.Username, current.Username); err != nil {
 		return err
 	}
 	if err := allowedChange("bio", f.Bio, current.Bio); err != nil {

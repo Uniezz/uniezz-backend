@@ -57,7 +57,7 @@ func (m Module) send(ctx context.Context, args SendArgs) error {
 	}
 	var name *string
 	if args.Event != EventRead {
-		if name, err = m.students.firstName(ctx, args.ActorID); err != nil {
+		if name, err = m.students.displayName(ctx, args.ActorID); err != nil {
 			return err
 		}
 	}

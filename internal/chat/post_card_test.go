@@ -128,6 +128,23 @@ func TestShareProfile(t *testing.T) {
 		}
 	})
 
+	t.Run("a student without names is shown by username", func(t *testing.T) {
+		a, b := e.friends(t)
+		student := e.user(t)
+		username := "shared" + uuid.NewString()[:8]
+		if _, err := e.pool.Exec(context.Background(), `
+			UPDATE users SET onboarded_at = NOW(), first_name = NULL, last_name = NULL, username = $2 WHERE id = $1`,
+			student.id, username); err != nil {
+			t.Fatal(err)
+		}
+		conversation := e.direct(t, a, b)
+
+		sent := decode[Message](t, e.rawSend(a, conversation.ID, uuid.New(), cardBody(CardProfile, student.id)), http.StatusCreated)
+		if got := e.message(t, b, sent.ID).Card; !got.Available || got.Title == nil || *got.Title != "@"+username {
+			t.Errorf("card = %+v, want @%s", got, username)
+		}
+	})
+
 	t.Run("the profile is unavailable to a reader blocked with the student and after a ban", func(t *testing.T) {
 		a, b := e.friends(t)
 		blocked, banned := e.user(t), e.user(t)

@@ -20,6 +20,9 @@ var (
 	ErrInvalidProfilePhoto   = errors.New("profile photo is missing, not owned by the user or not uploaded")
 	ErrProfilePhotoLimit     = errors.New("profile photo limit reached")
 	ErrContentNotAllowed     = errors.New("content not allowed")
+	ErrUsernameRequired      = errors.New("username required")
+	ErrUsernameTaken         = errors.New("username is already taken")
+	ErrUsernameChangeTooSoon = errors.New("username cannot be changed yet")
 )
 
 var errorResponses = httpapi.ErrorResponses{
@@ -36,4 +39,7 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrInvalidProfilePhoto, Status: http.StatusBadRequest, Code: "invalid_profile_photo"},
 	{Err: ErrProfilePhotoLimit, Status: http.StatusBadRequest, Code: "profile_photo_limit"},
 	{Err: ErrContentNotAllowed, Status: http.StatusBadRequest, Code: "content_not_allowed"},
+	{Err: ErrUsernameRequired, Status: http.StatusBadRequest, Code: "username_required"},
+	{Err: ErrUsernameTaken, Status: http.StatusConflict, Code: "username_taken"},
+	{Err: ErrUsernameChangeTooSoon, Status: http.StatusConflict, Code: "username_change_too_soon"},
 }

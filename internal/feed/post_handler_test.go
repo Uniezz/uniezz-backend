@@ -18,6 +18,10 @@ import (
 func TestCreatePost(t *testing.T) {
 	e := newTestEnv(t)
 	author := e.user(t)
+	username := "feed" + uuid.NewString()[:8]
+	if _, err := e.pool.Exec(context.Background(), "UPDATE users SET username = $2 WHERE id = $1", author.id, username); err != nil {
+		t.Fatal(err)
+	}
 
 	t.Run("creates a post with media in order", func(t *testing.T) {
 		first := e.insertMedia(t, author.id, media.KindFeed)
@@ -39,7 +43,8 @@ func TestCreatePost(t *testing.T) {
 		if strings.Join(post.MediaURLs, " ") != strings.Join(want, " ") {
 			t.Errorf("mediaUrls = %v, want %v", post.MediaURLs, want)
 		}
-		if post.Author.ID != author.id || post.Author.UniversityID != "umcs" || *post.Author.FirstName != "Jan" {
+		if post.Author.ID != author.id || post.Author.UniversityID != "umcs" || *post.Author.FirstName != "Jan" ||
+			post.Author.Username == nil || *post.Author.Username != username {
 			t.Errorf("author = %+v", post.Author)
 		}
 		if post.LikesCount != 0 || post.CommentsCount != 0 || post.LikedByMe || post.EditedAt != nil {

@@ -142,6 +142,13 @@ func (f fakeProfiles) ReportTarget(_ context.Context, id uuid.UUID) (map[string]
 	return map[string]any{"firstName": "Jan"}, nil
 }
 
+func (f fakeProfiles) ResetUsername(_ context.Context, id uuid.UUID) error {
+	if !f.users[id] {
+		return profile.ErrNotFound
+	}
+	return nil
+}
+
 type sentMail struct {
 	to, text string
 }

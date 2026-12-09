@@ -22,7 +22,7 @@ func (ActionType) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.Sc
 	}
 	schema.Extensions["x-extensible-enum"] = []any{
 		ActionReviewReport, ActionDismissReport, ActionRemovePost, ActionRemoveComment, ActionRemoveFile,
-		ActionRemoveCourse, ActionRemoveCourseComment, ActionRemoveProfessorReview, ActionRemoveMessage, ActionGrantModerator, ActionRevokeModerator, ActionBan, ActionUnban,
+		ActionRemoveCourse, ActionRemoveCourseComment, ActionRemoveProfessorReview, ActionRemoveMessage, ActionGrantModerator, ActionRevokeModerator, ActionBan, ActionUnban, ActionResetUsername,
 	}
 	return schema
 }
@@ -30,7 +30,7 @@ func (ActionType) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.Sc
 type Action struct {
 	ID        uuid.UUID       `json:"id" format:"uuid"`
 	ActorID   *uuid.UUID      `json:"actorId" format:"uuid" nullable:"true" doc:"The moderator or admin who acted; null once their account is deleted"`
-	Type      ActionType      `json:"type" doc:"Reports are the target of review_report and dismiss_report, students of grant_moderator, revoke_moderator, ban and unban, and the named content of the remove actions"`
+	Type      ActionType      `json:"type" doc:"Reports are the target of review_report and dismiss_report, students of grant_moderator, revoke_moderator, ban, unban and reset_username, and the named content of the remove actions"`
 	TargetID  uuid.UUID       `json:"targetId" format:"uuid"`
 	CreatedAt time.Time       `json:"createdAt"`
 	Reason    *DecisionReason `json:"reason" nullable:"true" doc:"The ground given for a removal or ban; null for other actions and for ones taken before grounds were recorded"`

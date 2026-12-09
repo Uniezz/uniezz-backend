@@ -31,7 +31,7 @@ const commentSelect = `
 	SELECT c.id, c.post_id, c.parent_id, c.reply_to_comment_id, c.content, c.likes_count, c.replies_count,
 		c.deleted_at IS NOT NULL, c.created_at, c.edited_at,
 		EXISTS (SELECT 1 FROM feed_comment_likes l WHERE l.comment_id = c.id AND l.user_id = $1),
-		a.id, a.first_name, a.last_name, a.university_id, avatar.kind, avatar.object_key, ` + authorRoles + `
+		a.id, a.first_name, a.last_name, a.username, a.university_id, avatar.kind, avatar.object_key, ` + authorRoles + `
 	FROM feed_comments c
 	LEFT JOIN public_profiles a ON a.id = c.author_id
 	LEFT JOIN ready_media avatar ON avatar.id = a.avatar_media_id`
@@ -43,7 +43,7 @@ func scanComment(row pgx.Row) (*commentRow, error) {
 	var university, avatarKind, avatarKey *string
 	err := row.Scan(&c.ID, &c.PostID, &c.ParentID, &c.ReplyToCommentID, &c.Content, &c.LikesCount, &c.RepliesCount,
 		&c.Deleted, &c.CreatedAt, &c.EditedAt, &c.LikedByMe,
-		&authorID, &author.FirstName, &author.LastName, &university, &avatarKind, &avatarKey, &author.Roles)
+		&authorID, &author.FirstName, &author.LastName, &author.Username, &university, &avatarKind, &avatarKey, &author.Roles)
 	if err != nil {
 		return nil, err
 	}

@@ -327,24 +327,18 @@ func TestListProfiles(t *testing.T) {
 		}
 	})
 
-	t.Run("leaves out students without a first or last name", func(t *testing.T) {
-		nameless := tag + "x"
-		var hidden []uuid.UUID
-		for _, set := range []string{"first_name = NULL, last_name = $2", "first_name = $2, last_name = NULL"} {
+	t.Run("lists and searches students without names by username", func(t *testing.T) {
+		for i, set := range []string{"first_name = NULL, last_name = NULL", "first_name = NULL, last_name = $2"} {
 			u := e.newUser(t, "umcs", "list-"+uuid.NewString()+"@umcs.pl")
-			if _, err := e.pool.Exec(ctx, "UPDATE users SET "+set+" WHERE id = $1", u.id, nameless); err != nil {
+			username := "noname" + uuid.NewString()[:8]
+			if _, err := e.pool.Exec(ctx, "UPDATE users SET "+set+", username = $3 WHERE id = $1", u.id, tag, username); err != nil {
 				t.Fatal(err)
 			}
-			hidden = append(hidden, u.id)
-		}
-		named := e.newUser(t, "umcs", "list-"+uuid.NewString()+"@umcs.pl")
-		if _, err := e.pool.Exec(ctx, "UPDATE users SET last_name = $2 WHERE id = $1", named.id, nameless); err != nil {
-			t.Fatal(err)
-		}
 
-		p := list(t, url.Values{"q": {nameless}})
-		if len(p.Items) != 1 || p.Items[0].ID != named.id {
-			t.Errorf("got %+v, want only %v (hidden: %v)", p.Items, named.id, hidden)
+			p := list(t, url.Values{"q": {username}})
+			if len(p.Items) != 1 || p.Items[0].ID != u.id || p.Items[0].Username == nil || *p.Items[0].Username != username {
+				t.Errorf("case %d: got %+v, want student %v with username %q", i, p.Items, u.id, username)
+			}
 		}
 	})
 }

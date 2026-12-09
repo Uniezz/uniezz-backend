@@ -50,6 +50,7 @@ type feedTargets interface {
 
 type profileTargets interface {
 	ReportTarget(ctx context.Context, userID uuid.UUID) (map[string]any, error)
+	ResetUsername(ctx context.Context, userID uuid.UUID) error
 }
 
 type candidateTargets interface {
@@ -176,6 +177,9 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, getBanOperation, bans.getBan)
 	huma.Register(api, banUserOperation, bans.banUser)
 	huma.Register(api, unbanUserOperation, bans.unbanUser)
+
+	usernames := &usernameHandler{moderation: m}
+	huma.Register(api, resetUsernameOperation, usernames.resetUsername)
 
 	actions := &actionHandler{moderation: m}
 	huma.Register(api, listActionsOperation, actions.listActions)

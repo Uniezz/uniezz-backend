@@ -49,6 +49,7 @@ type Student struct {
 	Deleted      bool        `json:"deleted" doc:"true when the student deleted their account"`
 	FirstName    *string     `json:"firstName" nullable:"true" example:"Jan"`
 	LastName     *string     `json:"lastName" nullable:"true" example:"Kowalski"`
+	Username     *string     `json:"username" nullable:"true" doc:"Shown when the student has no first or last name"`
 	UniversityID *string     `json:"universityId" nullable:"true" example:"umcs"`
 	AvatarURL    *string     `json:"avatarUrl" nullable:"true"`
 	Roles        []auth.Role `json:"roles" doc:"Staff roles of the student; empty for students without one and for deleted students. Set by Uniezz, never by the student"`
@@ -173,7 +174,7 @@ func (h *conversationHandler) createGroupConversation(ctx context.Context, in *c
 
 type listChatConversationsInput struct {
 	httpapi.PageQuery
-	Q    string `query:"q" maxLength:"200" example:"Jan" doc:"Up to 5 words of at least 3 characters; every word must appear in the group's name or the other student's name, case and accents ignored; blank means no search"`
+	Q    string `query:"q" maxLength:"200" example:"Jan" doc:"Up to 5 words of at least 3 characters; every word must appear in the group's name or the other student's name or username, case and accents ignored; blank means no search"`
 	Kind Kind   `query:"kind" enum:"direct,group" doc:"Only conversations of this kind; omitted for every kind"`
 }
 
