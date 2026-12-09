@@ -185,3 +185,16 @@ func (r *photoRepository) sourceURLs(ctx context.Context, dormID uuid.UUID) ([]s
 	}
 	return urls, nil
 }
+
+func (r *photoRepository) idsByUploader(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	const query = `SELECT id FROM dorm_photos WHERE uploaded_by = $1`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list dorm photos by uploader: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("list dorm photos by uploader: %w", err)
+	}
+	return ids, nil
+}

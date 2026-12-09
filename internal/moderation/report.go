@@ -20,6 +20,7 @@ const (
 	targetMessage         = "message"
 	targetCourseComment   = "course_comment"
 	targetProfessorReview = "professor_review"
+	targetDormReview      = "dorm_review"
 	maxDetailsLength      = 1000
 )
 

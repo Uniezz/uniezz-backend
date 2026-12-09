@@ -105,6 +105,28 @@ func (m Module) deleteReview(ctx context.Context, userID, dormID uuid.UUID) erro
 	})
 }
 
+func (m Module) removeReview(ctx context.Context, id uuid.UUID) error {
+	row, err := m.reviews.get(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return m.tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := m.dorms.lock(ctx, row.DormID); errors.Is(err, ErrNotFound) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		rating, found, err := m.reviews.deleteByID(ctx, id)
+		if err != nil || !found {
+			return err
+		}
+		return m.dorms.addToRating(ctx, row.DormID, -1, -rating)
+	})
+}
+
 func toReview(row reviewRow, viewerID *uuid.UUID) DormReview {
 	return DormReview{
 		ID:        row.ID,

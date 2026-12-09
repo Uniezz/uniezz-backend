@@ -81,7 +81,7 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 	}
 
 	newcomers := telegram.New(telegram.APIURL, cfg.TelegramBotToken, cfg.TelegramChatID).Thread(cfg.TelegramNewcomersThreadID)
-	profileModule, err := profile.New(db, mediaModule, []profile.UserForgetter{feedModule, studyModule, chatModule}, rewardsModule, newcomers, pushModule, runner)
+	profileModule, err := profile.New(db, mediaModule, []profile.UserForgetter{feedModule, studyModule, chatModule, housingModule}, rewardsModule, newcomers, pushModule, runner)
 	if err != nil {
 		return Modules{}, err
 	}
@@ -100,7 +100,7 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 
-	moderationModule, err := moderation.New(db, feedModule, profileModule, connectionsModule, studyModule, chatModule, authModule, mailModule, pushModule, runner)
+	moderationModule, err := moderation.New(db, feedModule, profileModule, connectionsModule, studyModule, chatModule, housingModule, authModule, mailModule, pushModule, runner)
 	if err != nil {
 		return Modules{}, err
 	}

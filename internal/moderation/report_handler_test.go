@@ -186,7 +186,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		t.Fatalf("auth.New failed: %v", err)
 	}
 
-	m, err := New(pool, e.targets, e.users, e.candidates, e.targets, e.messages, authModule, e.mail, e.push, jobs.NewRunner(pool, 1, time.Minute))
+	m, err := New(pool, e.targets, e.users, e.candidates, e.targets, e.messages, e.targets, authModule, e.mail, e.push, jobs.NewRunner(pool, 1, time.Minute))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
@@ -298,7 +298,7 @@ func TestCreateReport(t *testing.T) {
 	expectError(t, e.api.Post("/reports", reporter.bearer, report("user", uuid.New())), 404, "not_found")
 	expectError(t, e.api.Post("/reports", reporter.bearer, map[string]any{"targetType": "post", "targetId": post, "reason": "boring"}), 400, "invalid_input")
 	decode[Report](t, e.api.Post("/reports", reporter.bearer, report("user", author.id)), 201)
-	for _, targetType := range []string{"course_comment", "professor_review"} {
+	for _, targetType := range []string{"course_comment", "professor_review", "dorm_review"} {
 		if got := decode[Report](t, e.api.Post("/reports", reporter.bearer, report(targetType, e.contentBy(author))), 201); string(got.TargetType) != targetType {
 			t.Errorf("targetType = %q, want %q", got.TargetType, targetType)
 		}

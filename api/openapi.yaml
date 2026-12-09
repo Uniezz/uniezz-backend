@@ -69,6 +69,7 @@ components:
             - remove_course_comment
             - remove_professor_review
             - remove_message
+            - remove_dorm_review
             - grant_moderator
             - revoke_moderator
             - ban
@@ -1323,6 +1324,7 @@ components:
             - message
             - course_comment
             - professor_review
+            - dorm_review
           type: string
       required:
         - targetType
@@ -4450,6 +4452,7 @@ components:
             - message
             - course_comment
             - professor_review
+            - dorm_review
       required:
         - targetAuthorId
         - snapshot
@@ -4711,6 +4714,7 @@ components:
             - message
             - course_comment
             - professor_review
+            - dorm_review
       required:
         - id
         - targetType
@@ -12108,6 +12112,85 @@ paths:
         - bearer:
             - admin
       summary: Remove any course
+      tags:
+        - moderation
+  /moderation/dorm-reviews/{id}:
+    delete:
+      description: Deletes the review, removes its rating from the dorm's average and marks its pending reports reviewed. Removing a review that is already gone succeeds. Moderators and admins only.
+      operationId: removeDormReview
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: Remove any student's review of a dorm
       tags:
         - moderation
   /moderation/files/{id}:

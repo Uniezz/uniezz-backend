@@ -100,6 +100,18 @@ func (r *reviewRepository) save(ctx context.Context, dormID, authorID uuid.UUID,
 	return row, nil
 }
 
+func (r *reviewRepository) get(ctx context.Context, id uuid.UUID) (*reviewRow, error) {
+	const query = `SELECT ` + reviewColumns + ` FROM dorm_reviews r WHERE r.id = $1`
+	row, err := scanReview(r.db.Conn(ctx).QueryRow(ctx, query, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get dorm review: %w", err)
+	}
+	return row, nil
+}
+
 func (r *reviewRepository) list(ctx context.Context, f reviewFilter) ([]reviewRow, error) {
 	var args database.Args
 	arg := args.Add
@@ -135,6 +147,32 @@ func (r *reviewRepository) delete(ctx context.Context, dormID, authorID uuid.UUI
 	const query = `DELETE FROM dorm_reviews WHERE dorm_id = $1 AND author_id = $2 RETURNING rating`
 	var rating int
 	err := r.db.Conn(ctx).QueryRow(ctx, query, dormID, authorID).Scan(&rating)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("delete dorm review: %w", err)
+	}
+	return rating, true, nil
+}
+
+func (r *reviewRepository) dormsReviewedBy(ctx context.Context, authorID uuid.UUID) ([]uuid.UUID, error) {
+	const query = `SELECT dorm_id FROM dorm_reviews WHERE author_id = $1 ORDER BY dorm_id`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, authorID)
+	if err != nil {
+		return nil, fmt.Errorf("list reviewed dorms: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("list reviewed dorms: %w", err)
+	}
+	return ids, nil
+}
+
+func (r *reviewRepository) deleteByID(ctx context.Context, id uuid.UUID) (int, bool, error) {
+	const query = `DELETE FROM dorm_reviews WHERE id = $1 RETURNING rating`
+	var rating int
+	err := r.db.Conn(ctx).QueryRow(ctx, query, id).Scan(&rating)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, false, nil
 	}
