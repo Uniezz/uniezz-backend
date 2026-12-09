@@ -58,4 +58,18 @@ func TestChatCards(t *testing.T) {
 			t.Errorf("cards = %+v, want the first name %q as subtitle", cards, firstName)
 		}
 	})
+	t.Run("a post card carries its author, type, date and counts", func(t *testing.T) {
+		author, viewer := e.user(t), e.user(t)
+		post := e.createPost(t, author, nil)
+
+		cards, err := e.module.ChatCards(ctx, viewer.id, []uuid.UUID{post.ID})
+		if err != nil {
+			t.Fatalf("ChatCards: %v", err)
+		}
+		card := cards[post.ID]
+		if card.Author.ID != author.id || card.Author.UniversityID != post.Author.UniversityID || card.Type != post.Type ||
+			!card.CreatedAt.Equal(post.CreatedAt) || card.LikesCount != post.LikesCount || card.CommentsCount != post.CommentsCount {
+			t.Errorf("card = %+v, post = %+v", card, post)
+		}
+	})
 }
