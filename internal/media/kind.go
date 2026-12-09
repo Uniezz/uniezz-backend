@@ -15,6 +15,8 @@ const (
 	KindExam   Kind = "exam"
 	KindDorm   Kind = "dorm"
 
+	KindGroupAvatar Kind = "group_avatar"
+
 	KindLinkPreview Kind = "link_preview"
 )
 
@@ -63,6 +65,7 @@ var kindRules = map[Kind]kindRule{
 	KindDorm:   {prefix: "dorms", public: true, maxSizes: sizes(imageMaxSize, imageTypes...)},
 	KindExam:   {prefix: "exams", maxSizes: join(sizes(imageMaxSize, imageTypes...), sizes(documentMaxSize, "application/pdf"))},
 
+	KindGroupAvatar: {prefix: "group-avatars", public: true, maxSizes: sizes(avatarMaxSize, imageTypes...)},
 	KindLinkPreview: {prefix: "link-previews", maxSizes: sizes(linkPreviewMaxSize, imageTypes...)},
 }
 

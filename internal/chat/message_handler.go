@@ -138,7 +138,7 @@ type Message struct {
 	Kind           MessageKind     `json:"kind" doc:"More kinds may be added; show an unknown kind as its body text"`
 	Sender         Student         `json:"sender"`
 	Body           *string         `json:"body" nullable:"true" doc:"Null for system messages, messages of attachments only and deleted messages"`
-	Payload        map[string]any  `json:"payload" doc:"System messages: {event, actorId, params}; empty for others. Clients translate the event code: group_created, renamed, member_added, member_removed, member_left, owner_changed, or connected when the two students of a direct conversation became a Connection"`
+	Payload        map[string]any  `json:"payload" doc:"System messages: {event, actorId, params}; empty for others. Clients translate the event code: group_created, renamed, member_added, member_removed, member_left, owner_changed, avatar_changed, avatar_removed, description_changed, description_removed, or connected when the two students of a direct conversation became a Connection"`
 	ClientID       *uuid.UUID      `json:"clientId" format:"uuid" nullable:"true" doc:"The Idempotency-Key the sender used; null for system messages"`
 	Attachments    []Attachment    `json:"attachments"`
 	Poll           *Poll           `json:"poll,omitempty" doc:"Set when kind is poll and the message is not deleted"`

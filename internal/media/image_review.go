@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 )
 
-var reviewedKinds = []Kind{KindAvatar, KindBanner, KindFeed}
+var reviewedKinds = []Kind{KindAvatar, KindBanner, KindFeed, KindGroupAvatar}
 
 func (m Module) listUnreviewed(ctx context.Context, cursor string, limit int) ([]Image, *string, error) {
 	filter := imageFilter{Kinds: reviewedKinds, Limit: limit + 1}
@@ -36,7 +36,7 @@ func (m Module) listUnreviewed(ctx context.Context, cursor string, limit int) ([
 		if err != nil {
 			return nil, nil, err
 		}
-		images = append(images, Image{ID: row.ID, Kind: row.Kind, URL: url, OwnerID: row.OwnerUserID, CreatedAt: row.CreatedAt})
+		images = append(images, Image{ID: row.ID, Kind: imageKind(row.Kind), URL: url, OwnerID: row.OwnerUserID, CreatedAt: row.CreatedAt})
 	}
 	return images, next, nil
 }

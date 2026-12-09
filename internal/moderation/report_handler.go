@@ -26,7 +26,7 @@ func (reportTargetType) TransformSchema(_ huma.Registry, schema *huma.Schema) *h
 	}
 	// oasdiff treats this list as the enum. The enum keyword itself must stay
 	// off the response, or adding a value is a breaking change.
-	schema.Extensions["x-extensible-enum"] = []any{"post", "comment", "user", "candidate", "file", "course", "message", "course_comment", "professor_review", "dorm_review"}
+	schema.Extensions["x-extensible-enum"] = []any{"post", "comment", "user", "candidate", "file", "course", "message", "course_comment", "professor_review", "dorm_review", "group"}
 	return schema
 }
 
@@ -50,7 +50,7 @@ type Report struct {
 
 type createReportInput struct {
 	Body struct {
-		TargetType string    `json:"targetType" enum:"post,comment,user,candidate,file,course,message,course_comment,professor_review,dorm_review"`
+		TargetType string    `json:"targetType" enum:"post,comment,user,candidate,file,course,message,course_comment,professor_review,dorm_review,group" doc:"group reports a group conversation the caller is a member of, with its name, description and photo"`
 		TargetID   uuid.UUID `json:"targetId" format:"uuid"`
 		Reason     string    `json:"reason" enum:"spam,harassment,inappropriate,hate_speech,other"`
 		Details    *string   `json:"details,omitempty" maxLength:"4000" doc:"Up to 1000 characters after HTML is stripped"`
@@ -65,7 +65,7 @@ var createReportOperation = auth.Authenticated(huma.Operation{
 	OperationID:   "createReport",
 	Method:        http.MethodPost,
 	Path:          "/reports",
-	Summary:       "Report a post, comment, student, exam file, course or chat message",
+	Summary:       "Report a post, comment, student, exam file, course, chat message or group conversation",
 	Description:   "One report per target and reporter; at most 5 reports per clock hour (UTC).",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusCreated,

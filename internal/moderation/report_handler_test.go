@@ -73,6 +73,7 @@ func (f fakeTargets) ReportTarget(_ context.Context, _ uuid.UUID, targetType str
 
 type fakeChat struct {
 	authors map[uuid.UUID]uuid.UUID
+	groups  map[uuid.UUID]uuid.UUID
 	removed map[uuid.UUID]string
 }
 
@@ -81,7 +82,14 @@ func (f fakeChat) RemoveContent(_ context.Context, _ string, id uuid.UUID) (uuid
 	return f.authors[id], nil
 }
 
-func (f fakeChat) ReportTarget(_ context.Context, _ uuid.UUID, _ string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
+func (f fakeChat) ReportTarget(_ context.Context, _ uuid.UUID, targetType string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
+	if targetType == targetGroup {
+		owner, ok := f.groups[id]
+		if !ok {
+			return uuid.Nil, nil, chat.ErrNotFound
+		}
+		return owner, map[string]any{"name": "Group", "description": "reported description"}, nil
+	}
 	author, ok := f.authors[id]
 	if !ok {
 		return uuid.Nil, nil, chat.ErrNotFound
@@ -177,7 +185,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		targets:    fakeTargets{authors: map[uuid.UUID]uuid.UUID{}, removed: removed},
 		users:      fakeProfiles{users: map[uuid.UUID]bool{}},
 		candidates: fakeCandidates{users: map[uuid.UUID]uuid.UUID{}, hidden: map[uuid.UUID][]uuid.UUID{}},
-		messages:   fakeChat{authors: map[uuid.UUID]uuid.UUID{}, removed: removed},
+		messages:   fakeChat{authors: map[uuid.UUID]uuid.UUID{}, groups: map[uuid.UUID]uuid.UUID{}, removed: removed},
 		mail:       fakeMail{sent: &[]sentMail{}},
 		push:       &fakePush{},
 	}
@@ -445,4 +453,30 @@ func TestChatMessageReport(t *testing.T) {
 
 	expectError(t, e.api.Post("/reports", reporter.bearer, report("message", uuid.New())), 404, "not_found")
 	expectError(t, e.api.Post("/reports", author.bearer, report("message", message)), 400, "self_report")
+}
+
+func TestGroupReport(t *testing.T) {
+	e := newTestEnv(t)
+	reporter := e.user(t)
+	owner := e.user(t)
+	group := uuid.New()
+	e.messages.groups[group] = owner.id
+
+	got := decode[Report](t, e.api.Post("/reports", reporter.bearer, report("group", group)), 201)
+	if got.TargetType != "group" || got.TargetID != group {
+		t.Errorf("report = %+v", got)
+	}
+
+	var snapshot map[string]any
+	var targetAuthor uuid.UUID
+	err := e.pool.QueryRow(context.Background(), "SELECT snapshot, target_author_id FROM reports WHERE id = $1", got.ID).Scan(&snapshot, &targetAuthor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot["description"] != "reported description" || targetAuthor != owner.id {
+		t.Errorf("stored snapshot = %v author = %s", snapshot, targetAuthor)
+	}
+
+	expectError(t, e.api.Post("/reports", reporter.bearer, report("group", uuid.New())), 404, "not_found")
+	expectError(t, e.api.Post("/reports", owner.bearer, report("group", group)), 400, "self_report")
 }

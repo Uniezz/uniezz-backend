@@ -63,6 +63,8 @@ type Conversation struct {
 	ID              uuid.UUID  `json:"id" format:"uuid"`
 	Kind            Kind       `json:"kind" enum:"direct,group"`
 	Name            *string    `json:"name" nullable:"true" doc:"Null for direct conversations"`
+	Description     *string    `json:"description" nullable:"true" example:"Notatki i terminy z pierwszego roku" doc:"The group's description, set by its owner. Null for direct conversations and for groups without one"`
+	AvatarURL       *string    `json:"avatarUrl" nullable:"true" doc:"The group's photo. Null for direct conversations, for groups without a photo and when a moderator removed it; a direct conversation shows peer.avatarUrl"`
 	LastSeq         int64      `json:"lastSeq" doc:"Position of the newest message"`
 	ChangeSeq       int64      `json:"changeSeq" doc:"Sync cursor: pass the highest value you hold as changedAfter to list what changed since"`
 	LastReadSeq     int64      `json:"lastReadSeq"`
@@ -244,7 +246,9 @@ func (h *conversationHandler) getConversation(ctx context.Context, in *getChatCo
 type updateChatConversationInput struct {
 	ID   uuid.UUID `path:"id" format:"uuid"`
 	Body struct {
-		Name string `json:"name" maxLength:"400" doc:"1–80 characters after HTML is stripped" example:"Informatyka rok 2"`
+		Name          *string    `json:"name,omitempty" maxLength:"400" doc:"1–80 characters after HTML is stripped" example:"Informatyka rok 2"`
+		Description   *string    `json:"description,omitempty" maxLength:"2000" doc:"At most 500 characters after HTML is stripped; an empty string removes the description" example:"Notatki i terminy z pierwszego roku"`
+		AvatarMediaID *uuid.UUID `json:"avatarMediaId,omitempty" format:"uuid" doc:"mediaId of a group_avatar image uploaded through createMediaUpload; the previous photo is deleted"`
 	}
 }
 
@@ -256,8 +260,8 @@ var updateChatConversationOperation = auth.Authenticated(huma.Operation{
 	OperationID: "updateChatConversation",
 	Method:      http.MethodPatch,
 	Path:        "/chat/conversations/{id}",
-	Summary:     "Rename a group conversation",
-	Description: "Only the owner may rename a group; the other members get a system message. Sending the current name again changes nothing.",
+	Summary:     "Change a group conversation's name, description or photo",
+	Description: "Only the owner may change a group; each changed field sends the members a system message. Fields left out stay as they are, and sending the current value again changes nothing.",
 	Tags:        []string{"chat"},
 	Errors:      []int{http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound},
 })
@@ -268,11 +272,43 @@ func (h *conversationHandler) updateConversation(ctx context.Context, in *update
 		return nil, httpapi.Unauthorized()
 	}
 
-	conversation, err := h.chat.renameConversation(ctx, userID, renameChange{ConversationID: in.ID, Name: in.Body.Name})
+	conversation, err := h.chat.updateGroup(ctx, userID, groupProfileChange{
+		ConversationID: in.ID,
+		Name:           in.Body.Name,
+		Description:    in.Body.Description,
+		AvatarMediaID:  in.Body.AvatarMediaID,
+	})
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return &updateChatConversationOutput{Body: *conversation}, nil
+}
+
+type deleteChatConversationAvatarInput struct {
+	ID uuid.UUID `path:"id" format:"uuid"`
+}
+
+var deleteChatConversationAvatarOperation = auth.Authenticated(huma.Operation{
+	OperationID:   "deleteChatConversationAvatar",
+	Method:        http.MethodDelete,
+	Path:          "/chat/conversations/{id}/avatar",
+	Summary:       "Remove a group conversation's photo",
+	Description:   "Only the owner may remove it; the members get a system message. Succeeds when the group has no photo.",
+	Tags:          []string{"chat"},
+	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound},
+})
+
+func (h *conversationHandler) deleteConversationAvatar(ctx context.Context, in *deleteChatConversationAvatarInput) (*struct{}, error) {
+	userID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	if err := h.chat.removeGroupAvatar(ctx, userID, in.ID); err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return nil, nil
 }
 
 type updateMyChatConversationInput struct {

@@ -15,9 +15,20 @@ type imageHandler struct {
 	media Module
 }
 
+type imageKind string
+
+func (imageKind) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.Schema {
+	schema.Enum = nil
+	if schema.Extensions == nil {
+		schema.Extensions = map[string]any{}
+	}
+	schema.Extensions["x-extensible-enum"] = []any{"avatar", "banner", "feed", "group_avatar"}
+	return schema
+}
+
 type Image struct {
 	ID        uuid.UUID `json:"id" format:"uuid"`
-	Kind      Kind      `json:"kind" enum:"avatar,banner,feed"`
+	Kind      imageKind `json:"kind" doc:"What the image is used for"`
 	URL       string    `json:"url"`
 	OwnerID   uuid.UUID `json:"ownerId" format:"uuid"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -38,7 +49,7 @@ var listUnreviewedImagesOperation = auth.Authorized(huma.Operation{
 	OperationID: "listUnreviewedImages",
 	Method:      http.MethodGet,
 	Path:        "/media/images",
-	Summary:     "List the avatars, banners and feed images no moderator has checked yet",
+	Summary:     "List the avatars, banners, feed images and group photos no moderator has checked yet",
 	Description: "Oldest first, paginated by cursor. An image leaves the list once it is marked checked or removed. Private chat images are left out. Moderators and admins only.",
 	Tags:        []string{"media"},
 	Errors:      []int{http.StatusBadRequest},
@@ -64,7 +75,7 @@ var markImageReviewedOperation = auth.Authorized(huma.Operation{
 	OperationID:   "markImageReviewed",
 	Method:        http.MethodPut,
 	Path:          "/media/images/{id}/review",
-	Summary:       "Mark an avatar, banner or feed image as checked",
+	Summary:       "Mark an avatar, banner, feed image or group photo as checked",
 	Description:   "Marking it again changes nothing. Moderators and admins only.",
 	Tags:          []string{"media"},
 	DefaultStatus: http.StatusNoContent,
@@ -82,7 +93,7 @@ var removeImageOperation = auth.Authorized(huma.Operation{
 	OperationID:   "removeImage",
 	Method:        http.MethodDelete,
 	Path:          "/media/images/{id}",
-	Summary:       "Remove any student's avatar, banner or feed image",
+	Summary:       "Remove any student's avatar, banner, feed image or group photo",
 	Description:   "The image disappears everywhere it was shown and its file is deleted. Removing it again succeeds. Moderators and admins only.",
 	Tags:          []string{"media"},
 	DefaultStatus: http.StatusNoContent,

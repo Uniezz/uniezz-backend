@@ -69,6 +69,17 @@ func TestBlockedText(t *testing.T) {
 		}
 	})
 
+	t.Run("a blocked group description is rejected", func(t *testing.T) {
+		owner, friend := e.friends(t)
+		g := e.group(t, owner, "Informatyka rok 2", friend)
+
+		rec := e.api.Patch("/chat/conversations/"+g.ID.String(), owner.bearer, map[string]any{"description": "Kurwy z roku 2"})
+		expectError(t, rec, http.StatusBadRequest, "content_not_allowed")
+		if n := e.countRows(t, "SELECT count(*) FROM chat_conversations WHERE id = $1 AND description IS NOT NULL", g.ID); n != 0 {
+			t.Errorf("blocked description stored")
+		}
+	})
+
 	t.Run("a retried message stored before its words were blocked is replayed", func(t *testing.T) {
 		a, b := e.friends(t)
 		c := e.direct(t, a, b)

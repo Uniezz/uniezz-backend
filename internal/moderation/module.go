@@ -1,4 +1,4 @@
-// Package moderation takes reports about posts, comments, students and chat messages. Each
+// Package moderation takes reports about posts, comments, students, chat messages and groups. Each
 // report keeps a copy of the reported content, so review in a later sprint
 // does not depend on the content still existing.
 package moderation
@@ -115,6 +115,7 @@ func New(pool *pgxpool.Pool, feedModule removableContent, profileModule reported
 			targetProfessorReview: {owner: studyModule, action: ActionRemoveProfessorReview, notFound: study.ErrNotFound},
 			targetMessage:         {owner: chatModule, action: ActionRemoveMessage, notFound: chat.ErrNotFound},
 			targetDormReview:      {owner: housingModule, action: ActionRemoveDormReview, notFound: housing.ErrNotFound},
+			targetGroup:           {owner: chatModule, notFound: chat.ErrNotFound},
 			targetUser:            {owner: profileModule, notFound: profile.ErrNotFound},
 			targetCandidate:       {owner: candidates, notFound: connections.ErrNotFound},
 		},

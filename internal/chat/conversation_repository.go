@@ -8,6 +8,7 @@ import (
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
+	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -25,6 +26,8 @@ type conversationRow struct {
 	ID              uuid.UUID
 	Kind            Kind
 	Name            *string
+	Description     *string
+	Avatar          *media.Ref
 	PeerID          *uuid.UUID
 	LastSeq         int64
 	ChangeSeq       int64
@@ -69,6 +72,11 @@ type lockedRow struct {
 	LastSeq   int64
 	ChangeSeq int64
 	DirectLow *uuid.UUID
+}
+
+type groupProfileRow struct {
+	AvatarMediaID *uuid.UUID
+	Description   *string
 }
 
 type conversationRepository struct {
@@ -119,19 +127,23 @@ const conversationSelect = `
 			WHERE c.direct_user_low IS NOT NULL AND p.conversation_id = c.id AND p.user_id <> $1),
 		m.pinned_at IS NOT NULL,
 		m.muted AND (m.muted_until IS NULL OR m.muted_until > NOW()),
-		CASE WHEN m.muted_until > NOW() THEN m.muted_until END
+		CASE WHEN m.muted_until > NOW() THEN m.muted_until END,
+		c.description, av.kind, av.object_key
 	FROM chat_conversations c
-	JOIN chat_members m ON m.conversation_id = c.id AND m.user_id = $1`
+	JOIN chat_members m ON m.conversation_id = c.id AND m.user_id = $1
+	LEFT JOIN ready_media av ON av.id = c.avatar_media_id`
 
 func scanConversation(row pgx.Row) (*conversationRow, error) {
 	var c conversationRow
+	var avatarKind, avatarKey *string
 	err := row.Scan(&c.ID, &c.Kind, &c.Name, &c.PeerID, &c.LastSeq, &c.ChangeSeq, &c.LastMessageAt, &c.CreatedAt,
 		&c.MyRole, &c.LastReadSeq, &c.UnreadCount, &c.MemberCount, &c.SortAt,
 		&c.Status, &c.Origin, &c.StartedBy, &c.Connected, &c.ClearedSeq, &c.PeerLastReadSeq,
-		&c.Pinned, &c.Muted, &c.MutedUntil)
+		&c.Pinned, &c.Muted, &c.MutedUntil, &c.Description, &avatarKind, &avatarKey)
 	if err != nil {
 		return nil, err
 	}
+	c.Avatar = media.RefOf(avatarKind, avatarKey)
 	return &c, nil
 }
 
@@ -334,6 +346,35 @@ func (r *conversationRepository) rename(ctx context.Context, id uuid.UUID, name 
 	const query = `UPDATE chat_conversations SET name = $2 WHERE id = $1`
 	if _, err := r.db.Conn(ctx).Exec(ctx, query, id, name); err != nil {
 		return fmt.Errorf("rename conversation: %w", err)
+	}
+	return nil
+}
+
+func (r *conversationRepository) groupProfile(ctx context.Context, id uuid.UUID) (*groupProfileRow, error) {
+	const query = `SELECT avatar_media_id, description FROM chat_conversations WHERE id = $1`
+	var p groupProfileRow
+	err := r.db.Conn(ctx).QueryRow(ctx, query, id).Scan(&p.AvatarMediaID, &p.Description)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get group profile: %w", err)
+	}
+	return &p, nil
+}
+
+func (r *conversationRepository) setDescription(ctx context.Context, id uuid.UUID, description *string) error {
+	const query = `UPDATE chat_conversations SET description = $2 WHERE id = $1`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, id, description); err != nil {
+		return fmt.Errorf("set group description: %w", err)
+	}
+	return nil
+}
+
+func (r *conversationRepository) setAvatar(ctx context.Context, id uuid.UUID, mediaID *uuid.UUID) error {
+	const query = `UPDATE chat_conversations SET avatar_media_id = $2 WHERE id = $1`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, id, mediaID); err != nil {
+		return fmt.Errorf("set group photo: %w", err)
 	}
 	return nil
 }

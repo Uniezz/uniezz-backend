@@ -243,6 +243,19 @@ func (r *memberRepository) longestStanding(ctx context.Context, conversationID u
 	return id, nil
 }
 
+func (r *memberRepository) owner(ctx context.Context, conversationID uuid.UUID) (uuid.UUID, error) {
+	const query = `SELECT user_id FROM chat_members WHERE conversation_id = $1 AND role = $2`
+	var id uuid.UUID
+	err := r.db.Conn(ctx).QueryRow(ctx, query, conversationID, RoleOwner).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, ErrNotFound
+	}
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("find group owner: %w", err)
+	}
+	return id, nil
+}
+
 func (r *memberRepository) setRole(ctx context.Context, conversationID, userID uuid.UUID, role Role) error {
 	const query = `UPDATE chat_members SET role = $3 WHERE conversation_id = $1 AND user_id = $2`
 	if _, err := r.db.Conn(ctx).Exec(ctx, query, conversationID, userID, role); err != nil {

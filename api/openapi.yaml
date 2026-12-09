@@ -663,6 +663,11 @@ components:
     Conversation:
       additionalProperties: false
       properties:
+        avatarUrl:
+          description: The group's photo. Null for direct conversations, for groups without a photo and when a moderator removed it; a direct conversation shows peer.avatarUrl
+          type:
+            - string
+            - "null"
         changeSeq:
           description: "Sync cursor: pass the highest value you hold as changedAfter to list what changed since"
           format: int64
@@ -674,6 +679,13 @@ components:
         createdAt:
           format: date-time
           type: string
+        description:
+          description: The group's description, set by its owner. Null for direct conversations and for groups without one
+          examples:
+            - Notatki i terminy z pierwszego roku
+          type:
+            - string
+            - "null"
         id:
           format: uuid
           type: string
@@ -763,6 +775,8 @@ components:
         - id
         - kind
         - name
+        - description
+        - avatarUrl
         - lastSeq
         - changeSeq
         - lastReadSeq
@@ -1314,6 +1328,7 @@ components:
           format: uuid
           type: string
         targetType:
+          description: group reports a group conversation the caller is a member of, with its name, description and photo
           enum:
             - post
             - comment
@@ -1325,6 +1340,7 @@ components:
             - course_comment
             - professor_review
             - dorm_review
+            - group
           type: string
       required:
         - targetType
@@ -1422,7 +1438,7 @@ components:
           maxLength: 1000
           type: string
         kind:
-          description: What the file will be used for
+          description: What the file will be used for; group_avatar is a group conversation's photo
           enum:
             - avatar
             - banner
@@ -1430,9 +1446,10 @@ components:
             - chat
             - exam
             - dorm
+            - group_avatar
           type: string
         size:
-          description: Exact file size in bytes; 5 MiB max for avatars, 10 MiB for banners, feed, dorm, chat and exam images, 20 MiB for exam PDFs and chat files
+          description: Exact file size in bytes; 5 MiB max for avatars and group photos, 10 MiB for banners, feed, dorm, chat and exam images, 20 MiB for exam PDFs and chat files
           format: int64
           minimum: 1
           type: integer
@@ -2203,11 +2220,13 @@ components:
           format: uuid
           type: string
         kind:
-          enum:
+          description: What the image is used for
+          type: string
+          x-extensible-enum:
             - avatar
             - banner
             - feed
-          type: string
+            - group_avatar
         ownerId:
           format: uuid
           type: string
@@ -3157,7 +3176,7 @@ components:
           description: Set when kind is location and the message is not deleted
         payload:
           additionalProperties: {}
-          description: "System messages: {event, actorId, params}; empty for others. Clients translate the event code: group_created, renamed, member_added, member_removed, member_left, owner_changed, or connected when the two students of a direct conversation became a Connection"
+          description: "System messages: {event, actorId, params}; empty for others. Clients translate the event code: group_created, renamed, member_added, member_removed, member_left, owner_changed, avatar_changed, avatar_removed, description_changed, description_removed, or connected when the two students of a direct conversation became a Connection"
           type: object
         poll:
           $ref: "#/components/schemas/Poll"
@@ -4453,6 +4472,7 @@ components:
             - course_comment
             - professor_review
             - dorm_review
+            - group
       required:
         - targetAuthorId
         - snapshot
@@ -4715,6 +4735,7 @@ components:
             - course_comment
             - professor_review
             - dorm_review
+            - group
       required:
         - id
         - targetType
@@ -5297,14 +5318,22 @@ components:
     UpdateChatConversationInputBody:
       additionalProperties: false
       properties:
+        avatarMediaId:
+          description: mediaId of a group_avatar image uploaded through createMediaUpload; the previous photo is deleted
+          format: uuid
+          type: string
+        description:
+          description: At most 500 characters after HTML is stripped; an empty string removes the description
+          examples:
+            - Notatki i terminy z pierwszego roku
+          maxLength: 2000
+          type: string
         name:
           description: 1–80 characters after HTML is stripped
           examples:
             - Informatyka rok 2
           maxLength: 400
           type: string
-      required:
-        - name
       type: object
     UpdateChatLocationInputBody:
       additionalProperties: false
@@ -6622,7 +6651,7 @@ paths:
       tags:
         - chat
     patch:
-      description: Only the owner may rename a group; the other members get a system message. Sending the current name again changes nothing.
+      description: Only the owner may change a group; each changed field sends the members a system message. Fields left out stay as they are, and sending the current value again changes nothing.
       operationId: updateChatConversation
       parameters:
         - in: path
@@ -6682,7 +6711,62 @@ paths:
           description: Internal Server Error
       security:
         - bearer: []
-      summary: Rename a group conversation
+      summary: Change a group conversation's name, description or photo
+      tags:
+        - chat
+  /chat/conversations/{id}/avatar:
+    delete:
+      description: Only the owner may remove it; the members get a system message. Succeeds when the group has no photo.
+      operationId: deleteChatConversationAvatar
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Remove a group conversation's photo
       tags:
         - chat
   /chat/conversations/{id}/me:
@@ -11660,7 +11744,7 @@ paths:
         - bearer:
             - moderator
             - admin
-      summary: List the avatars, banners and feed images no moderator has checked yet
+      summary: List the avatars, banners, feed images and group photos no moderator has checked yet
       tags:
         - media
   /media/images/{id}:
@@ -11711,7 +11795,7 @@ paths:
         - bearer:
             - moderator
             - admin
-      summary: Remove any student's avatar, banner or feed image
+      summary: Remove any student's avatar, banner, feed image or group photo
       tags:
         - media
   /media/images/{id}/review:
@@ -11762,7 +11846,7 @@ paths:
         - bearer:
             - moderator
             - admin
-      summary: Mark an avatar, banner or feed image as checked
+      summary: Mark an avatar, banner, feed image or group photo as checked
       tags:
         - media
   /media/uploads:
@@ -14377,7 +14461,7 @@ paths:
           description: Internal Server Error
       security:
         - bearer: []
-      summary: Report a post, comment, student, exam file, course or chat message
+      summary: Report a post, comment, student, exam file, course, chat message or group conversation
       tags:
         - moderation
   /rewards/challenges:
