@@ -6,7 +6,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func (m Module) RemoveMessage(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+func (m Module) RemoveContent(ctx context.Context, _ string, id uuid.UUID) (uuid.UUID, error) {
 	row, err := m.removeMessage(ctx, id)
 	if err != nil || row.DeletedAt != nil || row.SenderID == nil {
 		return uuid.Nil, err

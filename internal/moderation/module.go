@@ -32,42 +32,34 @@ const (
 )
 
 var (
-	_ feedTargets      = feed.Module{}
-	_ profileTargets   = profile.Module{}
+	_ removableContent = feed.Module{}
+	_ removableContent = study.Module{}
+	_ removableContent = chat.Module{}
+	_ reportedContent  = profile.Module{}
 	_ candidateTargets = connections.Module{}
-	_ studyTargets     = study.Module{}
-	_ chatTargets      = chat.Module{}
 	_ staffService     = auth.Module{}
 	_ mailer           = (*mail.Sender)(nil)
 	_ notifier         = push.Module{}
 )
 
-type feedTargets interface {
-	ReportTarget(ctx context.Context, targetType string, id uuid.UUID) (uuid.UUID, map[string]any, error)
-	RemovePost(ctx context.Context, postID uuid.UUID) error
-	RemoveComment(ctx context.Context, commentID uuid.UUID) error
+type reportedContent interface {
+	ReportTarget(ctx context.Context, reporterID uuid.UUID, targetType string, id uuid.UUID) (uuid.UUID, map[string]any, error)
 }
 
-type profileTargets interface {
-	ReportTarget(ctx context.Context, userID uuid.UUID) (map[string]any, error)
+type removableContent interface {
+	reportedContent
+	RemoveContent(ctx context.Context, targetType string, id uuid.UUID) (uuid.UUID, error)
 }
 
 type candidateTargets interface {
-	ReportTarget(ctx context.Context, viewerID, candidateID uuid.UUID) (uuid.UUID, map[string]any, error)
+	reportedContent
 	HideCandidate(ctx context.Context, viewerID, userID uuid.UUID) error
 }
 
-type studyTargets interface {
-	ReportTarget(ctx context.Context, targetType string, id uuid.UUID) (uuid.UUID, map[string]any, error)
-	RemoveFile(ctx context.Context, id uuid.UUID) error
-	RemoveCourse(ctx context.Context, id uuid.UUID) error
-	RemoveCourseComment(ctx context.Context, id uuid.UUID) error
-	RemoveProfessorReview(ctx context.Context, id uuid.UUID) error
-}
-
-type chatTargets interface {
-	ReportTarget(ctx context.Context, reporterID, messageID uuid.UUID) (uuid.UUID, map[string]any, error)
-	RemoveMessage(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+type target struct {
+	owner    reportedContent
+	action   ActionType
+	notFound error
 }
 
 type staffService interface {
@@ -95,11 +87,8 @@ type Module struct {
 	tx         database.Transactor
 	reports    *reportRepository
 	queue      *queueRepository
-	feed       feedTargets
-	profiles   profileTargets
+	targets    map[string]target
 	candidates candidateTargets
-	study      studyTargets
-	chat       chatTargets
 	staff      staffService
 	moderators *moderatorRepository
 	actions    *actionRepository
@@ -110,17 +99,24 @@ type Module struct {
 	runner     *jobs.Runner
 }
 
-func New(pool *pgxpool.Pool, feedModule feedTargets, profileModule profileTargets, candidates candidateTargets, studyModule studyTargets, chatModule chatTargets, staff staffService, mailSender mailer, pushModule notifier, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, feedModule removableContent, profileModule reportedContent, candidates candidateTargets, studyModule removableContent, chatModule removableContent, staff staffService, mailSender mailer, pushModule notifier, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
-		tx:         db,
-		reports:    newReportRepository(db),
-		queue:      newQueueRepository(db),
-		feed:       feedModule,
-		profiles:   profileModule,
+		tx:      db,
+		reports: newReportRepository(db),
+		queue:   newQueueRepository(db),
+		targets: map[string]target{
+			targetPost:            {owner: feedModule, action: ActionRemovePost, notFound: feed.ErrNotFound},
+			targetComment:         {owner: feedModule, action: ActionRemoveComment, notFound: feed.ErrNotFound},
+			targetFile:            {owner: studyModule, action: ActionRemoveFile, notFound: study.ErrNotFound},
+			targetCourse:          {owner: studyModule, action: ActionRemoveCourse, notFound: study.ErrNotFound},
+			targetCourseComment:   {owner: studyModule, action: ActionRemoveCourseComment, notFound: study.ErrNotFound},
+			targetProfessorReview: {owner: studyModule, action: ActionRemoveProfessorReview, notFound: study.ErrNotFound},
+			targetMessage:         {owner: chatModule, action: ActionRemoveMessage, notFound: chat.ErrNotFound},
+			targetUser:            {owner: profileModule, notFound: profile.ErrNotFound},
+			targetCandidate:       {owner: candidates, notFound: connections.ErrNotFound},
+		},
 		candidates: candidates,
-		study:      studyModule,
-		chat:       chatModule,
 		staff:      staff,
 		moderators: newModeratorRepository(db),
 		actions:    newActionRepository(db),

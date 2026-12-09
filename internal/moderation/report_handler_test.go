@@ -54,37 +54,13 @@ type fakeTargets struct {
 	removed map[uuid.UUID]string
 }
 
-func (f fakeTargets) RemovePost(_ context.Context, id uuid.UUID) error {
-	f.removed[id] = "post"
-	return nil
+func (f fakeTargets) RemoveContent(ctx context.Context, targetType string, id uuid.UUID) (uuid.UUID, error) {
+	authorID, _, _ := f.ReportTarget(ctx, uuid.Nil, targetType, id)
+	f.removed[id] = targetType
+	return authorID, nil
 }
 
-func (f fakeTargets) RemoveComment(_ context.Context, id uuid.UUID) error {
-	f.removed[id] = "comment"
-	return nil
-}
-
-func (f fakeTargets) RemoveFile(_ context.Context, id uuid.UUID) error {
-	f.removed[id] = "file"
-	return nil
-}
-
-func (f fakeTargets) RemoveCourse(_ context.Context, id uuid.UUID) error {
-	f.removed[id] = "course"
-	return nil
-}
-
-func (f fakeTargets) RemoveCourseComment(_ context.Context, id uuid.UUID) error {
-	f.removed[id] = "course_comment"
-	return nil
-}
-
-func (f fakeTargets) RemoveProfessorReview(_ context.Context, id uuid.UUID) error {
-	f.removed[id] = "professor_review"
-	return nil
-}
-
-func (f fakeTargets) ReportTarget(_ context.Context, targetType string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
+func (f fakeTargets) ReportTarget(_ context.Context, _ uuid.UUID, targetType string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
 	author, ok := f.authors[id]
 	if !ok && (targetType == targetPost || targetType == targetComment) {
 		return uuid.Nil, nil, feed.ErrNotFound
@@ -100,12 +76,12 @@ type fakeChat struct {
 	removed map[uuid.UUID]string
 }
 
-func (f fakeChat) RemoveMessage(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+func (f fakeChat) RemoveContent(_ context.Context, _ string, id uuid.UUID) (uuid.UUID, error) {
 	f.removed[id] = "message"
 	return f.authors[id], nil
 }
 
-func (f fakeChat) ReportTarget(_ context.Context, _ uuid.UUID, id uuid.UUID) (uuid.UUID, map[string]any, error) {
+func (f fakeChat) ReportTarget(_ context.Context, _ uuid.UUID, _ string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
 	author, ok := f.authors[id]
 	if !ok {
 		return uuid.Nil, nil, chat.ErrNotFound
@@ -118,7 +94,7 @@ type fakeCandidates struct {
 	hidden map[uuid.UUID][]uuid.UUID
 }
 
-func (f fakeCandidates) ReportTarget(_ context.Context, _ uuid.UUID, candidateID uuid.UUID) (uuid.UUID, map[string]any, error) {
+func (f fakeCandidates) ReportTarget(_ context.Context, _ uuid.UUID, _ string, candidateID uuid.UUID) (uuid.UUID, map[string]any, error) {
 	userID, ok := f.users[candidateID]
 	if !ok {
 		return uuid.Nil, nil, connections.ErrNotFound
@@ -135,11 +111,11 @@ type fakeProfiles struct {
 	users map[uuid.UUID]bool
 }
 
-func (f fakeProfiles) ReportTarget(_ context.Context, id uuid.UUID) (map[string]any, error) {
+func (f fakeProfiles) ReportTarget(_ context.Context, _ uuid.UUID, _ string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
 	if !f.users[id] {
-		return nil, profile.ErrNotFound
+		return uuid.Nil, nil, profile.ErrNotFound
 	}
-	return map[string]any{"firstName": "Jan"}, nil
+	return id, map[string]any{"firstName": "Jan"}, nil
 }
 
 type sentMail struct {

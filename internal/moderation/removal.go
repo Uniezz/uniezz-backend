@@ -4,9 +4,6 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Uniezz/uniezz-backend/internal/chat"
-	"github.com/Uniezz/uniezz-backend/internal/feed"
-	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/google/uuid"
 )
 
@@ -16,46 +13,15 @@ func (m Module) removeContent(ctx context.Context, actorID uuid.UUID, targetType
 		return err
 	}
 
-	var action ActionType
-	var authorID uuid.UUID
-	switch targetType {
-	case targetPost, targetComment:
-		authorID, _, err = m.feed.ReportTarget(ctx, targetType, id)
-		if errors.Is(err, feed.ErrNotFound) {
-			err = nil
-		}
-	case targetMessage:
-	case targetFile, targetCourse, targetCourseComment, targetProfessorReview:
-		authorID, _, err = m.study.ReportTarget(ctx, targetType, id)
-		if errors.Is(err, study.ErrNotFound) {
-			err = nil
-		}
-	default:
+	t, ok := m.targets[targetType]
+	remover, removable := t.owner.(removableContent)
+	if !ok || !removable || t.action == "" {
 		return ErrInvalidInput
 	}
-	if err != nil {
-		return err
-	}
-
-	switch targetType {
-	case targetPost:
-		action, err = ActionRemovePost, m.feed.RemovePost(ctx, id)
-	case targetComment:
-		action, err = ActionRemoveComment, m.feed.RemoveComment(ctx, id)
-	case targetFile:
-		action, err = ActionRemoveFile, m.study.RemoveFile(ctx, id)
-	case targetCourse:
-		action, err = ActionRemoveCourse, m.study.RemoveCourse(ctx, id)
-	case targetCourseComment:
-		action, err = ActionRemoveCourseComment, m.study.RemoveCourseComment(ctx, id)
-	case targetProfessorReview:
-		action, err = ActionRemoveProfessorReview, m.study.RemoveProfessorReview(ctx, id)
-	case targetMessage:
-		action = ActionRemoveMessage
-		authorID, err = m.chat.RemoveMessage(ctx, id)
-		if errors.Is(err, chat.ErrNotFound) {
-			err = nil
-		}
+	action := t.action
+	authorID, err := remover.RemoveContent(ctx, targetType, id)
+	if errors.Is(err, t.notFound) {
+		authorID, err = uuid.Nil, nil
 	}
 	if err != nil {
 		return err

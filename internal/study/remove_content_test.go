@@ -15,10 +15,10 @@ func TestRemoveContent(t *testing.T) {
 		course := e.course(t, owner, nil)
 		file := e.file(t, author, course.ID, "Leaked exam")
 
-		if err := e.module.RemoveFile(ctx, file.ID); err != nil {
+		if _, err := e.module.RemoveContent(ctx, "file", file.ID); err != nil {
 			t.Fatalf("RemoveFile: %v", err)
 		}
-		if err := e.module.RemoveFile(ctx, file.ID); err != nil {
+		if _, err := e.module.RemoveContent(ctx, "file", file.ID); err != nil {
 			t.Fatalf("second RemoveFile must be a no-op: %v", err)
 		}
 		expectError(t, e.api.Get("/study/files/"+file.ID.String(), owner.bearer), http.StatusNotFound, "not_found")
@@ -30,10 +30,10 @@ func TestRemoveContent(t *testing.T) {
 		e.file(t, other, course.ID, "Notes")
 		decode[CourseComment](t, e.api.Post("/study/courses/"+course.ID.String()+"/comments", other.bearer, map[string]any{"content": "Hard"}), http.StatusCreated)
 
-		if err := e.module.RemoveCourse(ctx, course.ID); err != nil {
+		if _, err := e.module.RemoveContent(ctx, "course", course.ID); err != nil {
 			t.Fatalf("RemoveCourse: %v", err)
 		}
-		if err := e.module.RemoveCourse(ctx, course.ID); err != nil {
+		if _, err := e.module.RemoveContent(ctx, "course", course.ID); err != nil {
 			t.Fatalf("second RemoveCourse must be a no-op: %v", err)
 		}
 
@@ -65,7 +65,7 @@ func TestRemoveContent(t *testing.T) {
 		kept := decode[CourseComment](t, e.api.Post(path, owner.bearer, map[string]any{"content": "Fine"}), http.StatusCreated)
 
 		for range 2 {
-			if err := e.module.RemoveCourseComment(ctx, removed.ID); err != nil {
+			if _, err := e.module.RemoveContent(ctx, "course_comment", removed.ID); err != nil {
 				t.Fatalf("RemoveCourseComment: %v", err)
 			}
 		}
@@ -83,7 +83,7 @@ func TestRemoveContent(t *testing.T) {
 		kept := decode[ProfessorReview](t, e.api.Put(path, viewer.bearer, map[string]any{"content": "Fine"}), http.StatusOK)
 
 		for range 2 {
-			if err := e.module.RemoveProfessorReview(ctx, removed.ID); err != nil {
+			if _, err := e.module.RemoveContent(ctx, "professor_review", removed.ID); err != nil {
 				t.Fatalf("RemoveProfessorReview: %v", err)
 			}
 		}

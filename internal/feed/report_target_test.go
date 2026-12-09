@@ -15,22 +15,22 @@ func TestReportTarget(t *testing.T) {
 	c := e.comment(t, author, post.ID, nil, "Reported comment")
 	ctx := context.Background()
 
-	authorID, snapshot, err := e.module.ReportTarget(ctx, TargetPost, post.ID)
+	authorID, snapshot, err := e.module.ReportTarget(ctx, uuid.Nil, TargetPost, post.ID)
 	if err != nil || authorID != author.id || snapshot["title"] != post.Title || snapshot["content"] != post.Content {
 		t.Errorf("post target = %s %v %v", authorID, snapshot, err)
 	}
 
-	authorID, snapshot, err = e.module.ReportTarget(ctx, TargetComment, c.ID)
+	authorID, snapshot, err = e.module.ReportTarget(ctx, uuid.Nil, TargetComment, c.ID)
 	if err != nil || authorID != author.id || snapshot["content"] != "Reported comment" || snapshot["postId"] != post.ID {
 		t.Errorf("comment target = %s %v %v", authorID, snapshot, err)
 	}
 
 	for name, call := range map[string]func() error{
-		"missing post": func() error { _, _, err := e.module.ReportTarget(ctx, TargetPost, uuid.New()); return err },
-		"unknown type": func() error { _, _, err := e.module.ReportTarget(ctx, "user", post.ID); return err },
+		"missing post": func() error { _, _, err := e.module.ReportTarget(ctx, uuid.Nil, TargetPost, uuid.New()); return err },
+		"unknown type": func() error { _, _, err := e.module.ReportTarget(ctx, uuid.Nil, "user", post.ID); return err },
 		"deleted comment": func() error {
 			e.api.Delete("/feed/comments/"+c.ID.String(), author.bearer)
-			_, _, err := e.module.ReportTarget(ctx, TargetComment, c.ID)
+			_, _, err := e.module.ReportTarget(ctx, uuid.Nil, TargetComment, c.ID)
 			return err
 		},
 	} {

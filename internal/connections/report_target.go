@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func (m Module) ReportTarget(ctx context.Context, viewerID, candidateID uuid.UUID) (uuid.UUID, map[string]any, error) {
+func (m Module) ReportTarget(ctx context.Context, viewerID uuid.UUID, _ string, candidateID uuid.UUID) (uuid.UUID, map[string]any, error) {
 	userID, err := m.discovery.lookup(ctx, viewerID, candidateID)
 	if err != nil {
 		return uuid.Nil, nil, err

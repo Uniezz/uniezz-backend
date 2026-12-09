@@ -19,7 +19,7 @@ func TestReportTarget(t *testing.T) {
 		reported := decode[Message](t, e.rawSend(a, conversation.ID, uuid.New(), map[string]any{"body": "the reported text", "attachmentIds": []uuid.UUID{image}}), http.StatusCreated)
 		e.send(t, a, conversation.ID, "after")
 
-		authorID, snapshot, err := e.module.ReportTarget(t.Context(), b.id, reported.ID)
+		authorID, snapshot, err := e.module.ReportTarget(t.Context(), b.id, "message", reported.ID)
 		if err != nil {
 			t.Fatalf("ReportTarget failed: %v", err)
 		}
@@ -39,20 +39,20 @@ func TestReportTarget(t *testing.T) {
 		outsider := e.user(t)
 		e.block(t, b, c)
 
-		if _, _, err := e.module.ReportTarget(t.Context(), outsider.id, sent.ID); !errors.Is(err, ErrNotFound) {
+		if _, _, err := e.module.ReportTarget(t.Context(), outsider.id, "message", sent.ID); !errors.Is(err, ErrNotFound) {
 			t.Errorf("outsider: %v, want ErrNotFound", err)
 		}
-		if _, _, err := e.module.ReportTarget(t.Context(), b.id, sent.ID); !errors.Is(err, ErrNotFound) {
+		if _, _, err := e.module.ReportTarget(t.Context(), b.id, "message", sent.ID); !errors.Is(err, ErrNotFound) {
 			t.Errorf("blocked sender: %v, want ErrNotFound", err)
 		}
-		if _, _, err := e.module.ReportTarget(t.Context(), owner.id, sent.ID); err != nil {
+		if _, _, err := e.module.ReportTarget(t.Context(), owner.id, "message", sent.ID); err != nil {
 			t.Errorf("owner: %v, want the message", err)
 		}
 
 		if rec := e.api.Delete("/chat/messages/"+sent.ID.String(), c.bearer); rec.Code != http.StatusNoContent {
 			t.Fatalf("delete: %d", rec.Code)
 		}
-		if _, _, err := e.module.ReportTarget(t.Context(), owner.id, sent.ID); !errors.Is(err, ErrNotFound) {
+		if _, _, err := e.module.ReportTarget(t.Context(), owner.id, "message", sent.ID); !errors.Is(err, ErrNotFound) {
 			t.Errorf("deleted message: %v, want ErrNotFound", err)
 		}
 
@@ -61,7 +61,7 @@ func TestReportTarget(t *testing.T) {
 		if last.Kind != MessageSystem {
 			t.Fatalf("oldest message is %s, want the system message", last.Kind)
 		}
-		if _, _, err := e.module.ReportTarget(t.Context(), b.id, last.ID); !errors.Is(err, ErrNotFound) {
+		if _, _, err := e.module.ReportTarget(t.Context(), b.id, "message", last.ID); !errors.Is(err, ErrNotFound) {
 			t.Errorf("system message: %v, want ErrNotFound", err)
 		}
 	})

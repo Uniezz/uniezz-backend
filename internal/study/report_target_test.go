@@ -16,7 +16,7 @@ func TestReportTarget(t *testing.T) {
 	t.Run("a course reports its author, name and description", func(t *testing.T) {
 		author := e.student(t)
 		course := e.course(t, author, nil)
-		authorID, snapshot, err := e.module.ReportTarget(ctx, "course", course.ID)
+		authorID, snapshot, err := e.module.ReportTarget(ctx, uuid.Nil, "course", course.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -29,7 +29,7 @@ func TestReportTarget(t *testing.T) {
 		author := e.student(t)
 		course := e.course(t, author, nil)
 		file := e.file(t, author, course.ID, "Reported exam")
-		authorID, snapshot, err := e.module.ReportTarget(ctx, "file", file.ID)
+		authorID, snapshot, err := e.module.ReportTarget(ctx, uuid.Nil, "file", file.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -42,7 +42,7 @@ func TestReportTarget(t *testing.T) {
 		author := e.student(t)
 		course := e.course(t, author, nil)
 		comment := decode[CourseComment](t, e.api.Post("/study/courses/"+course.ID.String()+"/comments", author.bearer, map[string]any{"content": "Rude"}), http.StatusCreated)
-		authorID, snapshot, err := e.module.ReportTarget(ctx, "course_comment", comment.ID)
+		authorID, snapshot, err := e.module.ReportTarget(ctx, uuid.Nil, "course_comment", comment.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -55,7 +55,7 @@ func TestReportTarget(t *testing.T) {
 		professorID := e.professor(t)
 		author := e.student(t)
 		review := decode[ProfessorReview](t, e.api.Put("/study/professors/"+professorID.String()+"/review", author.bearer, map[string]any{"content": "Rude"}), http.StatusOK)
-		authorID, snapshot, err := e.module.ReportTarget(ctx, "professor_review", review.ID)
+		authorID, snapshot, err := e.module.ReportTarget(ctx, uuid.Nil, "professor_review", review.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -66,14 +66,14 @@ func TestReportTarget(t *testing.T) {
 
 	t.Run("an unknown target is not found", func(t *testing.T) {
 		for _, targetType := range []string{"course_comment", "professor_review"} {
-			if _, _, err := e.module.ReportTarget(ctx, targetType, uuid.New()); !errors.Is(err, ErrNotFound) {
+			if _, _, err := e.module.ReportTarget(ctx, uuid.Nil, targetType, uuid.New()); !errors.Is(err, ErrNotFound) {
 				t.Fatalf("%s: err = %v, want ErrNotFound", targetType, err)
 			}
 		}
-		if _, _, err := e.module.ReportTarget(ctx, "file", uuid.New()); !errors.Is(err, ErrNotFound) {
+		if _, _, err := e.module.ReportTarget(ctx, uuid.Nil, "file", uuid.New()); !errors.Is(err, ErrNotFound) {
 			t.Fatalf("err = %v, want ErrNotFound", err)
 		}
-		if _, _, err := e.module.ReportTarget(ctx, "professor", uuid.New()); !errors.Is(err, ErrNotFound) {
+		if _, _, err := e.module.ReportTarget(ctx, uuid.Nil, "professor", uuid.New()); !errors.Is(err, ErrNotFound) {
 			t.Fatalf("err = %v, want ErrNotFound", err)
 		}
 	})
