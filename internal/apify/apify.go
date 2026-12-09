@@ -25,7 +25,7 @@ const (
 	httpTimeout  = 300 * time.Second
 	maxImages    = 20
 	maxReviews   = 30
-	maxChargeUSD = "0.15"
+	maxChargeUSD = "0.50"
 	language     = "pl"
 	maxBody      = 8 << 20
 	maxErrorBody = 4 << 10
@@ -34,6 +34,7 @@ const (
 var (
 	ErrDisabled      = errors.New("apify token not configured")
 	ErrPlaceNotFound = errors.New("place not found")
+	ErrRejected      = errors.New("apify rejected the run")
 )
 
 type Client struct {
@@ -160,10 +161,11 @@ func (c Client) Place(ctx context.Context, mapsURL string) (Place, error) {
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		var answer errorAnswer
 		_ = json.NewDecoder(io.LimitReader(resp.Body, maxErrorBody)).Decode(&answer)
-		if answer.Error.Message != "" {
-			return Place{}, fmt.Errorf("run actor: apify answered %d: %s: %s", resp.StatusCode, answer.Error.Type, answer.Error.Message)
+		err := fmt.Errorf("run actor: apify answered %d: %s: %s", resp.StatusCode, answer.Error.Type, answer.Error.Message)
+		if resp.StatusCode >= 400 && resp.StatusCode < 500 && resp.StatusCode != http.StatusRequestTimeout && resp.StatusCode != http.StatusTooManyRequests {
+			return Place{}, errors.Join(ErrRejected, err)
 		}
-		return Place{}, fmt.Errorf("run actor: apify answered %d", resp.StatusCode)
+		return Place{}, err
 	}
 
 	var items []placeItem

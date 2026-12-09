@@ -121,6 +121,23 @@ func TestPlace(t *testing.T) {
 		}
 	})
 
+	t.Run("a refused run is rejected, a timed out one is not", func(t *testing.T) {
+		status := http.StatusBadRequest
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(`{"error":{"type":"max-total-charge-usd-below-minimum","message":"too low"}}`))
+		}))
+		t.Cleanup(server.Close)
+
+		if _, err := New(server.URL, testToken).Place(context.Background(), testMapsURL); !errors.Is(err, ErrRejected) {
+			t.Errorf("400: err = %v, want ErrRejected", err)
+		}
+		status = http.StatusRequestTimeout
+		if _, err := New(server.URL, testToken).Place(context.Background(), testMapsURL); err == nil || errors.Is(err, ErrRejected) {
+			t.Errorf("408: err = %v, want a retryable error", err)
+		}
+	})
+
 	t.Run("without a token nothing is called", func(t *testing.T) {
 		calls := 0
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls++ }))

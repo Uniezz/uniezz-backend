@@ -45,7 +45,7 @@ func (m Module) importGooglePlace(ctx context.Context, args ImportGooglePlaceArg
 	mapsURL := *dorm.GoogleMapsURL
 
 	place, err := m.places.Place(ctx, mapsURL)
-	if errors.Is(err, apify.ErrPlaceNotFound) {
+	if errors.Is(err, apify.ErrPlaceNotFound) || errors.Is(err, apify.ErrRejected) {
 		return jobs.Permanent(err)
 	}
 	if err != nil {
