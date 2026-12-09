@@ -14,8 +14,10 @@ func (m Module) InitProfile(ctx context.Context, userID uuid.UUID, initial auth.
 	if _, err := m.rewards.Grant(ctx, userID, rewards.ReasonWelcome, nil, nil); err != nil {
 		return nil, err
 	}
+	var wakePush func()
 	if initial.InviterID != nil {
-		if _, err := m.RewardReferral(ctx, userID, *initial.InviterID); err != nil {
+		var err error
+		if _, wakePush, err = m.RewardReferral(ctx, userID, *initial.InviterID); err != nil {
 			return nil, err
 		}
 	}
@@ -23,11 +25,17 @@ func (m Module) InitProfile(ctx context.Context, userID uuid.UUID, initial auth.
 		return nil, err
 	}
 	if initial.PhotoURL == "" {
-		return nil, nil
+		return wakePush, nil
 	}
 
 	if err := m.jobs.Enqueue(ctx, ImportAvatarArgs{UserID: userID, SourceURL: initial.PhotoURL}); err != nil {
 		return nil, err
 	}
-	return m.jobs.Wake, nil
+	if wakePush == nil {
+		return m.jobs.Wake, nil
+	}
+	return func() {
+		m.jobs.Wake()
+		wakePush()
+	}, nil
 }

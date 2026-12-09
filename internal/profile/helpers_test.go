@@ -270,8 +270,9 @@ type testEnv struct {
 }
 
 type fakePush struct {
-	mu   sync.Mutex
-	sent []push.SendArgs
+	mu    sync.Mutex
+	sent  []push.SendArgs
+	wakes int
 }
 
 func (f *fakePush) Notify(_ context.Context, args push.SendArgs) error {
@@ -281,7 +282,11 @@ func (f *fakePush) Notify(_ context.Context, args push.SendArgs) error {
 	return nil
 }
 
-func (f *fakePush) Wake() {}
+func (f *fakePush) Wake() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.wakes++
+}
 
 func (f *fakePush) of(event push.Event, recipientID uuid.UUID) []push.SendArgs {
 	f.mu.Lock()

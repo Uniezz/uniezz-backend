@@ -27,9 +27,10 @@ type ProfileInitializer interface {
 	InitProfile(ctx context.Context, userID uuid.UUID, initial InitialProfile) (afterCommit func(), err error)
 }
 
-// ReferralRewarder pays the inviter and the student they invited, and returns the coins paid to the student.
+// ReferralRewarder pays the inviter and the student they invited, and returns the coins paid to the
+// student and a function to call after commit.
 type ReferralRewarder interface {
-	RewardReferral(ctx context.Context, userID, inviterID uuid.UUID) (int, error)
+	RewardReferral(ctx context.Context, userID, inviterID uuid.UUID) (earned int, afterCommit func(), err error)
 }
 
 func newLogins(tx database.Transactor, users *UserRepository, sessions *SessionRepository, loginCodes *loginCodeRepository, universities universityLookup, sessionTTL time.Duration) *logins {

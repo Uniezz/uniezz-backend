@@ -15,13 +15,20 @@ import (
 type recordingReferrals struct {
 	mu      sync.Mutex
 	rewards [][2]uuid.UUID
+	wakes   int
 }
 
-func (r *recordingReferrals) RewardReferral(_ context.Context, userID, inviterID uuid.UUID) (int, error) {
+func (r *recordingReferrals) RewardReferral(_ context.Context, userID, inviterID uuid.UUID) (int, func(), error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.rewards = append(r.rewards, [2]uuid.UUID{userID, inviterID})
-	return 50, nil
+	return 50, r.wake, nil
+}
+
+func (r *recordingReferrals) wake() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.wakes++
 }
 
 func newInviteTestModule(pool *pgxpool.Pool) (Module, *UserRepository, *recordingReferrals) {
@@ -59,6 +66,9 @@ func TestRedeemInvite(t *testing.T) {
 		}
 		if earned != 50 {
 			t.Errorf("earned = %d, want 50", earned)
+		}
+		if referrals.wakes != 1 {
+			t.Errorf("wakes after commit = %d, want 1, so the referral push does not wait for the poll", referrals.wakes)
 		}
 		if got := invitedBy(t, pool, student.ID); got == nil || *got != inviter.ID {
 			t.Errorf("invited_by = %v, want %s", got, inviter.ID)
