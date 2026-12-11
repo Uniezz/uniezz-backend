@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,6 +24,7 @@ type principal struct {
 	sessionID  uuid.UUID
 	signedInAt time.Time
 	roles      []Role
+	verified   bool
 }
 
 func UserIDFrom(ctx context.Context) (uuid.UUID, bool) {
@@ -90,6 +92,10 @@ func (m Module) Guard(api huma.API) func(huma.Context, func(huma.Context)) {
 			_ = huma.WriteErr(api, ctx, status, "authorize role", err)
 			return
 		}
+		if err := p.checkVerified(ctx.Operation()); err != nil {
+			writeError(api, ctx, err)
+			return
+		}
 		telemetry.SetUserID(ctx.Context(), p.userID)
 		next(huma.WithValue(ctx, principalKey{}, p))
 	}
@@ -133,7 +139,7 @@ func (g *guard) authenticate(ctx context.Context, header string) (principal, err
 		}
 	}
 
-	return principal{userID: s.UserID, sessionID: s.ID, signedInAt: s.CreatedAt, roles: s.Roles}, nil
+	return principal{userID: s.UserID, sessionID: s.ID, signedInAt: s.CreatedAt, roles: s.Roles, verified: s.Verified}, nil
 }
 
 var bearerSecurity = []map[string][]string{{httpapi.BearerAuth: {}}}
@@ -142,6 +148,9 @@ func Authenticated(op huma.Operation) huma.Operation {
 	op.Security = bearerSecurity
 	if !slices.Contains(op.Errors, http.StatusUnauthorized) {
 		op.Errors = append(slices.Clone(op.Errors), http.StatusUnauthorized)
+	}
+	if requiresVerification(&op) {
+		op = addForbidden(op)
 	}
 	return op
 }
@@ -161,8 +170,18 @@ func Authorized(op huma.Operation, roles ...Role) huma.Operation {
 		scopes = append(scopes, string(role))
 	}
 	op.Security = []map[string][]string{{httpapi.BearerAuth: scopes}}
-	if !slices.Contains(op.Errors, http.StatusForbidden) {
-		op.Errors = append(slices.Clone(op.Errors), http.StatusForbidden)
+	return addForbidden(op)
+}
+
+// writeError keeps the module's error code, which huma.WriteErr replaces with one derived from the status.
+func writeError(api huma.API, ctx huma.Context, err error) {
+	status, _ := errorResponses.Lookup(err)
+	body, terr := api.Transform(ctx, strconv.Itoa(status), errorResponses.Error(err))
+	if terr != nil {
+		_ = huma.WriteErr(api, ctx, http.StatusInternalServerError, "transform error", terr)
+		return
 	}
-	return op
+	ctx.SetHeader("Content-Type", "application/json")
+	ctx.SetStatus(status)
+	_ = api.Marshal(ctx.BodyWriter(), "application/json", body)
 }

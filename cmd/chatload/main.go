@@ -203,8 +203,8 @@ func (h *harness) setup(ctx context.Context) error {
 	directUsers -= directUsers % 2
 
 	rows, err := h.pool.Query(ctx, `
-		INSERT INTO users (university_id, email, first_name, last_name)
-		SELECT 'umcs', $1 || g || '@example.test', 'Load', 'Test' FROM generate_series(1, $2) g
+		INSERT INTO users (university_id, email, first_name, last_name, verified_at, verified_by)
+		SELECT 'umcs', $1 || g || '@example.test', 'Load', 'Test', NOW(), 'email' FROM generate_series(1, $2) g
 		RETURNING id`, h.prefix, directUsers+groupUsers)
 	if err != nil {
 		return err

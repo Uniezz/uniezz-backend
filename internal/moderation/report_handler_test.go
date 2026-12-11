@@ -217,7 +217,7 @@ func (e *testEnv) user(t *testing.T) testUser {
 	ctx := context.Background()
 
 	var id uuid.UUID
-	err := e.pool.QueryRow(ctx, "INSERT INTO users (university_id, email) VALUES ('umcs', $1) RETURNING id",
+	err := e.pool.QueryRow(ctx, "INSERT INTO users (university_id, email, verified_at, verified_by) VALUES ('umcs', $1, NOW(), 'email') RETURNING id",
 		"moderation-"+uuid.NewString()+"@example.test").Scan(&id)
 	if err != nil {
 		t.Fatalf("create user: %v", err)

@@ -112,8 +112,8 @@ func (e *testEnv) user(t *testing.T, language string) testUser {
 
 	var id uuid.UUID
 	err := e.pool.QueryRow(ctx, `
-		INSERT INTO users (university_id, email, first_name, last_name, language)
-		VALUES ('umcs', $1, 'Jan', 'Kowalski', $2) RETURNING id`,
+		INSERT INTO users (university_id, email, first_name, last_name, language, verified_at, verified_by)
+		VALUES ('umcs', $1, 'Jan', 'Kowalski', $2, NOW(), 'email') RETURNING id`,
 		"push-"+uuid.NewString()+"@example.test", language).Scan(&id)
 	if err != nil {
 		t.Fatalf("create user: %v", err)

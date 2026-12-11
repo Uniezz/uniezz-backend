@@ -19,7 +19,7 @@ type registerMyPushTokenInput struct {
 	}
 }
 
-var registerMyPushTokenOperation = auth.Authenticated(huma.Operation{
+var registerMyPushTokenOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "registerMyPushToken",
 	Method:        http.MethodPut,
 	Path:          "/push/tokens/me",
@@ -28,7 +28,7 @@ var registerMyPushTokenOperation = auth.Authenticated(huma.Operation{
 	Tags:          []string{"push"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest},
-})
+}))
 
 func (h *tokenHandler) registerToken(ctx context.Context, in *registerMyPushTokenInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -46,7 +46,7 @@ func (h *tokenHandler) registerToken(ctx context.Context, in *registerMyPushToke
 	return nil, nil
 }
 
-var deleteMyPushTokenOperation = auth.Authenticated(huma.Operation{
+var deleteMyPushTokenOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "deleteMyPushToken",
 	Method:        http.MethodDelete,
 	Path:          "/push/tokens/me",
@@ -54,7 +54,7 @@ var deleteMyPushTokenOperation = auth.Authenticated(huma.Operation{
 	Description:   "Call it before signing out. Removing a token that is already gone succeeds.",
 	Tags:          []string{"push"},
 	DefaultStatus: http.StatusNoContent,
-})
+}))
 
 func (h *tokenHandler) deleteToken(ctx context.Context, _ *struct{}) (*struct{}, error) {
 	sessionID, ok := auth.SessionIDFrom(ctx)

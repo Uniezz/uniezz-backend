@@ -225,7 +225,7 @@ type saveOutput struct {
 }
 
 var (
-	savePostOperation = auth.Authenticated(huma.Operation{
+	savePostOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 		OperationID: "saveFeedPost",
 		Method:      http.MethodPut,
 		Path:        "/feed/posts/{id}/save",
@@ -233,8 +233,8 @@ var (
 		Description: "Idempotent: saving a post again changes nothing. A missing post returns 404.",
 		Tags:        []string{"feed"},
 		Errors:      []int{http.StatusNotFound},
-	})
-	unsavePostOperation = auth.Authenticated(huma.Operation{
+	}))
+	unsavePostOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 		OperationID: "unsaveFeedPost",
 		Method:      http.MethodDelete,
 		Path:        "/feed/posts/{id}/save",
@@ -242,7 +242,7 @@ var (
 		Description: "Idempotent: removing a save that is not there changes nothing. A missing post returns 404.",
 		Tags:        []string{"feed"},
 		Errors:      []int{http.StatusNotFound},
-	})
+	}))
 )
 
 func (h *postHandler) savePost(ctx context.Context, in *likeInput) (*saveOutput, error) {

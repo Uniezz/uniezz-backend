@@ -53,24 +53,28 @@ const userColumns = `id,
 					updated_at`
 
 const upsertByUsosIDQuery = `
-						INSERT INTO users (university_id, usos_user_id, email, first_name, last_name, invite_code, last_login_at)
-						VALUES ($1, $2, $3, $4, $5, $6, NOW())
+						INSERT INTO users (university_id, usos_user_id, email, first_name, last_name, invite_code, last_login_at, verified_at, verified_by)
+						VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW(), $7)
 						ON CONFLICT (university_id, usos_user_id) WHERE usos_user_id IS NOT NULL
 						DO UPDATE SET
 							email         = COALESCE(users.email, EXCLUDED.email),
 							first_name    = COALESCE(users.first_name, EXCLUDED.first_name),
 							last_name     = COALESCE(users.last_name, EXCLUDED.last_name),
-							last_login_at = NOW()
+							last_login_at = NOW(),
+							verified_at   = COALESCE(users.verified_at, EXCLUDED.verified_at),
+							verified_by   = COALESCE(users.verified_by, EXCLUDED.verified_by)
 						RETURNING ` + userColumns + `, (xmax = 0)`
 
 const upsertByEmailQuery = `
-							INSERT INTO users (university_id, email, first_name, last_name, invite_code, last_login_at)
-							VALUES ($1, $2, $3, $4, $5, NOW())
+							INSERT INTO users (university_id, email, first_name, last_name, invite_code, last_login_at, verified_at, verified_by)
+							VALUES ($1, $2, $3, $4, $5, NOW(), NOW(), $6)
 							ON CONFLICT (university_id, LOWER(email)) WHERE email IS NOT NULL
 							DO UPDATE SET
 								first_name    = COALESCE(users.first_name, EXCLUDED.first_name),
 								last_name     = COALESCE(users.last_name, EXCLUDED.last_name),
-								last_login_at = NOW()
+								last_login_at = NOW(),
+								verified_at   = COALESCE(users.verified_at, EXCLUDED.verified_at),
+								verified_by   = COALESCE(users.verified_by, EXCLUDED.verified_by)
 							RETURNING ` + userColumns + `, (xmax = 0)`
 
 func (r *UserRepository) Upsert(ctx context.Context, id Identity) (*User, error) {
@@ -88,10 +92,10 @@ func (r *UserRepository) upsert(ctx context.Context, id Identity) (*User, bool, 
 		var row pgx.Row
 		if id.UsosUserID != "" {
 			row = r.db.Conn(ctx).QueryRow(ctx, upsertByUsosIDQuery,
-				id.UniversityID, id.UsosUserID, nullIfEmpty(id.Email), nullIfEmpty(id.FirstName), nullIfEmpty(id.LastName), inviteCode)
+				id.UniversityID, id.UsosUserID, nullIfEmpty(id.Email), nullIfEmpty(id.FirstName), nullIfEmpty(id.LastName), inviteCode, VerifiedByUsos)
 		} else {
 			row = r.db.Conn(ctx).QueryRow(ctx, upsertByEmailQuery,
-				id.UniversityID, id.Email, nullIfEmpty(id.FirstName), nullIfEmpty(id.LastName), inviteCode)
+				id.UniversityID, id.Email, nullIfEmpty(id.FirstName), nullIfEmpty(id.LastName), inviteCode, VerifiedByEmail)
 		}
 
 		var u User

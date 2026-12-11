@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
@@ -81,6 +82,14 @@ func newGuardTestAPI(t *testing.T, sessions sessionStore) humatest.TestAPI {
 			}
 			return out, nil
 		})
+	huma.Register(api, Authenticated(huma.Operation{Method: http.MethodPost, Path: "/write", DefaultStatus: http.StatusNoContent}),
+		func(ctx context.Context, _ *struct{}) (*struct{}, error) {
+			return nil, nil
+		})
+	huma.Register(api, Authenticated(AllowUnverified(huma.Operation{Method: http.MethodPost, Path: "/own", DefaultStatus: http.StatusNoContent})),
+		func(ctx context.Context, _ *struct{}) (*struct{}, error) {
+			return nil, nil
+		})
 	huma.Register(api, huma.Operation{Method: http.MethodGet, Path: "/public"},
 		func(ctx context.Context, _ *struct{}) (*struct{}, error) {
 			if _, ok := UserIDFrom(ctx); ok {
@@ -94,7 +103,7 @@ func newGuardTestAPI(t *testing.T, sessions sessionStore) humatest.TestAPI {
 func validSession(expiresIn time.Duration) (string, *Session) {
 	token := GenerateSessionToken()
 	hash := token.Hash()
-	return token.String(), &Session{ID: uuid.New(), UserID: uuid.New(), TokenHash: hash[:], ExpiresAt: guardNow.Add(expiresIn)}
+	return token.String(), &Session{ID: uuid.New(), UserID: uuid.New(), TokenHash: hash[:], ExpiresAt: guardNow.Add(expiresIn), Verified: true}
 }
 
 func TestGuard(t *testing.T) {
@@ -196,7 +205,7 @@ func TestGuard_OptionalSession(t *testing.T) {
 }
 
 func TestOptional(t *testing.T) {
-	op := Optional(huma.Operation{Errors: []int{http.StatusNotFound}})
+	op := Optional(huma.Operation{Method: http.MethodGet, Errors: []int{http.StatusNotFound}})
 
 	if want := []map[string][]string{{}, {httpapi.BearerAuth: {}}}; !reflect.DeepEqual(op.Security, want) {
 		t.Errorf("expected security %v, got %v", want, op.Security)
@@ -246,6 +255,65 @@ func TestGuard_Roles(t *testing.T) {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
+}
+
+func TestGuard_Verified(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		verified bool
+		path     string
+		get      bool
+		want     int
+	}{
+		{"an unverified student gets 403 not_verified on a write", false, "/write", false, http.StatusForbidden},
+		{"an unverified student can read", false, "/protected", true, http.StatusOK},
+		{"an unverified student can call an operation that allows them", false, "/own", false, http.StatusNoContent},
+		{"a verified student can write", true, "/write", false, http.StatusNoContent},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			token, session := validSession(20 * 24 * time.Hour)
+			session.Verified = tc.verified
+			api := newGuardTestAPI(t, &fakeSessions{session: session})
+
+			var rec *httptest.ResponseRecorder
+			if tc.get {
+				rec = api.Get(tc.path, "Authorization: Bearer "+token)
+			} else {
+				rec = api.Post(tc.path, "Authorization: Bearer "+token)
+			}
+			if tc.want == http.StatusForbidden {
+				expectJSONError(t, rec, http.StatusForbidden, "not_verified")
+				return
+			}
+			if rec.Code != tc.want {
+				t.Fatalf("expected %d, got %d: %s", tc.want, rec.Code, rec.Body.String())
+			}
+		})
+	}
+
+	t.Run("a write without a session still gets 401", func(t *testing.T) {
+		api := newGuardTestAPI(t, &fakeSessions{})
+
+		expectJSONError(t, api.Post("/write"), http.StatusUnauthorized, "unauthorized")
+	})
+}
+
+func TestAuthenticated_Errors(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		op   huma.Operation
+		want []int
+	}{
+		{"a read lists only 401", huma.Operation{Method: http.MethodGet}, []int{http.StatusUnauthorized}},
+		{"a write lists 401 and 403", huma.Operation{Method: http.MethodPost}, []int{http.StatusUnauthorized, http.StatusForbidden}},
+		{"a write open to unverified students lists only 401", AllowUnverified(huma.Operation{Method: http.MethodPost}), []int{http.StatusUnauthorized}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Authenticated(tc.op).Errors; !slices.Equal(got, tc.want) {
+				t.Errorf("expected errors %v, got %v", tc.want, got)
+			}
+		})
+	}
 }
 
 func TestAuthorized(t *testing.T) {

@@ -50,8 +50,8 @@ func createTestUser(t *testing.T, pool *pgxpool.Pool) uuid.UUID {
 
 	var userID uuid.UUID
 	query := `
-		INSERT INTO users (university_id, email)
-		VALUES ($1, $2)
+		INSERT INTO users (university_id, email, verified_at, verified_by)
+		VALUES ($1, $2, NOW(), 'email')
 		RETURNING id;
 	`
 	err := pool.QueryRow(ctx, query, string(uniPolLub), testEmail).Scan(&userID)
@@ -181,4 +181,39 @@ func TestSessionRepository_GetActiveSessionByHash_Roles(t *testing.T) {
 			t.Errorf("expected [admin moderator], got %v", s.Roles)
 		}
 	})
+}
+
+func TestSessionRepository_GetActiveSessionByHash_Verified(t *testing.T) {
+	pool := setupTestDB(t)
+	ctx := context.Background()
+	repo := NewSessionRepository(database.New(pool))
+
+	for _, tc := range []struct {
+		name     string
+		verified bool
+	}{
+		{"a verified student's session says so", true},
+		{"an unverified student's session says so", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			userID := createTestUser(t, pool)
+			if !tc.verified {
+				if _, err := pool.Exec(ctx, "UPDATE users SET verified_at = NULL, verified_by = NULL WHERE id = $1", userID); err != nil {
+					t.Fatalf("unverify user: %v", err)
+				}
+			}
+			hash := GenerateSessionToken().Hash()
+			if _, err := repo.CreateSession(ctx, userID, hash[:], time.Now().Add(time.Hour)); err != nil {
+				t.Fatalf("create session: %v", err)
+			}
+
+			s, err := repo.GetActiveSessionByHash(ctx, hash[:])
+			if err != nil {
+				t.Fatalf("GetActiveSessionByHash failed: %v", err)
+			}
+			if s.Verified != tc.verified {
+				t.Errorf("expected verified %v, got %v", tc.verified, s.Verified)
+			}
+		})
+	}
 }

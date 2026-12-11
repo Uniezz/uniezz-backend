@@ -51,8 +51,8 @@ func createTestUser(t *testing.T, pool *pgxpool.Pool) uuid.UUID {
 
 	var userID uuid.UUID
 	err := pool.QueryRow(ctx, `
-        INSERT INTO users (university_id, email)
-        VALUES ('umcs', $1)
+        INSERT INTO users (university_id, email, verified_at, verified_by)
+        VALUES ('umcs', $1, NOW(), 'email')
         RETURNING id;
     `, email).Scan(&userID)
 	if err != nil {

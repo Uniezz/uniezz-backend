@@ -26,7 +26,7 @@ type createUploadOutput struct {
 	Body Upload
 }
 
-var createUploadOperation = auth.Authenticated(huma.Operation{
+var createUploadOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "createMediaUpload",
 	Method:        http.MethodPost,
 	Path:          "/media/uploads",
@@ -35,7 +35,7 @@ var createUploadOperation = auth.Authenticated(huma.Operation{
 	Tags:          []string{"media"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest},
-})
+}))
 
 func (h *uploadHandler) createUpload(ctx context.Context, in *createUploadInput) (*createUploadOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)

@@ -61,7 +61,7 @@ type createReportOutput struct {
 	Body Report
 }
 
-var createReportOperation = auth.Authenticated(huma.Operation{
+var createReportOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "createReport",
 	Method:        http.MethodPost,
 	Path:          "/reports",
@@ -70,7 +70,7 @@ var createReportOperation = auth.Authenticated(huma.Operation{
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests},
-})
+}))
 
 func (h *reportHandler) createReport(ctx context.Context, in *createReportInput) (*createReportOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)

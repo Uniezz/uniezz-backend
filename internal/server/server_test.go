@@ -118,6 +118,59 @@ func TestModules_OnlyListedRoutesSkipTheSession(t *testing.T) {
 	}
 }
 
+var unverifiedOperations = map[string]bool{
+	"DELETE /connections/blocks/{id}": true,
+	"DELETE /feed/posts/{id}/save":    true,
+	"DELETE /profile/avatar":          true,
+	"DELETE /profile/banner":          true,
+	"DELETE /profile/me":              true,
+	"DELETE /profile/photos/{id}":     true,
+	"DELETE /profile/programmes/{id}": true,
+	"DELETE /push/notifications/me":   true,
+	"DELETE /push/notifications/{id}": true,
+	"DELETE /push/tokens/me":          true,
+	"PATCH /profile/me":               true,
+	"PATCH /push/settings/me":         true,
+	"POST /media/uploads":             true,
+	"POST /profile/photos":            true,
+	"POST /profile/programmes":        true,
+	"POST /reports":                   true,
+	"PUT /connections/blocks/{id}":    true,
+	"PUT /feed/posts/{id}/save":       true,
+	"PUT /profile/onboarding":         true,
+	"PUT /profile/photos":             true,
+	"PUT /profile/programmes/{id}":    true,
+	"PUT /push/tokens/me":             true,
+}
+
+func TestModules_OnlyListedWritesAllowUnverifiedStudents(t *testing.T) {
+	_, api := humatest.New(t, httpapi.NewConfig(&config.Config{}))
+	Modules{}.Register(api)
+
+	for path, item := range api.OpenAPI().Paths {
+		for _, op := range []*huma.Operation{item.Post, item.Put, item.Patch, item.Delete} {
+			if op == nil || len(op.Security) == 0 {
+				continue
+			}
+			key := op.Method + " " + path
+			allowed, _ := op.Metadata["allowUnverified"].(bool)
+			if allowed != unverifiedOperations[key] {
+				t.Errorf("%s: unverified list says %v, but the operation allows unverified students: %v", key, unverifiedOperations[key], allowed)
+			}
+			if !allowed && !slices.Contains(op.Errors, http.StatusForbidden) {
+				t.Errorf("%s: expected 403 in errors for unverified students, got %v", key, op.Errors)
+			}
+		}
+	}
+
+	for key := range unverifiedOperations {
+		method, path, _ := strings.Cut(key, " ")
+		if item := api.OpenAPI().Paths[path]; item == nil || operationFor(item, method) == nil {
+			t.Errorf("%s is in the unverified list but not registered", key)
+		}
+	}
+}
+
 func operationFor(item *huma.PathItem, method string) *huma.Operation {
 	switch method {
 	case http.MethodGet:

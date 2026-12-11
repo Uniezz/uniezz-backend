@@ -130,7 +130,7 @@ type updateMeOutput struct {
 	}
 }
 
-var updateMeOperation = auth.Authenticated(huma.Operation{
+var updateMeOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID: "updateMyProfile",
 	Method:      http.MethodPatch,
 	Path:        "/profile/me",
@@ -138,7 +138,7 @@ var updateMeOperation = auth.Authenticated(huma.Operation{
 	Description: "Changes only the fields that are present. Returns the updated profile. Setting birthDate for the first time pays 10 Uniezz coins once. The update that first fills first name, last name, gender, avatar, banner, bio, song link and interests pays 50 Uniezz coins once.",
 	Tags:        []string{"profile"},
 	Errors:      []int{http.StatusBadRequest},
-})
+}))
 
 func (h *profileHandler) updateMe(ctx context.Context, in *updateMeInput) (*updateMeOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -178,7 +178,7 @@ func (h *profileHandler) updateMe(ctx context.Context, in *updateMeInput) (*upda
 	return out, nil
 }
 
-var deleteMeOperation = auth.Authenticated(huma.Operation{
+var deleteMeOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID: "deleteMyProfile",
 	Method:      http.MethodDelete,
 	Path:        "/profile/me",
@@ -189,7 +189,7 @@ var deleteMeOperation = auth.Authenticated(huma.Operation{
 	Tags:          []string{"profile"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusForbidden},
-})
+}))
 
 func (h *profileHandler) deleteMe(ctx context.Context, _ *struct{}) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -216,7 +216,7 @@ type reorderProfilePhotosInput struct {
 	}
 }
 
-var reorderProfilePhotosOperation = auth.Authenticated(huma.Operation{
+var reorderProfilePhotosOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "reorderMyProfilePhotos",
 	Method:        http.MethodPut,
 	Path:          "/profile/photos",
@@ -225,7 +225,7 @@ var reorderProfilePhotosOperation = auth.Authenticated(huma.Operation{
 	Tags:          []string{"profile"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest, http.StatusNotFound},
-})
+}))
 
 func (h *profileHandler) reorderProfilePhotos(ctx context.Context, in *reorderProfilePhotosInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -265,7 +265,7 @@ func (h *profileHandler) listProfilePhotos(ctx context.Context, _ *struct{}) (*l
 	return out, nil
 }
 
-var addProfilePhotoOperation = auth.Authenticated(huma.Operation{
+var addProfilePhotoOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "addMyProfilePhoto",
 	Method:        http.MethodPost,
 	Path:          "/profile/photos",
@@ -274,13 +274,13 @@ var addProfilePhotoOperation = auth.Authenticated(huma.Operation{
 	Tags:          []string{"profile"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest},
-})
+}))
 
 type deleteProfilePhotoInput struct {
 	ID uuid.UUID `path:"id" format:"uuid"`
 }
 
-var deleteProfilePhotoOperation = auth.Authenticated(huma.Operation{
+var deleteProfilePhotoOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "deleteMyProfilePhoto",
 	Method:        http.MethodDelete,
 	Path:          "/profile/photos/{id}",
@@ -289,7 +289,7 @@ var deleteProfilePhotoOperation = auth.Authenticated(huma.Operation{
 	Tags:          []string{"profile"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusNotFound},
-})
+}))
 
 func (h *profileHandler) deleteProfilePhoto(ctx context.Context, in *deleteProfilePhotoInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -315,7 +315,7 @@ func (h *profileHandler) addProfilePhoto(ctx context.Context, in *addProfilePhot
 	return nil, nil
 }
 
-var completeOnboardingOperation = auth.Authenticated(huma.Operation{
+var completeOnboardingOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "completeMyOnboarding",
 	Method:        http.MethodPut,
 	Path:          "/profile/onboarding",
@@ -323,7 +323,7 @@ var completeOnboardingOperation = auth.Authenticated(huma.Operation{
 	Description:   "Call it when the student finishes or skips onboarding; onboardedAt on the profile is set once and calling again changes nothing. Until then the student is left out of the student list.",
 	Tags:          []string{"profile"},
 	DefaultStatus: http.StatusNoContent,
-})
+}))
 
 func (h *profileHandler) completeOnboarding(ctx context.Context, _ *struct{}) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -337,7 +337,7 @@ func (h *profileHandler) completeOnboarding(ctx context.Context, _ *struct{}) (*
 	return nil, nil
 }
 
-var deleteAvatarOperation = auth.Authenticated(huma.Operation{
+var deleteAvatarOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 
 	OperationID:   "deleteMyAvatar",
 	Method:        http.MethodDelete,
@@ -346,7 +346,7 @@ var deleteAvatarOperation = auth.Authenticated(huma.Operation{
 	Description:   "Clears the avatar and deletes its file. Succeeds when there is no avatar.",
 	Tags:          []string{"profile"},
 	DefaultStatus: http.StatusNoContent,
-})
+}))
 
 func (h *profileHandler) deleteAvatar(ctx context.Context, _ *struct{}) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -360,7 +360,7 @@ func (h *profileHandler) deleteAvatar(ctx context.Context, _ *struct{}) (*struct
 	return nil, nil
 }
 
-var deleteBannerOperation = auth.Authenticated(huma.Operation{
+var deleteBannerOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "deleteMyBanner",
 	Method:        http.MethodDelete,
 	Path:          "/profile/banner",
@@ -368,7 +368,7 @@ var deleteBannerOperation = auth.Authenticated(huma.Operation{
 	Description:   "Clears the banner and deletes its file. Succeeds when there is no banner.",
 	Tags:          []string{"profile"},
 	DefaultStatus: http.StatusNoContent,
-})
+}))
 
 func (h *profileHandler) deleteBanner(ctx context.Context, _ *struct{}) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)

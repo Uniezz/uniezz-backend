@@ -60,14 +60,14 @@ type updateMyPushSettingsOutput struct {
 	Body NotificationSettings
 }
 
-var updateMyPushSettingsOperation = auth.Authenticated(huma.Operation{
+var updateMyPushSettingsOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID: "updateMyPushSettings",
 	Method:      http.MethodPatch,
 	Path:        "/push/settings/me",
 	Summary:     "Update the logged-in student's push notification settings",
 	Description: "Fields left out keep their value. A category only matters while enabled is true; the in-app notification list is kept either way.",
 	Tags:        []string{"push"},
-})
+}))
 
 func (h *settingsHandler) updateSettings(ctx context.Context, in *updateMyPushSettingsInput) (*updateMyPushSettingsOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)

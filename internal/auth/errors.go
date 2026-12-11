@@ -31,7 +31,8 @@ var (
 
 	ErrSessionNotFound = errors.New("session not found")
 
-	ErrForbidden = errors.New("role required")
+	ErrForbidden   = errors.New("role required")
+	ErrNotVerified = errors.New("student status not verified")
 
 	ErrUserNotFound = errors.New("user not found")
 	ErrStaff        = errors.New("user has a staff role")
@@ -57,6 +58,7 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrSessionNotFound, Status: http.StatusUnauthorized, Code: "unauthorized"},
 	{Err: ErrNotStudent, Status: http.StatusForbidden, Code: "not_student"},
 	{Err: ErrForbidden, Status: http.StatusForbidden, Code: "forbidden"},
+	{Err: ErrNotVerified, Status: http.StatusForbidden, Code: "not_verified"},
 	{Err: ErrBanned, Status: http.StatusForbidden, Code: "banned"},
 	{Err: ErrRateLimited, Status: http.StatusTooManyRequests, Code: "rate_limited"},
 	{Err: ErrUpstream, Status: http.StatusBadGateway, Code: "provider_unavailable"},
