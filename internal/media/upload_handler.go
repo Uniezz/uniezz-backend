@@ -15,7 +15,7 @@ type uploadHandler struct {
 
 type createUploadInput struct {
 	Body struct {
-		Kind        Kind    `json:"kind" enum:"avatar,banner,feed,chat,exam,dorm,group_avatar" doc:"What the file will be used for; group_avatar is a group conversation's photo"`
+		Kind        Kind    `json:"kind" enum:"avatar,banner,feed,chat,exam,dorm,group_avatar,student_id" doc:"What the file will be used for; group_avatar is a group conversation's photo, student_id a private photo of a student ID for verification, deleted once a moderator decides"`
 		ContentType string  `json:"contentType" enum:"image/jpeg,image/png,image/webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/markdown,application/zip" doc:"MIME type the file will be uploaded with; images for every kind, application/pdf also for exam, and every other type for chat only"`
 		Size        int64   `json:"size" minimum:"1" doc:"Exact file size in bytes; 5 MiB max for avatars and group photos, 10 MiB for banners, feed, dorm, chat and exam images, 20 MiB for exam PDFs and chat files"`
 		FileName    *string `json:"fileName,omitempty" maxLength:"1000" example:"Lecture 3 - Thermodynamics.pdf" doc:"Name shown to others and used for the download; required for chat files, 255 characters at most after cleaning"`

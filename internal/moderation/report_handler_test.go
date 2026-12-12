@@ -172,6 +172,7 @@ type testEnv struct {
 	messages   fakeChat
 	mail       fakeMail
 	push       *fakePush
+	media      *fakeMedia
 	module     Module
 }
 
@@ -188,13 +189,14 @@ func newTestEnv(t *testing.T) *testEnv {
 		messages:   fakeChat{authors: map[uuid.UUID]uuid.UUID{}, groups: map[uuid.UUID]uuid.UUID{}, removed: removed},
 		mail:       fakeMail{sent: &[]sentMail{}},
 		push:       &fakePush{},
+		media:      &fakeMedia{pool: pool, deleted: map[uuid.UUID]bool{}},
 	}
 	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("auth.New failed: %v", err)
 	}
 
-	m, err := New(pool, e.targets, e.users, e.candidates, e.targets, e.messages, e.targets, authModule, e.mail, e.push, jobs.NewRunner(pool, 1, time.Minute))
+	m, err := New(pool, e.targets, e.users, e.candidates, e.targets, e.messages, e.targets, authModule, e.mail, e.push, e.media, nil, jobs.NewRunner(pool, 1, time.Minute))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}

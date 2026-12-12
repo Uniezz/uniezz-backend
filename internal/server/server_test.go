@@ -134,6 +134,7 @@ var unverifiedOperations = map[string]bool{
 	"PATCH /profile/me":               true,
 	"PATCH /push/settings/me":         true,
 	"POST /media/uploads":             true,
+	"POST /moderation/verifications":  true,
 	"POST /profile/photos":            true,
 	"POST /profile/programmes":        true,
 	"POST /reports":                   true,
