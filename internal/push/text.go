@@ -9,7 +9,7 @@ const (
 	maxPreviewLength = 150
 	defaultLanguage  = "pl"
 	photoPreview     = "📷"
-	fallbackTitle    = "Uniezz"
+	fallbackTitle    = "uniezz"
 	eventOthers      = Event("others")
 )
 
