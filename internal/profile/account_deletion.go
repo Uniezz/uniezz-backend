@@ -15,13 +15,17 @@ func (m Module) deleteAccount(ctx context.Context, userID uuid.UUID, signedInAt 
 	if m.now().Sub(signedInAt) > recentSignIn {
 		return ErrReauthRequired
 	}
-	return m.DeleteAccount(ctx, userID)
+	return m.startDeletion(ctx, userID, true)
 }
 
 var _ auth.AccountDeleter = Module{}
 
-// DeleteAccount starts deleting a student's account; auth calls it for accounts nobody can log in to any more.
+// DeleteAccount starts deleting an account nobody can log in to any more, such as one merged into another; auth calls it, and the team chat is not told.
 func (m Module) DeleteAccount(ctx context.Context, userID uuid.UUID) error {
+	return m.startDeletion(ctx, userID, false)
+}
+
+func (m Module) startDeletion(ctx context.Context, userID uuid.UUID, announce bool) error {
 	var started bool
 	err := m.tx.WithTx(ctx, func(ctx context.Context) error {
 		var err error
@@ -29,7 +33,7 @@ func (m Module) DeleteAccount(ctx context.Context, userID uuid.UUID) error {
 		if err != nil || !started {
 			return err
 		}
-		if err := m.jobs.Enqueue(ctx, DeleteAccountArgs{UserID: userID}); err != nil {
+		if err := m.jobs.Enqueue(ctx, DeleteAccountArgs{UserID: userID}); err != nil || !announce {
 			return err
 		}
 		leaver, err := m.profiles.getLeaver(ctx, userID)
