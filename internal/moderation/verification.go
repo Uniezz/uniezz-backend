@@ -76,7 +76,23 @@ func isModeratorDeclineReason(r VerificationDeclineReason) bool {
 	return false
 }
 
-func (m Module) requestVerification(ctx context.Context, userID, mediaID uuid.UUID) (*VerificationRequest, error) {
+// verificationPhotos are the media of one request: the student ID's front, and its back when sent.
+type verificationPhotos struct {
+	Front uuid.UUID
+	Back  *uuid.UUID
+}
+
+func (p verificationPhotos) ids() []uuid.UUID {
+	if p.Back == nil {
+		return []uuid.UUID{p.Front}
+	}
+	return []uuid.UUID{p.Front, *p.Back}
+}
+
+func (m Module) requestVerification(ctx context.Context, userID uuid.UUID, photos verificationPhotos) (*VerificationRequest, error) {
+	if photos.Back != nil && *photos.Back == photos.Front {
+		return nil, ErrInvalidPhoto
+	}
 	verified, err := m.staff.IsVerified(ctx, userID)
 	if errors.Is(err, auth.ErrUserNotFound) {
 		return nil, ErrNotFound
@@ -87,12 +103,17 @@ func (m Module) requestVerification(ctx context.Context, userID, mediaID uuid.UU
 	if verified {
 		return nil, ErrAlreadyVerified
 	}
-	err = m.media.Claim(ctx, mediaID, userID, media.KindStudentID)
-	if errors.Is(err, media.ErrNotFound) || errors.Is(err, media.ErrUploadMismatch) {
-		return nil, ErrInvalidPhoto
-	}
-	if err != nil {
-		return nil, err
+	var claimed []uuid.UUID
+	for _, id := range photos.ids() {
+		err = m.media.Claim(ctx, id, userID, media.KindStudentID)
+		if errors.Is(err, media.ErrNotFound) || errors.Is(err, media.ErrUploadMismatch) {
+			err = ErrInvalidPhoto
+		}
+		if err != nil {
+			m.discardPhotos(ctx, claimed)
+			return nil, err
+		}
+		claimed = append(claimed, id)
 	}
 
 	var row verificationRow
@@ -104,18 +125,13 @@ func (m Module) requestVerification(ctx context.Context, userID, mediaID uuid.UU
 			return err
 		}
 		var err error
-		if row, err = m.verifications.create(ctx, userID, mediaID); err != nil {
+		if row, err = m.verifications.create(ctx, userID, photos); err != nil {
 			return err
 		}
 		return m.runner.Enqueue(ctx, AnnounceVerificationArgs{})
 	})
 	if err != nil {
-		// a claimed photo no request points at would never be cleaned up
-		if markErr := m.media.MarkDeleting(ctx, mediaID); markErr == nil {
-			m.deletePhoto(ctx, &mediaID)
-		} else {
-			slog.WarnContext(ctx, "discard student id photo", slog.String("media_id", mediaID.String()), slog.Any("error", markErr))
-		}
+		m.discardPhotos(ctx, claimed)
 		return nil, err
 	}
 	out := VerificationRequest(row)
@@ -165,6 +181,7 @@ func (m Module) listVerifications(ctx context.Context, q verificationQuery) ([]Q
 			LastName:     row.LastName,
 			UniversityID: row.University,
 			PhotoURL:     m.media.URLOrNil(ctx, media.RefOf(row.PhotoKind, row.PhotoKey)),
+			BackPhotoURL: m.media.URLOrNil(ctx, media.RefOf(row.BackPhotoKind, row.BackPhotoKey)),
 			CreatedAt:    row.CreatedAt,
 		})
 	}
@@ -203,17 +220,15 @@ func (m Module) decideVerification(ctx context.Context, actorID, id uuid.UUID, d
 		if err := m.actions.create(ctx, actorID, action, decided.UserID); err != nil {
 			return err
 		}
-		if decided.MediaID != nil {
-			if err := m.media.MarkDeleting(ctx, *decided.MediaID); err != nil {
-				return err
-			}
+		if err := m.markPhotosDeleting(ctx, decided); err != nil {
+			return err
 		}
 		return m.push.Notify(ctx, push.SendArgs{Event: event, RecipientIDs: []uuid.UUID{decided.UserID}})
 	})
 	if err != nil {
 		return err
 	}
-	m.deletePhoto(ctx, decided.MediaID)
+	m.deletePhotos(ctx, decided)
 	return nil
 }
 
@@ -233,7 +248,36 @@ func (m Module) revokeVerification(ctx context.Context, actorID, userID uuid.UUI
 	})
 }
 
-// deletePhoto removes a decided request's photo right away; the media cleanup retries what fails here.
+// discardPhotos deletes claimed photos no request points at, which would otherwise never be cleaned up.
+func (m Module) discardPhotos(ctx context.Context, ids []uuid.UUID) {
+	for _, id := range ids {
+		if err := m.media.MarkDeleting(ctx, id); err != nil {
+			slog.WarnContext(ctx, "discard student id photo", slog.String("media_id", id.String()), slog.Any("error", err))
+			continue
+		}
+		m.deletePhoto(ctx, &id)
+	}
+}
+
+// markPhotosDeleting marks a decided request's photos for deletion, inside the decision's transaction.
+func (m Module) markPhotosDeleting(ctx context.Context, d decidedVerificationRow) error {
+	for _, id := range []*uuid.UUID{d.MediaID, d.BackMediaID} {
+		if id == nil {
+			continue
+		}
+		if err := m.media.MarkDeleting(ctx, *id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// deletePhotos removes a decided request's photos right away; the media cleanup retries what fails here.
+func (m Module) deletePhotos(ctx context.Context, d decidedVerificationRow) {
+	m.deletePhoto(ctx, d.MediaID)
+	m.deletePhoto(ctx, d.BackMediaID)
+}
+
 func (m Module) deletePhoto(ctx context.Context, mediaID *uuid.UUID) {
 	if mediaID == nil {
 		return

@@ -4642,6 +4642,11 @@ components:
     QueuedVerification:
       additionalProperties: false
       properties:
+        backPhotoUrl:
+          description: Link to the photo of the student ID's back, valid for 10 minutes; null when none was sent or it is gone
+          type:
+            - string
+            - "null"
         createdAt:
           format: date-time
           type: string
@@ -4681,6 +4686,7 @@ components:
         - lastName
         - universityId
         - photoUrl
+        - backPhotoUrl
         - createdAt
       type: object
     RateCourseInputBody:
@@ -4947,8 +4953,12 @@ components:
     RequestMyVerificationInputBody:
       additionalProperties: false
       properties:
+        backMediaId:
+          description: "Uploaded media of kind student_id: the back of the student ID, which moderators see beside the front"
+          format: uuid
+          type: string
         mediaId:
-          description: Uploaded media of kind student_id
+          description: "Uploaded media of kind student_id: the front of the student ID"
           format: uuid
           type: string
       required:
@@ -14214,7 +14224,7 @@ paths:
       tags:
         - moderation
     post:
-      description: The photo is seen only by moderators and deleted once they decide; a request nobody decides within 14 days is declined as not_reviewed. One request can be pending at a time, and at most 3 can be sent a day.
+      description: The front and optionally the back of the student ID, in one request. The photos are seen only by moderators and deleted once they decide; a request nobody decides within 14 days is declined as not_reviewed. One request can be pending at a time, and at most 3 can be sent a day.
       operationId: requestMyVerification
       requestBody:
         content:
@@ -14273,7 +14283,7 @@ paths:
           description: Internal Server Error
       security:
         - bearer: []
-      summary: Ask moderators to verify the logged-in student from a student ID photo
+      summary: Ask moderators to verify the logged-in student from photos of their student ID
       tags:
         - moderation
   /moderation/verifications/me:

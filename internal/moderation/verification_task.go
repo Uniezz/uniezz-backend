@@ -44,10 +44,8 @@ func (m Module) expireVerifications(ctx context.Context, _ ExpireVerificationsAr
 			return err
 		}
 		for _, row := range expired {
-			if row.MediaID != nil {
-				if err := m.media.MarkDeleting(ctx, *row.MediaID); err != nil {
-					return err
-				}
+			if err := m.markPhotosDeleting(ctx, row); err != nil {
+				return err
 			}
 			if err := m.push.Notify(ctx, push.SendArgs{Event: push.EventVerificationDeclined, RecipientIDs: []uuid.UUID{row.UserID}}); err != nil {
 				return err
@@ -59,7 +57,7 @@ func (m Module) expireVerifications(ctx context.Context, _ ExpireVerificationsAr
 		return err
 	}
 	for _, row := range expired {
-		m.deletePhoto(ctx, row.MediaID)
+		m.deletePhotos(ctx, row)
 	}
 	return nil
 }
