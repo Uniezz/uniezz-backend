@@ -11,8 +11,9 @@ import (
 type AuthType string
 
 const (
-	AuthTypeUSOS AuthType = "USOS"
-	AuthTypeOTP  AuthType = "OTP"
+	AuthTypeUSOS     AuthType = "USOS"
+	AuthTypeOTP      AuthType = "OTP"
+	AuthTypeDocument AuthType = "DOCUMENT"
 )
 
 type UniversityID string
@@ -44,7 +45,7 @@ func (c universityChange) fields() (universityFields, error) {
 	if f.Name, err = cleanUniversityName(c.Name); err != nil {
 		return universityFields{}, err
 	}
-	if c.AuthType != AuthTypeUSOS && c.AuthType != AuthTypeOTP {
+	if c.AuthType != AuthTypeUSOS && c.AuthType != AuthTypeOTP && c.AuthType != AuthTypeDocument {
 		return universityFields{}, ErrInvalidInput
 	}
 	if c.Position < 0 {
@@ -87,13 +88,16 @@ func (c universityChange) fields() (universityFields, error) {
 	return f, nil
 }
 
-func (m Module) listUniversities(ctx context.Context) ([]University, error) {
+func (m Module) listUniversities(ctx context.Context, includeDocument bool) ([]University, error) {
 	rows, err := m.universities.list(ctx)
 	if err != nil {
 		return nil, err
 	}
 	items := make([]University, 0, len(rows))
 	for _, r := range rows {
+		if r.AuthType == AuthTypeDocument && !includeDocument {
+			continue
+		}
 		items = append(items, r.university())
 	}
 	return items, nil

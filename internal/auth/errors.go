@@ -35,8 +35,17 @@ var (
 	ErrNotVerified = errors.New("student status not verified")
 
 	ErrUserNotFound = errors.New("user not found")
-	ErrStaff        = errors.New("user has a staff role")
-	ErrBanned       = errors.New("account banned")
+
+	ErrProviderDisabled     = errors.New("sign-in provider not configured")
+	ErrInvalidProviderToken = errors.New("invalid sign-in provider token")
+	ErrAlreadyRegistered    = errors.New("university login belongs to another account")
+	ErrIdentityTaken        = errors.New("sign-in account belongs to a verified account")
+	ErrVerifiedByUniversity = errors.New("student verified through their university")
+
+	errIdentityNotFound = errors.New("identity not found")
+	errIdentityRaced    = errors.New("identity created concurrently")
+	ErrStaff            = errors.New("user has a staff role")
+	ErrBanned           = errors.New("account banned")
 )
 
 var errorResponses = httpapi.ErrorResponses{
@@ -62,4 +71,10 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrBanned, Status: http.StatusForbidden, Code: "banned"},
 	{Err: ErrRateLimited, Status: http.StatusTooManyRequests, Code: "rate_limited"},
 	{Err: ErrUpstream, Status: http.StatusBadGateway, Code: "provider_unavailable"},
+	{Err: ErrProviderDisabled, Status: http.StatusBadRequest, Code: "provider_disabled"},
+	{Err: ErrInvalidProviderToken, Status: http.StatusUnauthorized, Code: "invalid_token"},
+	{Err: ErrAlreadyRegistered, Status: http.StatusConflict, Code: "already_registered"},
+	{Err: ErrIdentityTaken, Status: http.StatusConflict, Code: "identity_taken"},
+	{Err: ErrVerifiedByUniversity, Status: http.StatusConflict, Code: "verified_by_university"},
+	{Err: ErrUserNotFound, Status: http.StatusNotFound, Code: "not_found"},
 }

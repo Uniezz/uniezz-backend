@@ -21,6 +21,10 @@ type logins struct {
 	sessionTTL   time.Duration
 	profiles     ProfileInitializer
 	referrals    ReferralRewarder
+	identities   *identityRepository
+	providers    *providerVerifier
+	apple        *appleClient
+	accounts     AccountDeleter
 }
 
 type ProfileInitializer interface {

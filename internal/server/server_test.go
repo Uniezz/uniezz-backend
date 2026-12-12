@@ -95,7 +95,7 @@ func TestModules_OnlyListedRoutesSkipTheSession(t *testing.T) {
 			}
 			key := op.Method + " " + path
 			adminWrite := strings.HasPrefix(path, "/auth/universities") && op.Method != http.MethodGet
-			public := strings.HasPrefix(path, "/auth/") && !strings.HasPrefix(path, "/auth/invites/") && !adminWrite
+			public := strings.HasPrefix(path, "/auth/") && !strings.HasPrefix(path, "/auth/invites/") && !strings.HasPrefix(path, "/auth/me/") && !adminWrite
 			public = public || publicOutsideAuth[key]
 
 			optional := slices.ContainsFunc(op.Security, func(req map[string][]string) bool { return len(req) == 0 })
@@ -119,6 +119,8 @@ func TestModules_OnlyListedRoutesSkipTheSession(t *testing.T) {
 }
 
 var unverifiedOperations = map[string]bool{
+	"POST /auth/me/otp":               true,
+	"POST /auth/me/usos":              true,
 	"DELETE /connections/blocks/{id}": true,
 	"DELETE /feed/posts/{id}/save":    true,
 	"DELETE /profile/avatar":          true,

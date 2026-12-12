@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/google/uuid"
 )
 
@@ -14,7 +15,13 @@ func (m Module) deleteAccount(ctx context.Context, userID uuid.UUID, signedInAt 
 	if m.now().Sub(signedInAt) > recentSignIn {
 		return ErrReauthRequired
 	}
+	return m.DeleteAccount(ctx, userID)
+}
 
+var _ auth.AccountDeleter = Module{}
+
+// DeleteAccount starts deleting a student's account; auth calls it for accounts nobody can log in to any more.
+func (m Module) DeleteAccount(ctx context.Context, userID uuid.UUID) error {
 	var started bool
 	err := m.tx.WithTx(ctx, func(ctx context.Context) error {
 		var err error

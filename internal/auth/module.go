@@ -3,10 +3,12 @@ package auth
 
 import (
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/config"
 	"github.com/Uniezz/uniezz-backend/internal/database"
+	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
 	"github.com/Uniezz/uniezz-backend/internal/usos"
 	"github.com/danielgtaylor/huma/v2"
@@ -27,7 +29,7 @@ type Module struct {
 	mobileRedirectURL string
 }
 
-func New(pool *pgxpool.Pool, cfg *config.Config, sender otpSender, profiles ProfileInitializer, referrals ReferralRewarder) (Module, error) {
+func New(pool *pgxpool.Pool, cfg *config.Config, sender otpSender, profiles ProfileInitializer, referrals ReferralRewarder, accounts AccountDeleter, runner *jobs.Runner) (Module, error) {
 	clients, err := newUsosClients(cfg)
 	if err != nil {
 		return Module{}, err
@@ -39,8 +41,15 @@ func New(pool *pgxpool.Pool, cfg *config.Config, sender otpSender, profiles Prof
 	logins := newLogins(db, NewUserRepository(db), sessions, newLoginCodeRepository(db), universities, defaultSessionTTL)
 	logins.profiles = profiles
 	logins.referrals = referrals
+	logins.accounts = accounts
+	providerHTTP := &http.Client{Timeout: providerHTTPTimeout}
+	logins.identities = newIdentityRepository(db)
+	logins.providers = newProviderVerifier(providerHTTP, cfg.GoogleClientIDs, cfg.AppleClientID)
+	if logins.apple, err = newAppleClient(providerHTTP, cfg.AppleClientID, cfg.AppleTeamID, cfg.AppleKeyID, cfg.ApplePrivateKey); err != nil {
+		return Module{}, fmt.Errorf("auth: %w", err)
+	}
 
-	return Module{
+	m := Module{
 		tx:           db,
 		universities: universities,
 		logins:       logins,
@@ -58,7 +67,21 @@ func New(pool *pgxpool.Pool, cfg *config.Config, sender otpSender, profiles Prof
 		bans:              newBanRepository(db),
 		webRedirectURL:    cfg.AppWebURL + "/auth/done",
 		mobileRedirectURL: cfg.AppMobileScheme,
-	}, nil
+	}
+
+	if err := jobs.Register(runner, m.forgetIdentities, jobs.Options{Timeout: forgetIdentitiesTimeout, MaxAttempts: 3}); err != nil {
+		return Module{}, fmt.Errorf("auth: %w", err)
+	}
+	if err := jobs.Register(runner, m.deleteInactiveUnverified, jobs.Options{Timeout: deleteInactiveTimeout, MaxAttempts: 3}); err != nil {
+		return Module{}, fmt.Errorf("auth: %w", err)
+	}
+	if err := jobs.Schedule(runner, "auth-forget-identities", ForgetIdentitiesArgs{}, forgetIdentitiesEvery); err != nil {
+		return Module{}, fmt.Errorf("auth: %w", err)
+	}
+	if err := jobs.Schedule(runner, "auth-delete-inactive-unverified", DeleteInactiveUnverifiedArgs{}, deleteInactiveEvery); err != nil {
+		return Module{}, fmt.Errorf("auth: %w", err)
+	}
+	return m, nil
 }
 
 func (m Module) Register(api huma.API) {
@@ -72,6 +95,8 @@ func (m Module) Register(api huma.API) {
 	universities := &universitiesHandler{auth: m}
 	otp := &otpHandler{otp: m.otp, logins: m.logins}
 	invites := &inviteCodeHandler{auth: m}
+	providers := &providerHandler{logins: m.logins}
+	verification := &verificationHandler{usos: m.usos, otp: m.otp, logins: m.logins}
 
 	huma.Register(api, usosStartOperation, usos.start)
 	huma.Register(api, usosCallbackOperation, usos.callback)
@@ -82,6 +107,13 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, replaceUniversityOperation, universities.replaceUniversity)
 	huma.Register(api, otpRequestOperation, otp.request)
 	huma.Register(api, otpVerifyOperation, otp.verify)
+	huma.Register(api, googleLoginOperation, providers.logInWithGoogle)
+	huma.Register(api, appleLoginOperation, providers.logInWithApple)
+	huma.Register(api, appleNotificationOperation, providers.receiveAppleNotification)
+	huma.Register(api, startMyUsosVerificationOperation, verification.startMyUsosVerification)
+	huma.Register(api, verifyMyStudentEmailOperation, verification.verifyMyStudentEmail)
+	huma.Register(api, linkMyGoogleAccountOperation, verification.linkMyGoogleAccount)
+	huma.Register(api, linkMyAppleAccountOperation, verification.linkMyAppleAccount)
 	huma.Register(api, getMyInviteCodeOperation, invites.getMyInviteCode)
 	huma.Register(api, redeemInviteOperation, invites.redeemInvite)
 }

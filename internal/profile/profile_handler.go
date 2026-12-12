@@ -40,6 +40,7 @@ type Profile struct {
 	FollowingCount int64       `json:"followingCount" minimum:"0"`
 	FollowedByMe   bool        `json:"followedByMe" doc:"False on the logged-in student's own profile because students cannot follow themselves"`
 	OnboardedAt    *time.Time  `json:"onboardedAt" nullable:"true" doc:"When the student finished or skipped onboarding; null until then"`
+	Verified       bool        `json:"verified" doc:"Whether the student has verified their student status. Until then other students do not see them, and writes that reach others answer 403 not_verified."`
 	CreatedAt      time.Time   `json:"createdAt"`
 }
 

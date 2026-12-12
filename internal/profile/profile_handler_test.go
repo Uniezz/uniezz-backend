@@ -27,12 +27,12 @@ func TestGetMe(t *testing.T) {
 		}
 		slices.Sort(keys)
 
-		want := []string{"avatarUrl", "bannerUrl", "bio", "birthDate", "coins", "createdAt", "email", "firstName", "followedByMe", "followersCount", "followingCount", "gender", "id", "intent", "interests", "language", "lastName", "onboardedAt", "openTo", "privacy", "programmes", "roles", "songUrl", "universityId"}
+		want := []string{"avatarUrl", "bannerUrl", "bio", "birthDate", "coins", "createdAt", "email", "firstName", "followedByMe", "followersCount", "followingCount", "gender", "id", "intent", "interests", "language", "lastName", "onboardedAt", "openTo", "privacy", "programmes", "roles", "songUrl", "universityId", "verified"}
 
 		if !slices.Equal(keys, want) {
 			t.Errorf("expected keys %v, got %v", want, keys)
 		}
-		if body["id"] != u.id.String() || body["universityId"] != "kul" || body["firstName"] != "Jan" {
+		if body["id"] != u.id.String() || body["universityId"] != "kul" || body["firstName"] != "Jan" || body["verified"] != true {
 			t.Errorf("unexpected profile %v", body)
 		}
 		if programmes, ok := body["programmes"].([]any); !ok || len(programmes) != 0 {

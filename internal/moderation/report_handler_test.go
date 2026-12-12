@@ -189,7 +189,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		mail:       fakeMail{sent: &[]sentMail{}},
 		push:       &fakePush{},
 	}
-	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil)
+	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("auth.New failed: %v", err)
 	}

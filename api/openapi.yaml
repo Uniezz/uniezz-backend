@@ -214,6 +214,52 @@ components:
       required:
         - answer
       type: object
+    AppleLoginInputBody:
+      additionalProperties: false
+      properties:
+        authorizationCode:
+          description: Authorization code from Sign in with Apple, used to revoke the sign-in when the account is deleted
+          maxLength: 1024
+          type: string
+        firstName:
+          description: Given name, which Apple shares only on the first sign-in; up to 100 characters after cleaning
+          examples:
+            - Jan
+          maxLength: 500
+          type: string
+        idToken:
+          description: Identity token from Sign in with Apple
+          maxLength: 8192
+          minLength: 1
+          type: string
+        lastName:
+          description: Family name, which Apple shares only on the first sign-in; up to 100 characters after cleaning
+          examples:
+            - Kowalski
+          maxLength: 500
+          type: string
+        university:
+          description: University of a new account; ignored when the Apple account is already registered
+          examples:
+            - kul
+          maxLength: 32
+          minLength: 1
+          type: string
+      required:
+        - idToken
+        - university
+      type: object
+    AppleNotificationInputBody:
+      additionalProperties: false
+      properties:
+        payload:
+          description: Signed event from Apple
+          maxLength: 16384
+          minLength: 1
+          type: string
+      required:
+        - payload
+      type: object
     Attachment:
       additionalProperties: false
       properties:
@@ -1351,10 +1397,11 @@ components:
       additionalProperties: false
       properties:
         authMethod:
-          description: How students log in
+          description: How students log in; DOCUMENT universities have neither USOS nor student email, so students sign in with Google or Apple and verify with a student ID photo
           enum:
             - USOS
             - OTP
+            - DOCUMENT
           examples:
             - OTP
           type: string
@@ -2156,6 +2203,25 @@ components:
         - totalUnread
         - unreadConversations
       type: object
+    GoogleLoginInputBody:
+      additionalProperties: false
+      properties:
+        idToken:
+          description: ID token from Google Sign-In
+          maxLength: 8192
+          minLength: 1
+          type: string
+        university:
+          description: University of a new account; ignored when the Google account is already registered
+          examples:
+            - kul
+          maxLength: 32
+          minLength: 1
+          type: string
+      required:
+        - idToken
+        - university
+      type: object
     GoogleReview:
       additionalProperties: false
       properties:
@@ -2310,6 +2376,32 @@ components:
       required:
         - liked
         - likesCount
+      type: object
+    LinkMyAppleAccountInputBody:
+      additionalProperties: false
+      properties:
+        authorizationCode:
+          description: Authorization code from Sign in with Apple, used to revoke the sign-in when the account is deleted
+          maxLength: 1024
+          type: string
+        idToken:
+          description: Identity token from Sign in with Apple
+          maxLength: 8192
+          minLength: 1
+          type: string
+      required:
+        - idToken
+      type: object
+    LinkMyGoogleAccountInputBody:
+      additionalProperties: false
+      properties:
+        idToken:
+          description: ID token from Google Sign-In
+          maxLength: 8192
+          minLength: 1
+          type: string
+      required:
+        - idToken
       type: object
     LinkPreview:
       additionalProperties: false
@@ -3987,6 +4079,9 @@ components:
           examples:
             - umcs
           type: string
+        verified:
+          description: Whether the student has verified their student status. Until then other students do not see them, and writes that reach others answer 403 not_verified.
+          type: boolean
       required:
         - id
         - email
@@ -4011,6 +4106,7 @@ components:
         - followingCount
         - followedByMe
         - onboardedAt
+        - verified
         - createdAt
       type: object
     ProfilePhoto:
@@ -5120,6 +5216,35 @@ components:
         - universityId
         - programme
       type: object
+    StartMyUsosVerificationInputBody:
+      additionalProperties: false
+      properties:
+        platform:
+          description: App to send the browser back to when USOS is done
+          enum:
+            - web
+            - mobile
+          type: string
+        university:
+          description: USOS university to verify with
+          examples:
+            - umcs
+          maxLength: 32
+          minLength: 1
+          type: string
+      required:
+        - university
+        - platform
+      type: object
+    StartMyUsosVerificationOutputBody:
+      additionalProperties: false
+      properties:
+        authorizeUrl:
+          description: USOS page to open in a browser
+          type: string
+      required:
+        - authorizeUrl
+      type: object
     Student:
       additionalProperties: false
       properties:
@@ -5188,7 +5313,7 @@ components:
       additionalProperties: false
       properties:
         authMethod:
-          description: Authentication method used by the university
+          description: "Authentication method used by the university: USOS, OTP or DOCUMENT (sign in with Google or Apple, verify with a student ID photo); more may be added"
           examples:
             - USOS
           type: string
@@ -5243,10 +5368,11 @@ components:
       additionalProperties: false
       properties:
         authMethod:
-          description: How students log in
+          description: How students log in; DOCUMENT universities have neither USOS nor student email, so students sign in with Google or Apple and verify with a student ID photo
           enum:
             - USOS
             - OTP
+            - DOCUMENT
           examples:
             - OTP
           type: string
@@ -5658,6 +5784,9 @@ components:
           examples:
             - umcs
           type: string
+        verified:
+          description: Whether the student has verified their student status. Until then other students do not see them, and writes that reach others answer 403 not_verified.
+          type: boolean
       required:
         - coinsEarned
         - id
@@ -5683,6 +5812,7 @@ components:
         - followingCount
         - followedByMe
         - onboardedAt
+        - verified
         - createdAt
       type: object
     UpdateMyChatConversationInputBody:
@@ -5787,6 +5917,34 @@ components:
         - expiresAt
         - headers
       type: object
+    VerifyMyStudentEmailInputBody:
+      additionalProperties: false
+      properties:
+        code:
+          description: Code from the email
+          examples:
+            - "123456"
+          pattern: ^[0-9]{6}$
+          type: string
+        email:
+          description: University email the code was sent to with requestOtpCode
+          examples:
+            - jan.kowalski@student.kul.pl
+          maxLength: 255
+          minLength: 3
+          type: string
+        university:
+          description: OTP university to verify with
+          examples:
+            - kul
+          maxLength: 32
+          minLength: 1
+          type: string
+      required:
+        - university
+        - email
+        - code
+      type: object
     VoteChatPollInputBody:
       additionalProperties: false
       properties:
@@ -5812,6 +5970,102 @@ info:
   version: dev
 openapi: 3.1.0
 paths:
+  /auth/apple:
+    post:
+      description: "Returns a session. A new account is created unverified: it can read and manage its own profile but gets 403 not_verified on other writes until the student verifies their status. A banned student gets 403 banned."
+      operationId: logInWithApple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppleLoginInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedSession"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Gateway
+      summary: Log in with an Apple account
+      tags:
+        - auth
+  /auth/apple/notifications:
+    post:
+      description: Called by Apple, not by the apps. When a student stops using Apple sign-in or deletes their Apple account, that login is removed, and an account left without any login is deleted.
+      operationId: receiveAppleNotification
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppleNotificationInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      summary: Receive a Sign in with Apple server notification
+      tags:
+        - auth
   /auth/exchange:
     post:
       description: A banned student gets 403 banned.
@@ -5860,6 +6114,62 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       summary: Exchange a one-time login code for a session
+      tags:
+        - auth
+  /auth/google:
+    post:
+      description: "Returns a session. A new account is created unverified: it can read and manage its own profile but gets 403 not_verified on other writes until the student verifies their status. A banned student gets 403 banned."
+      operationId: logInWithGoogle
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleLoginInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedSession"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Gateway
+      summary: Log in with a Google account
       tags:
         - auth
   /auth/invites/me:
@@ -5946,6 +6256,226 @@ paths:
       security:
         - bearer: []
       summary: Apply an invitation code to the logged-in student's account
+      tags:
+        - auth
+  /auth/me/apple:
+    put:
+      description: Verified students only. An Apple account that so far logged in to a separate unverified account moves here and that account is deleted; 409 identity_taken when it belongs to a verified account. Linking it again changes nothing.
+      operationId: linkMyAppleAccount
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinkMyAppleAccountInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Gateway
+      security:
+        - bearer: []
+      summary: Let the logged-in student also log in with an Apple account
+      tags:
+        - auth
+  /auth/me/google:
+    put:
+      description: Verified students only. A Google account that so far logged in to a separate unverified account moves here and that account is deleted; 409 identity_taken when it belongs to a verified account. Linking it again changes nothing.
+      operationId: linkMyGoogleAccount
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinkMyGoogleAccountInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Gateway
+      security:
+        - bearer: []
+      summary: Let the logged-in student also log in with a Google account
+      tags:
+        - auth
+  /auth/me/otp:
+    post:
+      description: Request the code with requestOtpCode first. The account moves to that university and can also log in with the email; 409 already_registered when the email belongs to another student. Verifying an account that is already verified changes nothing.
+      operationId: verifyMyStudentEmail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyMyStudentEmailInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Verify the logged-in student with a code sent to their university email
+      tags:
+        - auth
+  /auth/me/usos:
+    post:
+      description: Returns the USOS page to open. When USOS is done the browser returns to the app with ?verified=true, or with ?error=already_registered when that USOS account belongs to another student. The account then moves to the USOS university and can also log in with USOS.
+      operationId: startMyUsosVerification
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartMyUsosVerificationInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartMyUsosVerificationOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Gateway
+      security:
+        - bearer: []
+      summary: Start verifying the logged-in student through USOS
       tags:
         - auth
   /auth/otp/request:
@@ -6046,8 +6576,16 @@ paths:
         - auth
   /auth/universities:
     get:
-      description: Lists every university the app supports, in display order, with how its students log in. The list is short by design and not paginated.
+      description: Lists every university the app supports, in display order, with how its students log in. DOCUMENT universities are left out unless includeDocument is true. The list is short by design and not paginated.
       operationId: getUniversities
+      parameters:
+        - description: Also list DOCUMENT universities, which only apps with Google and Apple sign-in support
+          explode: false
+          in: query
+          name: includeDocument
+          schema:
+            description: Also list DOCUMENT universities, which only apps with Google and Apple sign-in support
+            type: boolean
       responses:
         "200":
           content:
@@ -6241,7 +6779,7 @@ paths:
         - auth
   /auth/usos/callback:
     get:
-      description: Called by USOS, not by the apps. Redirects to the app with ?code=<login code> to pass to exchangeLoginCode, or with ?error=<code>. Answers with a JSON error only when the login state is unknown, as there is no app to return to.
+      description: Called by USOS, not by the apps. Redirects to the app with ?code=<login code> to pass to exchangeLoginCode, with ?verified=true after verifying a logged-in account, or with ?error=<code>. Answers with a JSON error only when the login state is unknown, as there is no app to return to.
       operationId: finishUsosLogin
       parameters:
         - description: Request token, set by USOS
