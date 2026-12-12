@@ -42,6 +42,7 @@ func newVerifyEnv(t *testing.T) *verifyEnv {
 	l.identities = newIdentityRepository(db)
 	l.providers = p.verifier()
 	l.accounts = accounts
+	l.usosLinks = newUsosLinkRepository(db)
 	return &verifyEnv{pool: pool, provider: p, logins: l, accounts: accounts, module: Module{tx: db, logins: l}}
 }
 
@@ -87,6 +88,21 @@ func TestLogins_Attach(t *testing.T) {
 		}
 		if u.ID != userID {
 			t.Errorf("expected the email to log in to %s, got %s", userID, u.ID)
+		}
+	})
+
+	t.Run("a USOS login brings its programmes into the profile", func(t *testing.T) {
+		e := newVerifyEnv(t)
+		profiles := &recordingProfiles{db: database.New(e.pool)}
+		e.logins.profiles = profiles
+		userID := e.googleUser(t, uuid.NewString())
+		initial := InitialProfile{Programmes: []InitialProgramme{{Programme: "Informatyka", IsPrimary: true}}}
+
+		if err := e.logins.attach(ctx, userID, Identity{UniversityID: uniUMCS, UsosUserID: testUsosUserID(), Profile: initial}, VerifiedByUsos); err != nil {
+			t.Fatalf("attach failed: %v", err)
+		}
+		if len(profiles.initialProfiles) != 1 || len(profiles.initialProfiles[0].Programmes) != 1 {
+			t.Errorf("expected the USOS programmes passed to InitProfile, got %+v", profiles.initialProfiles)
 		}
 	})
 
@@ -222,6 +238,33 @@ func TestLogins_LinkProvider(t *testing.T) {
 		}
 	})
 
+	t.Run("a double tap linking a new google account succeeds both times", func(t *testing.T) {
+		e := newVerifyEnv(t)
+		userID := verifiedUser(t, e)
+		token := e.provider.token(t, googleClaims(uuid.NewString()), "k1")
+
+		errs := make(chan error, 2)
+		for range 2 {
+			go func() {
+				errs <- e.logins.linkProvider(ctx, userID, providerSignIn{Provider: ProviderGoogle, IDToken: token})
+			}()
+		}
+		for range 2 {
+			if err := <-errs; err != nil {
+				t.Errorf("linkProvider failed: %v", err)
+			}
+		}
+	})
+
+	t.Run("a bad token is 400 invalid_token, not 401", func(t *testing.T) {
+		e := newVerifyEnv(t)
+
+		err := e.logins.linkProvider(ctx, verifiedUser(t, e), providerSignIn{Provider: ProviderGoogle, IDToken: "garbage"})
+		if status, code := errorResponses.Lookup(err); status != http.StatusBadRequest || code != "invalid_token" {
+			t.Errorf("expected 400 invalid_token, got %d %s", status, code)
+		}
+	})
+
 	t.Run("linking the same google account again changes nothing", func(t *testing.T) {
 		e := newVerifyEnv(t)
 		userID := verifiedUser(t, e)
@@ -245,9 +288,9 @@ func appleEventToken(t *testing.T, p *testProvider, eventType, subject string) s
 		Events string `json:"events"`
 	}{
 		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    appleIssuer,
-			Audience:  jwt.ClaimStrings{"com.uniezz"},
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+			Issuer:   appleIssuer,
+			Audience: jwt.ClaimStrings{"com.uniezz"},
+			IssuedAt: jwt.NewNumericDate(time.Now()),
 		},
 		Events: `{"type":"` + eventType + `","sub":"` + subject + `"}`,
 	}
@@ -365,6 +408,30 @@ func TestModule_CleanupTasks(t *testing.T) {
 		}
 	})
 
+	t.Run("the logins of an account deleted for good are forgotten too", func(t *testing.T) {
+		e := newVerifyEnv(t)
+		subject := uuid.NewString()
+		userID := e.googleUser(t, subject)
+		if _, err := e.pool.Exec(ctx, "DELETE FROM users WHERE id = $1", userID); err != nil {
+			t.Fatalf("delete user: %v", err)
+		}
+		var kept int
+		if err := e.pool.QueryRow(ctx, "SELECT COUNT(*) FROM user_identities WHERE subject = $1", subject).Scan(&kept); err != nil || kept != 1 {
+			t.Fatalf("expected the identity kept for revoking, got %d (%v)", kept, err)
+		}
+
+		if err := e.module.forgetIdentities(ctx, ForgetIdentitiesArgs{}); err != nil {
+			t.Fatalf("forgetIdentities failed: %v", err)
+		}
+		var n int
+		if err := e.pool.QueryRow(ctx, "SELECT COUNT(*) FROM user_identities WHERE subject = $1", subject).Scan(&n); err != nil {
+			t.Fatalf("count identities: %v", err)
+		}
+		if n != 0 {
+			t.Errorf("expected the identity to be gone, got %d", n)
+		}
+	})
+
 	t.Run("an unverified account unused for months is deleted, a recent one is kept", func(t *testing.T) {
 		e := newVerifyEnv(t)
 		old := e.googleUser(t, uuid.NewString())
@@ -414,14 +481,18 @@ func TestUsosVerification_EndToEnd(t *testing.T) {
 	t.Run("an unverified student verifies through USOS and moves to the USOS university", func(t *testing.T) {
 		s := newAuthTestServer(t)
 		userID := unverifiedUser(t, s)
+		bearer := sessionFor(t, s, userID)
 
-		rec := s.api.Post("/auth/me/usos", "Authorization: Bearer "+sessionFor(t, s, userID), map[string]any{"university": "umcs", "platform": "mobile"})
+		rec := s.api.Post("/auth/me/usos", "Authorization: Bearer "+bearer, map[string]any{"university": "umcs", "platform": "mobile"})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
-		params := redirectParams(t, s.callback(t), testMobileRedirectURL)
-		if params.Get("verified") != "true" {
-			t.Fatalf("expected ?verified=true, got %v", params)
+		linkCode := redirectParams(t, s.callback(t), testMobileRedirectURL).Get("linkCode")
+		if linkCode == "" {
+			t.Fatal("expected ?linkCode")
+		}
+		if rec := s.api.Post("/auth/me/usos/confirm", "Authorization: Bearer "+bearer, map[string]any{"linkCode": linkCode}); rec.Code != http.StatusNoContent {
+			t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 		}
 
 		var university string
@@ -446,14 +517,50 @@ func TestUsosVerification_EndToEnd(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
-		if got := redirectParams(t, s.callback(t), testMobileRedirectURL).Get("error"); got != "already_registered" {
-			t.Errorf("expected ?error=already_registered, got %q", got)
+		linkCode := redirectParams(t, s.callback(t), testMobileRedirectURL).Get("linkCode")
+		rec = s.api.Post("/auth/me/usos/confirm", "Authorization: Bearer "+sessionFor(t, s, userID), map[string]any{"linkCode": linkCode})
+		expectJSONError(t, rec, http.StatusConflict, "already_registered")
+	})
+
+	t.Run("a link finished for another student cannot be confirmed", func(t *testing.T) {
+		s := newAuthTestServer(t)
+		starter := unverifiedUser(t, s)
+		other := unverifiedUser(t, s)
+
+		rec := s.api.Post("/auth/me/usos", "Authorization: Bearer "+sessionFor(t, s, starter), map[string]any{"university": "umcs", "platform": "mobile"})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
+		linkCode := redirectParams(t, s.callback(t), testMobileRedirectURL).Get("linkCode")
+
+		rec = s.api.Post("/auth/me/usos/confirm", "Authorization: Bearer "+sessionFor(t, s, other), map[string]any{"linkCode": linkCode})
+		expectJSONError(t, rec, http.StatusBadRequest, "invalid_code")
+		var verified bool
+		if err := s.pool.QueryRow(context.Background(), "SELECT verified_at IS NOT NULL FROM users WHERE id = $1", other).Scan(&verified); err != nil || verified {
+			t.Errorf("expected the other student to stay unverified, got %v (%v)", verified, err)
+		}
+	})
+
+	t.Run("confirming without a session is 401", func(t *testing.T) {
+		s := newAuthTestServer(t)
+
+		expectJSONError(t, s.api.Post("/auth/me/usos/confirm", map[string]any{"linkCode": "x"}), http.StatusUnauthorized, "unauthorized")
 	})
 
 	t.Run("starting without a session is 401", func(t *testing.T) {
 		s := newAuthTestServer(t)
 
 		expectJSONError(t, s.api.Post("/auth/me/usos", map[string]any{"university": "umcs", "platform": "mobile"}), http.StatusUnauthorized, "unauthorized")
+	})
+}
+
+func TestVerifyStudentEmail(t *testing.T) {
+	t.Run("a wrong code is 400 invalid_code, so the app keeps its session", func(t *testing.T) {
+		f := newOTPLoginFixture()
+
+		err := verifyStudentEmail(context.Background(), f.login, nil, uuid.New(), uniKUL, "jan@student.kul.pl", "000000")
+		if status, code := errorResponses.Lookup(err); status != http.StatusBadRequest || code != "invalid_code" {
+			t.Errorf("expected 400 invalid_code, got %d %s", status, code)
+		}
 	})
 }

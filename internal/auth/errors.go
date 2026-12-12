@@ -38,9 +38,12 @@ var (
 
 	ErrProviderDisabled     = errors.New("sign-in provider not configured")
 	ErrInvalidProviderToken = errors.New("invalid sign-in provider token")
-	ErrAlreadyRegistered    = errors.New("university login belongs to another account")
-	ErrIdentityTaken        = errors.New("sign-in account belongs to a verified account")
-	ErrVerifiedByUniversity = errors.New("student verified through their university")
+
+	ErrWrongVerificationCode = errors.New("invalid or expired verification code")
+	ErrWrongProviderToken    = errors.New("invalid sign-in provider token for linking")
+	ErrAlreadyRegistered     = errors.New("university login belongs to another account")
+	ErrIdentityTaken         = errors.New("sign-in account belongs to a verified account")
+	ErrVerifiedByUniversity  = errors.New("student verified through their university")
 
 	errIdentityNotFound = errors.New("identity not found")
 	errIdentityRaced    = errors.New("identity created concurrently")
@@ -62,6 +65,8 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrReferralWindowClosed, Status: http.StatusForbidden, Code: "referral_window_closed"},
 	{Err: ErrEmailNotAllowed, Status: http.StatusBadRequest, Code: "email_not_allowed"},
 	{Err: ErrStateNotFound, Status: http.StatusBadRequest, Code: "login_expired"},
+	{Err: ErrWrongVerificationCode, Status: http.StatusBadRequest, Code: "invalid_code"},
+	{Err: ErrWrongProviderToken, Status: http.StatusBadRequest, Code: "invalid_token"},
 	{Err: ErrInvalidCode, Status: http.StatusUnauthorized, Code: "invalid_code"},
 	{Err: ErrInvalidTokenString, Status: http.StatusUnauthorized, Code: "unauthorized"},
 	{Err: ErrSessionNotFound, Status: http.StatusUnauthorized, Code: "unauthorized"},

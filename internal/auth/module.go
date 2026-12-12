@@ -44,6 +44,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config, sender otpSender, profiles Prof
 	logins.accounts = accounts
 	providerHTTP := &http.Client{Timeout: providerHTTPTimeout}
 	logins.identities = newIdentityRepository(db)
+	logins.usosLinks = newUsosLinkRepository(db)
 	logins.providers = newProviderVerifier(providerHTTP, cfg.GoogleClientIDs, cfg.AppleClientID)
 	if logins.apple, err = newAppleClient(providerHTTP, cfg.AppleClientID, cfg.AppleTeamID, cfg.AppleKeyID, cfg.ApplePrivateKey); err != nil {
 		return Module{}, fmt.Errorf("auth: %w", err)
@@ -111,6 +112,7 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, appleLoginOperation, providers.logInWithApple)
 	huma.Register(api, appleNotificationOperation, providers.receiveAppleNotification)
 	huma.Register(api, startMyUsosVerificationOperation, verification.startMyUsosVerification)
+	huma.Register(api, confirmMyUsosVerificationOperation, verification.confirmMyUsosVerification)
 	huma.Register(api, verifyMyStudentEmailOperation, verification.verifyMyStudentEmail)
 	huma.Register(api, linkMyGoogleAccountOperation, verification.linkMyGoogleAccount)
 	huma.Register(api, linkMyAppleAccountOperation, verification.linkMyAppleAccount)

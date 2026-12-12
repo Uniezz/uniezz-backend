@@ -1,7 +1,8 @@
 -- +goose Up
 CREATE TABLE user_identities (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    -- SET NULL keeps a deleted account's Apple token until auth.forget-identities has revoked it
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
     provider TEXT NOT NULL CHECK (provider IN ('google', 'apple')),
     subject TEXT NOT NULL CHECK (length(subject) BETWEEN 1 AND 255),
     apple_refresh_token TEXT,
@@ -25,7 +26,20 @@ CREATE INDEX idx_users_created_at_unverified ON users (created_at) WHERE verifie
 
 ALTER TABLE oauth_states ADD COLUMN link_user_id UUID REFERENCES users(id) ON DELETE CASCADE;
 
+CREATE TABLE usos_links (
+    code_hash BYTEA PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    identity JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX idx_usos_links_user_id ON usos_links (user_id);
+CREATE INDEX idx_usos_links_expires_at ON usos_links (expires_at);
+
 -- +goose Down
+DROP TABLE usos_links;
+
 ALTER TABLE oauth_states DROP COLUMN link_user_id;
 
 DROP INDEX idx_users_created_at_unverified;

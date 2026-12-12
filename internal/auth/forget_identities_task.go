@@ -17,8 +17,12 @@ type ForgetIdentitiesArgs struct{}
 
 func (ForgetIdentitiesArgs) Kind() string { return "auth.forget-identities.v1" }
 
-// forgetIdentities drops the Google and Apple logins of deleted accounts, revoking Apple's token first as Apple requires.
+// forgetIdentities drops the Google and Apple logins of deleted accounts, revoking Apple's token first as Apple requires,
+// and expired USOS verifications nobody confirmed.
 func (m Module) forgetIdentities(ctx context.Context, _ ForgetIdentitiesArgs) error {
+	if err := m.logins.usosLinks.deleteExpired(ctx); err != nil {
+		return err
+	}
 	rows, err := m.logins.identities.listForgotten(ctx, forgetIdentitiesBatch)
 	if err != nil {
 		return err

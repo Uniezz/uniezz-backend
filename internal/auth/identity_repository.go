@@ -87,8 +87,9 @@ func (r *identityRepository) delete(ctx context.Context, provider Provider, subj
 
 func (r *identityRepository) deleteForgotten(ctx context.Context, provider Provider, subject string) error {
 	const query = `
-		DELETE FROM user_identities i USING users u
-		WHERE i.user_id = u.id AND u.deleted_at IS NOT NULL AND i.provider = $1 AND i.subject = $2`
+		DELETE FROM user_identities i
+		WHERE i.provider = $1 AND i.subject = $2
+		  AND (i.user_id IS NULL OR EXISTS (SELECT 1 FROM users u WHERE u.id = i.user_id AND u.deleted_at IS NOT NULL))`
 	if _, err := r.db.Conn(ctx).Exec(ctx, query, provider, subject); err != nil {
 		return fmt.Errorf("delete forgotten identity: %w", err)
 	}
@@ -110,8 +111,8 @@ func (r *identityRepository) listForgotten(ctx context.Context, limit int) ([]fo
 	const query = `
 		SELECT i.id, i.apple_refresh_token
 		FROM user_identities i
-		JOIN users u ON u.id = i.user_id
-		WHERE u.deleted_at IS NOT NULL
+		LEFT JOIN users u ON u.id = i.user_id
+		WHERE i.user_id IS NULL OR u.deleted_at IS NOT NULL
 		ORDER BY i.id
 		LIMIT $1`
 	rows, err := r.db.Conn(ctx).Query(ctx, query, limit)

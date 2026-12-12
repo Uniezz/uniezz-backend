@@ -25,6 +25,7 @@ type logins struct {
 	providers    *providerVerifier
 	apple        *appleClient
 	accounts     AccountDeleter
+	usosLinks    *usosLinkRepository
 }
 
 type ProfileInitializer interface {

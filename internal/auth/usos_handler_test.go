@@ -62,6 +62,7 @@ func newAuthTestServer(t *testing.T) *authTestServer {
 
 	sessions := NewSessionRepository(database.New(pool))
 	logins := newLogins(database.New(pool), NewUserRepository(database.New(pool)), sessions, newLoginCodeRepository(database.New(pool)), newUniversityRepository(database.New(pool)), time.Hour)
+	logins.usosLinks = newUsosLinkRepository(database.New(pool))
 
 	m := Module{
 		usos:              newUsosLogin(map[UniversityID]usosClient{uniUMCS: client}, newUsosStateRepository(database.New(pool)), newUniversityRepository(database.New(pool))),

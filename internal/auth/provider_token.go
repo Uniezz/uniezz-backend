@@ -75,7 +75,7 @@ func (v *providerVerifier) enabled(p Provider) bool {
 
 func (v *providerVerifier) verify(ctx context.Context, p Provider, raw string) (providerAccount, error) {
 	var claims providerClaims
-	if err := v.parse(ctx, p, raw, &claims); err != nil {
+	if err := v.parse(ctx, p, raw, &claims, true); err != nil {
 		return providerAccount{}, err
 	}
 	if claims.Subject == "" {
@@ -95,7 +95,8 @@ func (v *providerVerifier) verifyAppleEvent(ctx context.Context, raw string) (ap
 		jwt.RegisteredClaims
 		Events string `json:"events"`
 	}
-	if err := v.parse(ctx, ProviderApple, raw, &claims); err != nil {
+	// Apple's notifications carry iat but no exp; replaying one is harmless, as removing a login twice changes nothing
+	if err := v.parse(ctx, ProviderApple, raw, &claims, false); err != nil {
 		return appleEvent{}, err
 	}
 	var ev appleEvent
@@ -105,14 +106,18 @@ func (v *providerVerifier) verifyAppleEvent(ctx context.Context, raw string) (ap
 	return ev, nil
 }
 
-func (v *providerVerifier) parse(ctx context.Context, p Provider, raw string, claims jwt.Claims) error {
+func (v *providerVerifier) parse(ctx context.Context, p Provider, raw string, claims jwt.Claims, requireExpiry bool) error {
 	if !v.enabled(p) {
 		return ErrProviderDisabled
+	}
+	opts := []jwt.ParserOption{jwt.WithValidMethods([]string{"RS256"}), jwt.WithIssuedAt(), jwt.WithLeeway(time.Minute)}
+	if requireExpiry {
+		opts = append(opts, jwt.WithExpirationRequired())
 	}
 	_, err := jwt.ParseWithClaims(raw, claims, func(t *jwt.Token) (any, error) {
 		kid, _ := t.Header["kid"].(string)
 		return v.keys[p].key(ctx, kid)
-	}, jwt.WithValidMethods([]string{"RS256"}), jwt.WithExpirationRequired(), jwt.WithLeeway(time.Minute))
+	}, opts...)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidProviderToken, err)
 	}

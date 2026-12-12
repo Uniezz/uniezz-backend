@@ -121,6 +121,7 @@ func TestModules_OnlyListedRoutesSkipTheSession(t *testing.T) {
 var unverifiedOperations = map[string]bool{
 	"POST /auth/me/otp":               true,
 	"POST /auth/me/usos":              true,
+	"POST /auth/me/usos/confirm":      true,
 	"DELETE /connections/blocks/{id}": true,
 	"DELETE /feed/posts/{id}/save":    true,
 	"DELETE /profile/avatar":          true,

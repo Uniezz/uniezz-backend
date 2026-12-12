@@ -686,6 +686,17 @@ components:
         - createdAt
         - editedAt
       type: object
+    ConfirmMyUsosVerificationInputBody:
+      additionalProperties: false
+      properties:
+        linkCode:
+          description: linkCode the browser brought back to the app after USOS
+          maxLength: 128
+          minLength: 1
+          type: string
+      required:
+        - linkCode
+      type: object
     Connection:
       additionalProperties: false
       properties:
@@ -6578,7 +6589,7 @@ paths:
         - auth
   /auth/me/usos:
     post:
-      description: Returns the USOS page to open. When USOS is done the browser returns to the app with ?verified=true, or with ?error=already_registered when that USOS account belongs to another student. The account then moves to the USOS university and can also log in with USOS.
+      description: Returns the USOS page to open. When USOS is done the browser returns to the app with ?linkCode=<code>, which the app passes to confirmMyUsosVerification, or with ?error=<code>.
       operationId: startMyUsosVerification
       requestBody:
         content:
@@ -6626,6 +6637,54 @@ paths:
       security:
         - bearer: []
       summary: Start verifying the logged-in student through USOS
+      tags:
+        - auth
+  /auth/me/usos/confirm:
+    post:
+      description: Pass the linkCode from the redirect within 10 minutes, from the account that started the verification; 400 invalid_code otherwise. The account moves to the USOS university and can also log in with USOS; 409 already_registered when that USOS account belongs to another student.
+      operationId: confirmMyUsosVerification
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmMyUsosVerificationInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Finish verifying the logged-in student through USOS
       tags:
         - auth
   /auth/otp/request:
@@ -6929,7 +6988,7 @@ paths:
         - auth
   /auth/usos/callback:
     get:
-      description: Called by USOS, not by the apps. Redirects to the app with ?code=<login code> to pass to exchangeLoginCode, with ?verified=true after verifying a logged-in account, or with ?error=<code>. Answers with a JSON error only when the login state is unknown, as there is no app to return to.
+      description: Called by USOS, not by the apps. Redirects to the app with ?code=<login code> to pass to exchangeLoginCode, with ?linkCode=<code> to pass to confirmMyUsosVerification, or with ?error=<code>. Answers with a JSON error only when the login state is unknown, as there is no app to return to.
       operationId: finishUsosLogin
       parameters:
         - description: Request token, set by USOS

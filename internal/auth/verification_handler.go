@@ -32,7 +32,7 @@ var startMyUsosVerificationOperation = Authenticated(AllowUnverified(huma.Operat
 	Method:      http.MethodPost,
 	Path:        "/auth/me/usos",
 	Summary:     "Start verifying the logged-in student through USOS",
-	Description: "Returns the USOS page to open. When USOS is done the browser returns to the app with ?verified=true, or with ?error=already_registered when that USOS account belongs to another student. The account then moves to the USOS university and can also log in with USOS.",
+	Description: "Returns the USOS page to open. When USOS is done the browser returns to the app with ?linkCode=<code>, which the app passes to confirmMyUsosVerification, or with ?error=<code>.",
 	Tags:        []string{"auth"},
 	Errors:      []int{http.StatusBadRequest, http.StatusBadGateway},
 }))
@@ -77,11 +77,36 @@ func (h *verificationHandler) verifyMyStudentEmail(ctx context.Context, in *veri
 		return nil, httpapi.Unauthorized()
 	}
 
-	id, err := h.otp.verify(ctx, in.Body.University, in.Body.Email, in.Body.Code)
-	if err != nil {
+	if err := verifyStudentEmail(ctx, h.otp, h.logins, userID, in.Body.University, in.Body.Email, in.Body.Code); err != nil {
 		return nil, errorResponses.Error(err)
 	}
-	if err := h.logins.attach(ctx, userID, id, VerifiedByEmail); err != nil {
+	return nil, nil
+}
+
+type confirmMyUsosVerificationInput struct {
+	Body struct {
+		LinkCode string `json:"linkCode" minLength:"1" maxLength:"128" doc:"linkCode the browser brought back to the app after USOS"`
+	}
+}
+
+var confirmMyUsosVerificationOperation = Authenticated(AllowUnverified(huma.Operation{
+	OperationID:   "confirmMyUsosVerification",
+	Method:        http.MethodPost,
+	Path:          "/auth/me/usos/confirm",
+	Summary:       "Finish verifying the logged-in student through USOS",
+	Description:   "Pass the linkCode from the redirect within 10 minutes, from the account that started the verification; 400 invalid_code otherwise. The account moves to the USOS university and can also log in with USOS; 409 already_registered when that USOS account belongs to another student.",
+	Tags:          []string{"auth"},
+	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusBadRequest, http.StatusConflict},
+}))
+
+func (h *verificationHandler) confirmMyUsosVerification(ctx context.Context, in *confirmMyUsosVerificationInput) (*struct{}, error) {
+	userID, ok := UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	if err := h.logins.confirmUsosLink(ctx, userID, in.Body.LinkCode); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil

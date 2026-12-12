@@ -39,14 +39,7 @@ func (l *logins) signInWithProvider(ctx context.Context, in providerSignIn) (uui
 	}
 	acc.FirstName, acc.LastName = cleanProviderName(acc.FirstName), cleanProviderName(acc.LastName)
 
-	var refreshToken *string
-	if in.Provider == ProviderApple && in.AuthorizationCode != "" && l.apple != nil {
-		token, err := l.apple.exchange(ctx, in.AuthorizationCode)
-		if err != nil {
-			return uuid.Nil, err
-		}
-		refreshToken = &token
-	}
+	refreshToken := l.appleRefreshToken(ctx, in)
 
 	var userID uuid.UUID
 	for range 2 {

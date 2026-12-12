@@ -123,6 +123,18 @@ func TestVerification(t *testing.T) {
 		expectError(t, rec, http.StatusConflict, "verification_pending")
 	})
 
+	t.Run("a photo sent while a request is pending is deleted", func(t *testing.T) {
+		e := newTestEnv(t)
+		u := e.unverifiedUser(t)
+		e.requestVerification(t, u)
+		photo := e.studentIDPhoto(t, u)
+
+		expectError(t, e.api.Post("/moderation/verifications", u.bearer, map[string]any{"mediaId": photo}), http.StatusConflict, "verification_pending")
+		if !e.media.deleted[photo] {
+			t.Error("expected the rejected photo to be deleted")
+		}
+	})
+
 	t.Run("a verified student cannot send a request", func(t *testing.T) {
 		e := newTestEnv(t)
 		u := e.user(t)

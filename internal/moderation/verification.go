@@ -110,6 +110,12 @@ func (m Module) requestVerification(ctx context.Context, userID, mediaID uuid.UU
 		return m.runner.Enqueue(ctx, AnnounceVerificationArgs{})
 	})
 	if err != nil {
+		// a claimed photo no request points at would never be cleaned up
+		if markErr := m.media.MarkDeleting(ctx, mediaID); markErr == nil {
+			m.deletePhoto(ctx, &mediaID)
+		} else {
+			slog.WarnContext(ctx, "discard student id photo", slog.String("media_id", mediaID.String()), slog.Any("error", markErr))
+		}
 		return nil, err
 	}
 	out := VerificationRequest(row)
