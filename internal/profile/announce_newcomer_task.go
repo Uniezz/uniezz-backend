@@ -60,7 +60,7 @@ func (m Module) announceVerified(ctx context.Context, args AnnounceVerifiedArgs)
 	if err != nil {
 		return err
 	}
-	return m.newcomers.Send(ctx, fmt.Sprintf("✅ Verified: %s · %s · %s", studentName(n.FirstName, n.LastName), strings.ToUpper(n.UniversityID), verifiedByText(n.VerifiedBy)))
+	return m.newcomers.Send(ctx, fmt.Sprintf("✅ Verified: %s · %s · %s · #%d", studentName(n.FirstName, n.LastName), strings.ToUpper(n.UniversityID), verifiedByText(n.VerifiedBy), n.Number))
 }
 
 func studentName(first, last *string) string {

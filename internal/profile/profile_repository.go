@@ -139,9 +139,12 @@ func (r *profileRepository) markOnboarded(ctx context.Context, userID uuid.UUID)
 func (r *profileRepository) getNewcomer(ctx context.Context, userID uuid.UUID) (*newcomerRow, error) {
 	const query = `
 		SELECT u.first_name, u.last_name, u.university_id, u.verified_by,
+			-- verified and unverified students are numbered apart; a student counts from when they were both
+			-- onboarded and verified, and GREATEST skips the NULL verified_at of the unverified
 			(SELECT COUNT(*) FROM users o
 			 WHERE o.onboarded_at IS NOT NULL AND o.deleted_at IS NULL AND o.banned_at IS NULL
-			   AND (o.onboarded_at, o.id) <= (u.onboarded_at, u.id))
+			   AND (o.verified_at IS NULL) = (u.verified_at IS NULL)
+			   AND (GREATEST(o.onboarded_at, o.verified_at), o.id) <= (GREATEST(u.onboarded_at, u.verified_at), u.id))
 		FROM users u
 		WHERE u.id = $1 AND u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL AND u.banned_at IS NULL`
 	var n newcomerRow
