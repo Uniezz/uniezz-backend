@@ -90,7 +90,7 @@ type createProgrammeOutput struct {
 	Body Programme
 }
 
-var createProgrammeOperation = auth.Authenticated(huma.Operation{
+var createProgrammeOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "createMyProgramme",
 	Method:        http.MethodPost,
 	Path:          "/profile/programmes",
@@ -99,7 +99,7 @@ var createProgrammeOperation = auth.Authenticated(huma.Operation{
 	Tags:          []string{"profile"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest},
-})
+}))
 
 func (h *programmeHandler) createProgramme(ctx context.Context, in *createProgrammeInput) (*createProgrammeOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -127,7 +127,7 @@ type replaceProgrammeOutput struct {
 	Body Programme
 }
 
-var replaceProgrammeOperation = auth.Authenticated(huma.Operation{
+var replaceProgrammeOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID: "replaceMyProgramme",
 	Method:      http.MethodPut,
 	Path:        "/profile/programmes/{id}",
@@ -135,7 +135,7 @@ var replaceProgrammeOperation = auth.Authenticated(huma.Operation{
 	Description: "Overwrites every field; omitted optional fields become null. The programme must be one of the student's university in listProgrammes.",
 	Tags:        []string{"profile"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
-})
+}))
 
 func (h *programmeHandler) replaceProgramme(ctx context.Context, in *replaceProgrammeInput) (*replaceProgrammeOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -158,7 +158,7 @@ type deleteProgrammeInput struct {
 	ID uuid.UUID `path:"id" format:"uuid"`
 }
 
-var deleteProgrammeOperation = auth.Authenticated(huma.Operation{
+var deleteProgrammeOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "deleteMyProgramme",
 	Method:        http.MethodDelete,
 	Path:          "/profile/programmes/{id}",
@@ -167,7 +167,7 @@ var deleteProgrammeOperation = auth.Authenticated(huma.Operation{
 	Tags:          []string{"profile"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusNotFound},
-})
+}))
 
 func (h *programmeHandler) deleteProgramme(ctx context.Context, in *deleteProgrammeInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)

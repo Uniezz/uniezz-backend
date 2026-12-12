@@ -38,11 +38,12 @@ func TestCountProfiles(t *testing.T) {
 				return err
 			}
 			_, err = e.module.profiles.db.Conn(ctx).Exec(ctx, `
-				INSERT INTO users (university_id, email, onboarded_at, deleted_at, banned_at)
-				VALUES ('kul', $1, NOW(), NULL, NULL),
-				       ('kul', $2, NULL, NULL, NULL),
-				       ('kul', $3, NOW(), NOW(), NULL),
-				       ('kul', $4, NOW(), NULL, NOW())`,
+				INSERT INTO users (university_id, email, onboarded_at, deleted_at, banned_at, verified_at, verified_by)
+				VALUES ('kul', $1, NOW(), NULL, NULL, NOW(), 'email'),
+				       ('kul', $2, NULL, NULL, NULL, NOW(), 'email'),
+				       ('kul', $3, NOW(), NOW(), NULL, NOW(), 'email'),
+				       ('kul', $4, NOW(), NULL, NOW(), NOW(), 'email'),
+				       ('kul', NULL, NOW(), NULL, NULL, NULL, NULL)`,
 				"count-"+uuid.NewString()+"@student.kul.pl", "count-"+uuid.NewString()+"@student.kul.pl",
 				"count-"+uuid.NewString()+"@student.kul.pl", "count-"+uuid.NewString()+"@student.kul.pl")
 			if err != nil {

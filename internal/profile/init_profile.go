@@ -10,7 +10,18 @@ import (
 
 var _ auth.ProfileInitializer = Module{}
 
+// InitProfile runs when an account becomes a verified student: on a university sign-up, or later when a
+// Google or Apple account verifies.
 func (m Module) InitProfile(ctx context.Context, userID uuid.UUID, initial auth.InitialProfile) error {
+	onboarded, err := m.profiles.isOnboarded(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if onboarded {
+		if err := m.jobs.Enqueue(ctx, AnnounceVerifiedArgs{UserID: userID}); err != nil {
+			return err
+		}
+	}
 	if _, err := m.rewards.Grant(ctx, userID, rewards.ReasonWelcome, nil, nil); err != nil {
 		return err
 	}

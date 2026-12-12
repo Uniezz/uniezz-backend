@@ -49,6 +49,12 @@ type Config struct {
 
 	ApifyToken string
 
+	GoogleClientIDs []string
+	AppleClientID   string
+	AppleTeamID     string
+	AppleKeyID      string
+	ApplePrivateKey string
+
 	S3Region          string
 	S3Bucket          string
 	S3AccessKeyID     string
@@ -97,6 +103,10 @@ func Load() (*Config, error) {
 		TelegramBotToken:   os.Getenv("TELEGRAM_BOT_TOKEN"),
 		TelegramChatID:     os.Getenv("TELEGRAM_CHAT_ID"),
 		ApifyToken:         os.Getenv("APIFY_TOKEN"),
+		AppleClientID:      os.Getenv("APPLE_CLIENT_ID"),
+		AppleTeamID:        os.Getenv("APPLE_TEAM_ID"),
+		AppleKeyID:         os.Getenv("APPLE_KEY_ID"),
+		ApplePrivateKey:    os.Getenv("APPLE_PRIVATE_KEY"),
 		S3Region:           getEnv("S3_REGION", "us-east-1"),
 		S3Bucket:           getEnv("S3_BUCKET", "uniezz-media"),
 		S3AccessKeyID:      os.Getenv("S3_ACCESS_KEY_ID"),
@@ -153,6 +163,7 @@ func Load() (*Config, error) {
 
 	cfg.OTPTestEmails = splitEmails(os.Getenv("OTP_TEST_EMAILS"))
 	cfg.FAQPublisherEmails = splitEmails(os.Getenv("FAQ_PUBLISHER_EMAILS"))
+	cfg.GoogleClientIDs = splitOrigins(os.Getenv("GOOGLE_CLIENT_IDS"))
 	if cfg.Env == "production" && len(cfg.OTPTestEmails) > 0 {
 		return nil, fmt.Errorf("OTP_TEST_EMAILS must not be set in production")
 	}

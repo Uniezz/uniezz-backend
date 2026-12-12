@@ -42,7 +42,7 @@ func setupTestDB(t *testing.T) *pgxpool.Pool {
 func newUser(t *testing.T, pool *pgxpool.Pool) uuid.UUID {
 	t.Helper()
 	var id uuid.UUID
-	err := pool.QueryRow(context.Background(), `INSERT INTO users (university_id, email) VALUES ('umcs', $1) RETURNING id`,
+	err := pool.QueryRow(context.Background(), `INSERT INTO users (university_id, email, verified_at, verified_by) VALUES ('umcs', $1, NOW(), 'email') RETURNING id`,
 		"rewards-"+uuid.NewString()+"@example.test").Scan(&id)
 	if err != nil {
 		t.Fatalf("create user: %v", err)
@@ -70,7 +70,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		t.Fatalf("New failed: %v", err)
 	}
 
-	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil)
+	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("auth.New failed: %v", err)
 	}

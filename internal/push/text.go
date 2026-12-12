@@ -16,6 +16,24 @@ const (
 var tokenPattern = regexp.MustCompile(`^Expo(nent)?PushToken\[[A-Za-z0-9_-]{1,190}\]$`)
 
 var phrases = map[Event]map[string]string{
+	EventVerificationApproved: {
+		"pl": "Twój status studenta jest potwierdzony. Możesz już publikować i pisać do innych.",
+		"en": "Your student status is verified. You can now post and message others.",
+		"uk": "Ваш статус студента підтверджено. Тепер ви можете публікувати та писати іншим.",
+		"ru": "Ваш статус студента подтверждён. Теперь вы можете публиковать и писать другим.",
+		"be": "Ваш статус студэнта пацверджаны. Цяпер вы можаце публікаваць і пісаць іншым.",
+		"de": "Dein Studierendenstatus ist bestätigt. Du kannst jetzt posten und anderen schreiben.",
+		"es": "Tu condición de estudiante está verificada. Ya puedes publicar y escribir a otros.",
+	},
+	EventVerificationDeclined: {
+		"pl": "Nie udało się potwierdzić Twojego statusu studenta. Sprawdź powód w aplikacji i spróbuj ponownie.",
+		"en": "We could not verify your student status. See why in the app and try again.",
+		"uk": "Не вдалося підтвердити ваш статус студента. Перегляньте причину в застосунку та спробуйте ще раз.",
+		"ru": "Не удалось подтвердить ваш статус студента. Посмотрите причину в приложении и попробуйте снова.",
+		"be": "Не ўдалося пацвердзіць ваш статус студэнта. Паглядзіце прычыну ў праграме і паспрабуйце зноў.",
+		"de": "Wir konnten deinen Studierendenstatus nicht bestätigen. Sieh dir den Grund in der App an und versuche es erneut.",
+		"es": "No pudimos verificar tu condición de estudiante. Consulta el motivo en la app e inténtalo de nuevo.",
+	},
 	EventModeration: {
 		"pl": "Moderacja podjęła decyzję dotyczącą Twojego konta. Szczegóły są w e-mailu.",
 		"en": "A moderation decision was taken about your account. Check your email for details.",

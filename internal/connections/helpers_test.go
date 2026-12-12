@@ -123,7 +123,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	}
 	profiles.SetConnectionsService(module)
 
-	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil)
+	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("auth.New failed: %v", err)
 	}
@@ -150,8 +150,8 @@ func (e *testEnv) user(t *testing.T) testUser {
 
 	var id uuid.UUID
 	err := e.pool.QueryRow(ctx, `
-		INSERT INTO users (university_id, email, first_name, last_name, gender, bio, interests)
-		VALUES ('umcs', $1, 'Jan', 'Kowalski', 'female', 'Bio', ARRAY[$2]) RETURNING id`,
+		INSERT INTO users (university_id, email, first_name, last_name, gender, bio, interests, verified_at, verified_by)
+		VALUES ('umcs', $1, 'Jan', 'Kowalski', 'female', 'Bio', ARRAY[$2], NOW(), 'email') RETURNING id`,
 		"connections-"+uuid.NewString()+"@example.test", e.tag).Scan(&id)
 	if err != nil {
 		t.Fatalf("create user: %v", err)

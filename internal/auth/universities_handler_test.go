@@ -18,6 +18,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/config"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/jobs"
 )
 
 type universitiesEnv struct {
@@ -29,7 +30,7 @@ type universitiesEnv struct {
 func newUniversitiesEnv(t *testing.T) *universitiesEnv {
 	t.Helper()
 	pool := setupTestDB(t)
-	m, err := New(pool, &config.Config{}, nil, nil, nil)
+	m, err := New(pool, &config.Config{}, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

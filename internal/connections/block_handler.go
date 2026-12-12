@@ -18,7 +18,7 @@ type blockStudentInput struct {
 	ID uuid.UUID `path:"id" format:"uuid" doc:"The blocked student's profile id"`
 }
 
-var blockStudentOperation = auth.Authenticated(huma.Operation{
+var blockStudentOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "blockStudent",
 	Method:        http.MethodPut,
 	Path:          "/connections/blocks/{id}",
@@ -27,7 +27,7 @@ var blockStudentOperation = auth.Authenticated(huma.Operation{
 	Tags:          []string{"connections"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest, http.StatusNotFound},
-})
+}))
 
 func (h *blockHandler) blockStudent(ctx context.Context, in *blockStudentInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -45,7 +45,7 @@ type unblockStudentInput struct {
 	ID uuid.UUID `path:"id" format:"uuid" doc:"The blocked student's profile id"`
 }
 
-var unblockStudentOperation = auth.Authenticated(huma.Operation{
+var unblockStudentOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "unblockStudent",
 	Method:        http.MethodDelete,
 	Path:          "/connections/blocks/{id}",
@@ -53,7 +53,7 @@ var unblockStudentOperation = auth.Authenticated(huma.Operation{
 	Description:   "Succeeds when there is no such block.",
 	Tags:          []string{"connections"},
 	DefaultStatus: http.StatusNoContent,
-})
+}))
 
 func (h *blockHandler) unblockStudent(ctx context.Context, in *unblockStudentInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)

@@ -23,6 +23,10 @@ const (
 	ActionRevokeModerator       ActionType = "revoke_moderator"
 	ActionBan                   ActionType = "ban"
 	ActionUnban                 ActionType = "unban"
+
+	ActionApproveVerification ActionType = "approve_verification"
+	ActionDeclineVerification ActionType = "decline_verification"
+	ActionRevokeVerification  ActionType = "revoke_verification"
 )
 
 type actionQuery struct {

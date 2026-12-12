@@ -57,7 +57,7 @@ components:
           format: uuid
           type: string
         type:
-          description: Reports are the target of review_report and dismiss_report, students of grant_moderator, revoke_moderator, ban and unban, and the named content of the remove actions
+          description: Reports are the target of review_report and dismiss_report, students of grant_moderator, revoke_moderator, ban, unban and the verification actions, and the named content of the remove actions
           type: string
           x-extensible-enum:
             - review_report
@@ -74,6 +74,9 @@ components:
             - revoke_moderator
             - ban
             - unban
+            - approve_verification
+            - decline_verification
+            - revoke_verification
       required:
         - id
         - actorId
@@ -213,6 +216,52 @@ components:
           type: string
       required:
         - answer
+      type: object
+    AppleLoginInputBody:
+      additionalProperties: false
+      properties:
+        authorizationCode:
+          description: Authorization code from Sign in with Apple, used to revoke the sign-in when the account is deleted
+          maxLength: 1024
+          type: string
+        firstName:
+          description: Given name, which Apple shares only on the first sign-in; up to 100 characters after cleaning
+          examples:
+            - Jan
+          maxLength: 500
+          type: string
+        idToken:
+          description: Identity token from Sign in with Apple
+          maxLength: 8192
+          minLength: 1
+          type: string
+        lastName:
+          description: Family name, which Apple shares only on the first sign-in; up to 100 characters after cleaning
+          examples:
+            - Kowalski
+          maxLength: 500
+          type: string
+        university:
+          description: University of a new account; ignored when the Apple account is already registered
+          examples:
+            - kul
+          maxLength: 32
+          minLength: 1
+          type: string
+      required:
+        - idToken
+        - university
+      type: object
+    AppleNotificationInputBody:
+      additionalProperties: false
+      properties:
+        payload:
+          description: Signed event from Apple
+          maxLength: 16384
+          minLength: 1
+          type: string
+      required:
+        - payload
       type: object
     Attachment:
       additionalProperties: false
@@ -636,6 +685,17 @@ components:
         - likedByMe
         - createdAt
         - editedAt
+      type: object
+    ConfirmMyUsosVerificationInputBody:
+      additionalProperties: false
+      properties:
+        linkCode:
+          description: linkCode the browser brought back to the app after USOS
+          maxLength: 128
+          minLength: 1
+          type: string
+      required:
+        - linkCode
       type: object
     Connection:
       additionalProperties: false
@@ -1351,10 +1411,11 @@ components:
       additionalProperties: false
       properties:
         authMethod:
-          description: How students log in
+          description: How students log in; DOCUMENT universities have neither USOS nor student email, so students sign in with Google or Apple and verify with a student ID photo
           enum:
             - USOS
             - OTP
+            - DOCUMENT
           examples:
             - OTP
           type: string
@@ -1438,7 +1499,7 @@ components:
           maxLength: 1000
           type: string
         kind:
-          description: What the file will be used for; group_avatar is a group conversation's photo
+          description: What the file will be used for; group_avatar is a group conversation's photo, student_id a private photo of a student ID for verification, deleted once a moderator decides
           enum:
             - avatar
             - banner
@@ -1447,6 +1508,7 @@ components:
             - exam
             - dorm
             - group_avatar
+            - student_id
           type: string
         size:
           description: Exact file size in bytes; 5 MiB max for avatars and group photos, 10 MiB for banners, feed, dorm, chat and exam images, 20 MiB for exam PDFs and chat files
@@ -1492,6 +1554,32 @@ components:
         - reward
         - completed
         - resetsAt
+      type: object
+    DecideVerificationInputBody:
+      additionalProperties: false
+      properties:
+        note:
+          description: Shown to the student; up to 500 characters after cleaning
+          examples:
+            - The photo is blurry, please retake it in daylight.
+          maxLength: 2000
+          type: string
+        reason:
+          description: Required when declining
+          enum:
+            - unreadable
+            - not_student_id
+            - expired_document
+            - name_mismatch
+            - other
+          type: string
+        status:
+          enum:
+            - approved
+            - declined
+          type: string
+      required:
+        - status
       type: object
     DiscoverOutputBody:
       additionalProperties: false
@@ -2156,6 +2244,25 @@ components:
         - totalUnread
         - unreadConversations
       type: object
+    GoogleLoginInputBody:
+      additionalProperties: false
+      properties:
+        idToken:
+          description: ID token from Google Sign-In
+          maxLength: 8192
+          minLength: 1
+          type: string
+        university:
+          description: University of a new account; ignored when the Google account is already registered
+          examples:
+            - kul
+          maxLength: 32
+          minLength: 1
+          type: string
+      required:
+        - idToken
+        - university
+      type: object
     GoogleReview:
       additionalProperties: false
       properties:
@@ -2310,6 +2417,32 @@ components:
       required:
         - liked
         - likesCount
+      type: object
+    LinkMyAppleAccountInputBody:
+      additionalProperties: false
+      properties:
+        authorizationCode:
+          description: Authorization code from Sign in with Apple, used to revoke the sign-in when the account is deleted
+          maxLength: 1024
+          type: string
+        idToken:
+          description: Identity token from Sign in with Apple
+          maxLength: 8192
+          minLength: 1
+          type: string
+      required:
+        - idToken
+      type: object
+    LinkMyGoogleAccountInputBody:
+      additionalProperties: false
+      properties:
+        idToken:
+          description: ID token from Google Sign-In
+          maxLength: 8192
+          minLength: 1
+          type: string
+      required:
+        - idToken
       type: object
     LinkPreview:
       additionalProperties: false
@@ -2967,6 +3100,24 @@ components:
             - "null"
         nextCursor:
           description: Pass as cursor to get the next page; null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
+    ListVerificationsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/QueuedVerification"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Cursor of the next page; null on the last page
           type:
             - string
             - "null"
@@ -3987,6 +4138,9 @@ components:
           examples:
             - umcs
           type: string
+        verified:
+          description: Whether the student has verified their student status. Until then other students do not see them, and writes that reach others answer 403 not_verified.
+          type: boolean
       required:
         - id
         - email
@@ -4011,6 +4165,7 @@ components:
         - followingCount
         - followedByMe
         - onboardedAt
+        - verified
         - createdAt
       type: object
     ProfilePhoto:
@@ -4484,6 +4639,50 @@ components:
         - status
         - createdAt
       type: object
+    QueuedVerification:
+      additionalProperties: false
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        firstName:
+          description: Null when the student has not entered it
+          examples:
+            - Jan
+          type:
+            - string
+            - "null"
+        id:
+          format: uuid
+          type: string
+        lastName:
+          description: Null when the student has not entered it
+          examples:
+            - Kowalski
+          type:
+            - string
+            - "null"
+        photoUrl:
+          description: Link to the student ID photo, valid for 10 minutes; null when the photo is gone
+          type:
+            - string
+            - "null"
+        universityId:
+          examples:
+            - kul
+          type: string
+        userId:
+          format: uuid
+          type: string
+      required:
+        - id
+        - userId
+        - firstName
+        - lastName
+        - universityId
+        - photoUrl
+        - createdAt
+      type: object
     RateCourseInputBody:
       additionalProperties: false
       properties:
@@ -4744,6 +4943,16 @@ components:
         - details
         - status
         - createdAt
+      type: object
+    RequestMyVerificationInputBody:
+      additionalProperties: false
+      properties:
+        mediaId:
+          description: Uploaded media of kind student_id
+          format: uuid
+          type: string
+      required:
+        - mediaId
       type: object
     ReviewDormInputBody:
       additionalProperties: false
@@ -5120,6 +5329,35 @@ components:
         - universityId
         - programme
       type: object
+    StartMyUsosVerificationInputBody:
+      additionalProperties: false
+      properties:
+        platform:
+          description: App to send the browser back to when USOS is done
+          enum:
+            - web
+            - mobile
+          type: string
+        university:
+          description: USOS university to verify with
+          examples:
+            - umcs
+          maxLength: 32
+          minLength: 1
+          type: string
+      required:
+        - university
+        - platform
+      type: object
+    StartMyUsosVerificationOutputBody:
+      additionalProperties: false
+      properties:
+        authorizeUrl:
+          description: USOS page to open in a browser
+          type: string
+      required:
+        - authorizeUrl
+      type: object
     Student:
       additionalProperties: false
       properties:
@@ -5188,7 +5426,7 @@ components:
       additionalProperties: false
       properties:
         authMethod:
-          description: Authentication method used by the university
+          description: "Authentication method used by the university: USOS, OTP or DOCUMENT (sign in with Google or Apple, verify with a student ID photo); more may be added"
           examples:
             - USOS
           type: string
@@ -5243,10 +5481,11 @@ components:
       additionalProperties: false
       properties:
         authMethod:
-          description: How students log in
+          description: How students log in; DOCUMENT universities have neither USOS nor student email, so students sign in with Google or Apple and verify with a student ID photo
           enum:
             - USOS
             - OTP
+            - DOCUMENT
           examples:
             - OTP
           type: string
@@ -5658,6 +5897,9 @@ components:
           examples:
             - umcs
           type: string
+        verified:
+          description: Whether the student has verified their student status. Until then other students do not see them, and writes that reach others answer 403 not_verified.
+          type: boolean
       required:
         - coinsEarned
         - id
@@ -5683,6 +5925,7 @@ components:
         - followingCount
         - followedByMe
         - onboardedAt
+        - verified
         - createdAt
       type: object
     UpdateMyChatConversationInputBody:
@@ -5787,6 +6030,82 @@ components:
         - expiresAt
         - headers
       type: object
+    VerificationRequest:
+      additionalProperties: false
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        decidedAt:
+          description: When the request was decided; null while pending
+          format: date-time
+          type:
+            - string
+            - "null"
+        id:
+          format: uuid
+          type: string
+        note:
+          description: The moderator's explanation; null when they gave none
+          examples:
+            - The photo is blurry, please retake it in daylight.
+          type:
+            - string
+            - "null"
+        reason:
+          description: Why the request was declined; null unless declined. not_reviewed means no moderator decided within 14 days.
+          enum:
+            - unreadable
+            - not_student_id
+            - expired_document
+            - name_mismatch
+            - not_reviewed
+            - other
+          type:
+            - string
+            - "null"
+        status:
+          enum:
+            - pending
+            - approved
+            - declined
+          type: string
+      required:
+        - id
+        - status
+        - reason
+        - note
+        - createdAt
+        - decidedAt
+      type: object
+    VerifyMyStudentEmailInputBody:
+      additionalProperties: false
+      properties:
+        code:
+          description: Code from the email
+          examples:
+            - "123456"
+          pattern: ^[0-9]{6}$
+          type: string
+        email:
+          description: University email the code was sent to with requestOtpCode
+          examples:
+            - jan.kowalski@student.kul.pl
+          maxLength: 255
+          minLength: 3
+          type: string
+        university:
+          description: OTP university to verify with
+          examples:
+            - kul
+          maxLength: 32
+          minLength: 1
+          type: string
+      required:
+        - university
+        - email
+        - code
+      type: object
     VoteChatPollInputBody:
       additionalProperties: false
       properties:
@@ -5812,6 +6131,102 @@ info:
   version: dev
 openapi: 3.1.0
 paths:
+  /auth/apple:
+    post:
+      description: "Returns a session. A new account is created unverified: it can read and manage its own profile but gets 403 not_verified on other writes until the student verifies their status. A banned student gets 403 banned."
+      operationId: logInWithApple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppleLoginInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedSession"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Gateway
+      summary: Log in with an Apple account
+      tags:
+        - auth
+  /auth/apple/notifications:
+    post:
+      description: Called by Apple, not by the apps. When a student stops using Apple sign-in or deletes their Apple account, that login is removed, and an account left without any login is deleted.
+      operationId: receiveAppleNotification
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppleNotificationInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      summary: Receive a Sign in with Apple server notification
+      tags:
+        - auth
   /auth/exchange:
     post:
       description: A banned student gets 403 banned.
@@ -5860,6 +6275,62 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       summary: Exchange a one-time login code for a session
+      tags:
+        - auth
+  /auth/google:
+    post:
+      description: "Returns a session. A new account is created unverified: it can read and manage its own profile but gets 403 not_verified on other writes until the student verifies their status. A banned student gets 403 banned."
+      operationId: logInWithGoogle
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleLoginInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedSession"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Gateway
+      summary: Log in with a Google account
       tags:
         - auth
   /auth/invites/me:
@@ -5946,6 +6417,274 @@ paths:
       security:
         - bearer: []
       summary: Apply an invitation code to the logged-in student's account
+      tags:
+        - auth
+  /auth/me/apple:
+    put:
+      description: Verified students only. An Apple account that so far logged in to a separate unverified account moves here and that account is deleted; 409 identity_taken when it belongs to a verified account. Linking it again changes nothing.
+      operationId: linkMyAppleAccount
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinkMyAppleAccountInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Gateway
+      security:
+        - bearer: []
+      summary: Let the logged-in student also log in with an Apple account
+      tags:
+        - auth
+  /auth/me/google:
+    put:
+      description: Verified students only. A Google account that so far logged in to a separate unverified account moves here and that account is deleted; 409 identity_taken when it belongs to a verified account. Linking it again changes nothing.
+      operationId: linkMyGoogleAccount
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinkMyGoogleAccountInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Gateway
+      security:
+        - bearer: []
+      summary: Let the logged-in student also log in with a Google account
+      tags:
+        - auth
+  /auth/me/otp:
+    post:
+      description: Request the code with requestOtpCode first. The account moves to that university and can also log in with the email; 409 already_registered when the email belongs to another student. Verifying an account that is already verified changes nothing.
+      operationId: verifyMyStudentEmail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyMyStudentEmailInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Verify the logged-in student with a code sent to their university email
+      tags:
+        - auth
+  /auth/me/usos:
+    post:
+      description: Returns the USOS page to open. When USOS is done the browser returns to the app with ?linkCode=<code>, which the app passes to confirmMyUsosVerification, or with ?error=<code>.
+      operationId: startMyUsosVerification
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartMyUsosVerificationInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartMyUsosVerificationOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Gateway
+      security:
+        - bearer: []
+      summary: Start verifying the logged-in student through USOS
+      tags:
+        - auth
+  /auth/me/usos/confirm:
+    post:
+      description: Pass the linkCode from the redirect within 10 minutes, from the account that started the verification; 400 invalid_code otherwise. The account moves to the USOS university and can also log in with USOS; 409 already_registered when that USOS account belongs to another student.
+      operationId: confirmMyUsosVerification
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmMyUsosVerificationInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Finish verifying the logged-in student through USOS
       tags:
         - auth
   /auth/otp/request:
@@ -6046,8 +6785,16 @@ paths:
         - auth
   /auth/universities:
     get:
-      description: Lists every university the app supports, in display order, with how its students log in. The list is short by design and not paginated.
+      description: Lists every university the app supports, in display order, with how its students log in. DOCUMENT universities are left out unless includeDocument is true. The list is short by design and not paginated.
       operationId: getUniversities
+      parameters:
+        - description: Also list DOCUMENT universities, which only apps with Google and Apple sign-in support
+          explode: false
+          in: query
+          name: includeDocument
+          schema:
+            description: Also list DOCUMENT universities, which only apps with Google and Apple sign-in support
+            type: boolean
       responses:
         "200":
           content:
@@ -6241,7 +6988,7 @@ paths:
         - auth
   /auth/usos/callback:
     get:
-      description: Called by USOS, not by the apps. Redirects to the app with ?code=<login code> to pass to exchangeLoginCode, or with ?error=<code>. Answers with a JSON error only when the login state is unknown, as there is no app to return to.
+      description: Called by USOS, not by the apps. Redirects to the app with ?code=<login code> to pass to exchangeLoginCode, with ?linkCode=<code> to pass to confirmMyUsosVerification, or with ?error=<code>. Answers with a JSON error only when the login state is unknown, as there is no app to return to.
       operationId: finishUsosLogin
       parameters:
         - description: Request token, set by USOS
@@ -6460,6 +7207,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -6532,6 +7285,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "422":
           content:
             application/json:
@@ -6588,6 +7347,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "422":
           content:
             application/json:
@@ -6805,6 +7570,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -6941,6 +7712,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -6996,6 +7773,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -7218,6 +8001,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -7379,6 +8168,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -7422,6 +8217,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -7967,6 +8768,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -8016,6 +8823,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "422":
           content:
             application/json:
@@ -8068,6 +8881,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -8222,6 +9041,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -8280,6 +9105,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -8421,6 +9252,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -8482,6 +9319,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -8529,6 +9372,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -8607,6 +9456,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "422":
           content:
             application/json:
@@ -8885,6 +9740,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -9084,6 +9945,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "422":
           content:
             application/json:
@@ -9120,6 +9987,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -9368,6 +10241,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "422":
           content:
             application/json:
@@ -9540,6 +10419,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -9598,6 +10483,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -9645,6 +10536,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -9691,6 +10588,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -9949,6 +10852,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "410":
           content:
             application/json:
@@ -10146,6 +11055,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -10250,6 +11165,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -10393,6 +11314,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -10452,6 +11379,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -10498,6 +11431,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -11263,6 +12202,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -11312,6 +12257,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "422":
           content:
             application/json:
@@ -11364,6 +12315,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -13131,6 +14088,297 @@ paths:
       summary: Ban a student
       tags:
         - moderation
+  /moderation/users/{id}/verification:
+    delete:
+      description: The student can send a new request. 409 verified_by_university for students verified through USOS or their university email. Revoking an unverified student changes nothing. Moderators and admins only.
+      operationId: revokeVerification
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: Take back a student's verification made from a student ID photo
+      tags:
+        - moderation
+  /moderation/verifications:
+    get:
+      description: Oldest first. Moderators and admins only.
+      operationId: listVerifications
+      parameters:
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListVerificationsOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: List pending student verification requests
+      tags:
+        - moderation
+    post:
+      description: The photo is seen only by moderators and deleted once they decide; a request nobody decides within 14 days is declined as not_reviewed. One request can be pending at a time, and at most 3 can be sent a day.
+      operationId: requestMyVerification
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestMyVerificationInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerificationRequest"
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Ask moderators to verify the logged-in student from a student ID photo
+      tags:
+        - moderation
+  /moderation/verifications/me:
+    get:
+      description: 404 not_found when the student has never sent one.
+      operationId: getMyVerification
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerificationRequest"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Get the logged-in student's latest verification request
+      tags:
+        - moderation
+  /moderation/verifications/{id}/decision:
+    put:
+      description: Approving verifies the student. Either way the photo is deleted and the student gets a push notification. 409 verification_decided when the request was already decided. Moderators and admins only.
+      operationId: decideVerification
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecideVerificationInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: Approve or decline a student verification request
+      tags:
+        - moderation
   /profile/avatar:
     delete:
       description: Clears the avatar and deletes its file. Succeeds when there is no avatar.
@@ -13940,6 +15188,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "422":
           content:
             application/json:
@@ -13982,6 +15236,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -14919,6 +16179,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "422":
           content:
             application/json:
@@ -15051,6 +16317,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "409":
           content:
             application/json:
@@ -15161,6 +16433,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "422":
           content:
             application/json:
@@ -15260,6 +16538,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -15391,6 +16675,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -15528,6 +16818,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -15577,6 +16873,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "422":
           content:
             application/json:
@@ -15629,6 +16931,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -15766,6 +17074,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "422":
           content:
             application/json:
@@ -15976,6 +17290,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "422":
           content:
             application/json:
@@ -16028,6 +17348,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -16071,6 +17397,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "422":
           content:
             application/json:
@@ -16123,6 +17455,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
         "404":
           content:
             application/json:

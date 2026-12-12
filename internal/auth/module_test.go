@@ -6,6 +6,7 @@ import (
 
 	"github.com/Uniezz/uniezz-backend/internal/config"
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/danielgtaylor/huma/v2/humatest"
 )
 
@@ -97,13 +98,13 @@ func TestModule_ZeroValueDescribesOperations(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
-	if _, err := New(nil, testConfig("production", fullUsosCredentials()), nil, nil, nil); err != nil {
+	if _, err := New(nil, testConfig("production", fullUsosCredentials()), nil, nil, nil, nil, jobs.NewRunner(nil, 1, 0)); err != nil {
 		t.Fatalf("expected no error with full credentials, got: %v", err)
 	}
 
 	creds := fullUsosCredentials()
 	creds["umcs"] = config.UsosCredentials{BaseURL: "https://apps.umcs.pl"}
-	if _, err := New(nil, testConfig("production", creds), nil, nil, nil); err == nil {
+	if _, err := New(nil, testConfig("production", creds), nil, nil, nil, nil, jobs.NewRunner(nil, 1, 0)); err == nil {
 		t.Error("expected an error for empty umcs credentials, got nil")
 	}
 }

@@ -213,7 +213,8 @@ func TestUsosLogin_Finish(t *testing.T) {
 		login, client, _ := newTestUsosLogin()
 		startLogin(t, login, PlatformMobile)
 
-		id, platform, err := login.finish(ctx, "req-token", "verifier-1")
+		id, state, err := login.finish(ctx, "req-token", "verifier-1")
+		platform := state.Platform
 		if err != nil {
 			t.Fatalf("expected no error, got: %v", err)
 		}
@@ -279,7 +280,8 @@ func TestUsosLogin_Finish(t *testing.T) {
 		cause := errors.New("usos api returned status: 500")
 		client.finishErr = cause
 
-		_, platform, err := login.finish(ctx, "req-token", "verifier-1")
+		_, state, err := login.finish(ctx, "req-token", "verifier-1")
+		platform := state.Platform
 		if !errors.Is(err, ErrUpstream) {
 			t.Errorf("expected ErrUpstream, got: %v", err)
 		}
@@ -297,7 +299,8 @@ func TestUsosLogin_Finish(t *testing.T) {
 			startLogin(t, login, PlatformWeb)
 			client.user.StudentStatus = ptr(status)
 
-			_, platform, err := login.finish(ctx, "req-token", "verifier-1")
+			_, state, err := login.finish(ctx, "req-token", "verifier-1")
+			platform := state.Platform
 			if !errors.Is(err, ErrNotStudent) {
 				t.Fatalf("expected ErrNotStudent, got: %v", err)
 			}
@@ -312,7 +315,8 @@ func TestUsosLogin_Finish(t *testing.T) {
 		startLogin(t, login, PlatformMobile)
 		client.user.StudentStatus = nil
 
-		_, platform, err := login.finish(ctx, "req-token", "verifier-1")
+		_, state, err := login.finish(ctx, "req-token", "verifier-1")
+		platform := state.Platform
 		if !errors.Is(err, ErrUpstream) {
 			t.Errorf("expected ErrUpstream, got: %v", err)
 		}

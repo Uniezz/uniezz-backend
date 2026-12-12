@@ -118,6 +118,9 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, forgetters []UserForgette
 	if err := jobs.Register(runner, m.announceNewcomer, jobs.Options{Timeout: announceNewcomerTimeout, MaxAttempts: announceNewcomerAttempts}); err != nil {
 		return Module{}, fmt.Errorf("profile: %w", err)
 	}
+	if err := jobs.Register(runner, m.announceVerified, jobs.Options{Timeout: announceNewcomerTimeout, MaxAttempts: announceNewcomerAttempts}); err != nil {
+		return Module{}, fmt.Errorf("profile: %w", err)
+	}
 	if err := jobs.Register(runner, m.announceLeaver, jobs.Options{Timeout: announceNewcomerTimeout, MaxAttempts: announceNewcomerAttempts}); err != nil {
 		return Module{}, fmt.Errorf("profile: %w", err)
 	}

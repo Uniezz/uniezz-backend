@@ -208,7 +208,7 @@ func buildTestEnv(t *testing.T, limited bool) *testEnv {
 		m.postBursts, m.postsHourly, m.commentBursts, m.commentHourly = unlimited{}, unlimited{}, unlimited{}, unlimited{}
 	}
 
-	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil)
+	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("auth.New failed: %v", err)
 	}
@@ -253,7 +253,7 @@ func (e *testEnv) newUser(t *testing.T, university string) testUser {
 
 	var id uuid.UUID
 	err := e.pool.QueryRow(ctx,
-		"INSERT INTO users (university_id, email, first_name, last_name) VALUES ($1, $2, 'Jan', 'Kowalski') RETURNING id",
+		"INSERT INTO users (university_id, email, first_name, last_name, verified_at, verified_by) VALUES ($1, $2, 'Jan', 'Kowalski', NOW(), 'email') RETURNING id",
 		university, "feed-"+uuid.NewString()+"@example.test").Scan(&id)
 	if err != nil {
 		t.Fatalf("create user: %v", err)

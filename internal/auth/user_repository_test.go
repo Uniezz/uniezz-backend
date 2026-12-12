@@ -208,3 +208,48 @@ func TestGenerateInviteCode(t *testing.T) {
 		}
 	}
 }
+
+func TestUserRepository_Upsert_Verified(t *testing.T) {
+	pool := setupTestDB(t)
+	repo := NewUserRepository(database.New(pool))
+	ctx := context.Background()
+
+	verifiedBy := func(t *testing.T, id uuid.UUID) *string {
+		t.Helper()
+		var by *string
+		if err := pool.QueryRow(ctx, "SELECT verified_by FROM users WHERE id = $1", id).Scan(&by); err != nil {
+			t.Fatalf("read verified_by: %v", err)
+		}
+		return by
+	}
+
+	t.Run("a USOS login verifies the student through USOS", func(t *testing.T) {
+		u := upsertTestUser(t, pool, repo, Identity{UniversityID: uniUMCS, UsosUserID: testUsosUserID()})
+
+		if by := verifiedBy(t, u.ID); by == nil || *by != string(VerifiedByUsos) {
+			t.Errorf("expected verified by usos, got %v", by)
+		}
+	})
+
+	t.Run("an email login verifies the student through email", func(t *testing.T) {
+		u := upsertTestUser(t, pool, repo, Identity{UniversityID: uniPolLub, Email: "verified-" + uuid.NewString() + "@pollub.pl"})
+
+		if by := verifiedBy(t, u.ID); by == nil || *by != string(VerifiedByEmail) {
+			t.Errorf("expected verified by email, got %v", by)
+		}
+	})
+
+	t.Run("logging in again keeps the first way of verifying", func(t *testing.T) {
+		id := Identity{UniversityID: uniUMCS, UsosUserID: testUsosUserID()}
+		u := upsertTestUser(t, pool, repo, id)
+		if _, err := pool.Exec(ctx, "UPDATE users SET verified_by = 'document' WHERE id = $1", u.ID); err != nil {
+			t.Fatalf("set verified_by: %v", err)
+		}
+
+		upsertTestUser(t, pool, repo, id)
+
+		if by := verifiedBy(t, u.ID); by == nil || *by != string(VerifiedByDocument) {
+			t.Errorf("expected verified_by to stay document, got %v", by)
+		}
+	})
+}

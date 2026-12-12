@@ -10,6 +10,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/config"
 	"github.com/Uniezz/uniezz-backend/internal/database"
+	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -40,7 +41,7 @@ func readyOf(t *testing.T, repo *repository, ownerID uuid.UUID, kind Kind, conte
 func moderatorBearer(t *testing.T, pool *pgxpool.Pool) string {
 	t.Helper()
 	moderatorID := createTestUser(t, pool)
-	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil)
+	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("auth.New failed: %v", err)
 	}

@@ -32,6 +32,7 @@ type profileRow struct {
 	Privacy       Privacy
 	CreatedAt     time.Time
 	OnboardedAt   *time.Time
+	Verified      bool
 	SearchRank    int
 	Roles         []auth.Role
 }
@@ -46,6 +47,7 @@ type newcomerRow struct {
 	FirstName    *string
 	LastName     *string
 	UniversityID string
+	VerifiedBy   *string
 	Number       int
 }
 
@@ -85,17 +87,18 @@ func newProfileRepository(db database.DB) *profileRepository {
 }
 
 func (r *profileRepository) get(ctx context.Context, userID uuid.UUID) (*profileRow, error) {
-	query := `SELECT ` + profileColumns + `, u.banner_media_id, banner.kind, banner.object_key, u.onboarded_at` + profileFrom + `
+	query := `SELECT ` + profileColumns + `, u.banner_media_id, banner.kind, banner.object_key, u.onboarded_at, u.verified_at IS NOT NULL` + profileFrom + `
         LEFT JOIN ready_media banner ON banner.id = u.banner_media_id
         WHERE u.id = $1 AND u.deleted_at IS NULL`
 
 	var bannerID *uuid.UUID
 	var bannerKind, bannerKey *string
 	var onboardedAt *time.Time
+	var verified bool
 
 	p, err := scanProfile(
 		r.db.Conn(ctx).QueryRow(ctx, query, userID),
-		&bannerID, &bannerKind, &bannerKey, &onboardedAt,
+		&bannerID, &bannerKind, &bannerKey, &onboardedAt, &verified,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -107,7 +110,21 @@ func (r *profileRepository) get(ctx context.Context, userID uuid.UUID) (*profile
 	p.BannerMediaID = bannerID
 	p.Banner = media.RefOf(bannerKind, bannerKey)
 	p.OnboardedAt = onboardedAt
+	p.Verified = verified
 	return p, nil
+}
+
+func (r *profileRepository) isOnboarded(ctx context.Context, userID uuid.UUID) (bool, error) {
+	const query = `SELECT onboarded_at IS NOT NULL FROM users WHERE id = $1 AND deleted_at IS NULL`
+	var onboarded bool
+	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&onboarded)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("get onboarded: %w", err)
+	}
+	return onboarded, nil
 }
 
 func (r *profileRepository) markOnboarded(ctx context.Context, userID uuid.UUID) (bool, error) {
@@ -121,14 +138,17 @@ func (r *profileRepository) markOnboarded(ctx context.Context, userID uuid.UUID)
 
 func (r *profileRepository) getNewcomer(ctx context.Context, userID uuid.UUID) (*newcomerRow, error) {
 	const query = `
-		SELECT u.first_name, u.last_name, u.university_id,
+		SELECT u.first_name, u.last_name, u.university_id, u.verified_by,
+			-- verified and unverified students are numbered apart; a student counts from when they were both
+			-- onboarded and verified, and GREATEST skips the NULL verified_at of the unverified
 			(SELECT COUNT(*) FROM users o
 			 WHERE o.onboarded_at IS NOT NULL AND o.deleted_at IS NULL AND o.banned_at IS NULL
-			   AND (o.onboarded_at, o.id) <= (u.onboarded_at, u.id))
+			   AND (o.verified_at IS NULL) = (u.verified_at IS NULL)
+			   AND (GREATEST(o.onboarded_at, o.verified_at), o.id) <= (GREATEST(u.onboarded_at, u.verified_at), u.id))
 		FROM users u
 		WHERE u.id = $1 AND u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL AND u.banned_at IS NULL`
 	var n newcomerRow
-	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&n.FirstName, &n.LastName, &n.UniversityID, &n.Number)
+	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&n.FirstName, &n.LastName, &n.UniversityID, &n.VerifiedBy, &n.Number)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -157,7 +177,7 @@ func (r *profileRepository) getLeaver(ctx context.Context, userID uuid.UUID) (*l
 func (r *profileRepository) countStudents(ctx context.Context) (int, error) {
 	const query = `
 		SELECT COUNT(*) FROM users
-		WHERE onboarded_at IS NOT NULL AND deleted_at IS NULL AND banned_at IS NULL`
+		WHERE onboarded_at IS NOT NULL AND verified_at IS NOT NULL AND deleted_at IS NULL AND banned_at IS NULL`
 	var n int
 	if err := r.db.Conn(ctx).QueryRow(ctx, query).Scan(&n); err != nil {
 		return 0, fmt.Errorf("count students: %w", err)
@@ -265,7 +285,7 @@ func (r *profileRepository) list(ctx context.Context, f profileFilter) ([]profil
 			" AND (u.created_at, u.id) < ("+arg(f.After.CreatedAt)+", "+arg(f.After.ID)+")))")
 	}
 
-	where = append(where, "u.deleted_at IS NULL", "u.banned_at IS NULL", "u.onboarded_at IS NOT NULL",
+	where = append(where, "u.deleted_at IS NULL", "u.banned_at IS NULL", "u.onboarded_at IS NOT NULL", "u.verified_at IS NOT NULL",
 		"u.first_name IS NOT NULL", "u.last_name IS NOT NULL")
 
 	query := "SELECT " + profileColumns + ", " + rank + " AS search_rank" + profileFrom
@@ -702,7 +722,7 @@ func (r *profileRepository) nextProfilePhotoPosition(ctx context.Context, userID
 func (r *profileRepository) countOnboarded(ctx context.Context) (int64, error) {
 	const query = `
 		SELECT COUNT(*) FROM users
-		WHERE onboarded_at IS NOT NULL AND deleted_at IS NULL AND banned_at IS NULL`
+		WHERE onboarded_at IS NOT NULL AND verified_at IS NOT NULL AND deleted_at IS NULL AND banned_at IS NULL`
 	var count int64
 	if err := r.db.Conn(ctx).QueryRow(ctx, query).Scan(&count); err != nil {
 		return 0, fmt.Errorf("count onboarded profiles: %w", err)

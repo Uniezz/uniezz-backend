@@ -95,7 +95,7 @@ func TestModules_OnlyListedRoutesSkipTheSession(t *testing.T) {
 			}
 			key := op.Method + " " + path
 			adminWrite := strings.HasPrefix(path, "/auth/universities") && op.Method != http.MethodGet
-			public := strings.HasPrefix(path, "/auth/") && !strings.HasPrefix(path, "/auth/invites/") && !adminWrite
+			public := strings.HasPrefix(path, "/auth/") && !strings.HasPrefix(path, "/auth/invites/") && !strings.HasPrefix(path, "/auth/me/") && !adminWrite
 			public = public || publicOutsideAuth[key]
 
 			optional := slices.ContainsFunc(op.Security, func(req map[string][]string) bool { return len(req) == 0 })
@@ -114,6 +114,63 @@ func TestModules_OnlyListedRoutesSkipTheSession(t *testing.T) {
 		method, path, _ := strings.Cut(key, " ")
 		if item := api.OpenAPI().Paths[path]; item == nil || operationFor(item, method) == nil {
 			t.Errorf("%s is in the guest list but not registered", key)
+		}
+	}
+}
+
+var unverifiedOperations = map[string]bool{
+	"POST /auth/me/otp":               true,
+	"POST /auth/me/usos":              true,
+	"POST /auth/me/usos/confirm":      true,
+	"DELETE /connections/blocks/{id}": true,
+	"DELETE /feed/posts/{id}/save":    true,
+	"DELETE /profile/avatar":          true,
+	"DELETE /profile/banner":          true,
+	"DELETE /profile/me":              true,
+	"DELETE /profile/photos/{id}":     true,
+	"DELETE /profile/programmes/{id}": true,
+	"DELETE /push/notifications/me":   true,
+	"DELETE /push/notifications/{id}": true,
+	"DELETE /push/tokens/me":          true,
+	"PATCH /profile/me":               true,
+	"PATCH /push/settings/me":         true,
+	"POST /media/uploads":             true,
+	"POST /moderation/verifications":  true,
+	"POST /profile/photos":            true,
+	"POST /profile/programmes":        true,
+	"POST /reports":                   true,
+	"PUT /connections/blocks/{id}":    true,
+	"PUT /feed/posts/{id}/save":       true,
+	"PUT /profile/onboarding":         true,
+	"PUT /profile/photos":             true,
+	"PUT /profile/programmes/{id}":    true,
+	"PUT /push/tokens/me":             true,
+}
+
+func TestModules_OnlyListedWritesAllowUnverifiedStudents(t *testing.T) {
+	_, api := humatest.New(t, httpapi.NewConfig(&config.Config{}))
+	Modules{}.Register(api)
+
+	for path, item := range api.OpenAPI().Paths {
+		for _, op := range []*huma.Operation{item.Post, item.Put, item.Patch, item.Delete} {
+			if op == nil || len(op.Security) == 0 {
+				continue
+			}
+			key := op.Method + " " + path
+			allowed, _ := op.Metadata["allowUnverified"].(bool)
+			if allowed != unverifiedOperations[key] {
+				t.Errorf("%s: unverified list says %v, but the operation allows unverified students: %v", key, unverifiedOperations[key], allowed)
+			}
+			if !allowed && !slices.Contains(op.Errors, http.StatusForbidden) {
+				t.Errorf("%s: expected 403 in errors for unverified students, got %v", key, op.Errors)
+			}
+		}
+	}
+
+	for key := range unverifiedOperations {
+		method, path, _ := strings.Cut(key, " ")
+		if item := api.OpenAPI().Paths[path]; item == nil || operationFor(item, method) == nil {
+			t.Errorf("%s is in the unverified list but not registered", key)
 		}
 	}
 }

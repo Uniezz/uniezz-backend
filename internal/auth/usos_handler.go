@@ -65,7 +65,7 @@ var usosCallbackOperation = huma.Operation{
 	Path:        "/auth/usos/callback",
 	Summary:     "Finish a USOS login",
 	Description: "Called by USOS, not by the apps. Redirects to the app with ?code=<login code> " +
-		"to pass to exchangeLoginCode, or with ?error=<code>. " +
+		"to pass to exchangeLoginCode, with ?linkCode=<code> to pass to confirmMyUsosVerification, or with ?error=<code>. " +
 		"Answers with a JSON error only when the login state is unknown, as there is no app to return to.",
 	Tags:          []string{"auth"},
 	DefaultStatus: http.StatusFound,
@@ -73,12 +73,21 @@ var usosCallbackOperation = huma.Operation{
 }
 
 func (h *usosHandler) callback(ctx context.Context, in *usosCallbackInput) (*redirectOutput, error) {
-	id, platform, err := h.usos.finish(ctx, in.OAuthToken, in.OAuthVerifier)
+	id, state, err := h.usos.finish(ctx, in.OAuthToken, in.OAuthVerifier)
+	platform := state.Platform
 	if err != nil {
 		if platform == "" {
 			return nil, errorResponses.Error(err)
 		}
 		return h.redirectWithError(ctx, platform, err), nil
+	}
+
+	if state.LinkUserID != nil {
+		code, err := h.logins.issueUsosLink(ctx, *state.LinkUserID, id)
+		if err != nil {
+			return h.redirectWithError(ctx, platform, err), nil
+		}
+		return h.redirectToApp(platform, url.Values{"linkCode": {code}}), nil
 	}
 
 	user, err := h.logins.signIn(ctx, id)

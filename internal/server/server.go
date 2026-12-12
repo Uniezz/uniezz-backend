@@ -95,12 +95,12 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 	faqModule := faq.New(db, cfg.FAQPublisherEmails, rewardsModule)
 
 	mailModule := mail.NewResendSender(cfg)
-	authModule, err := auth.New(db, cfg, mailModule, profileModule, profileModule)
+	authModule, err := auth.New(db, cfg, mailModule, profileModule, profileModule, profileModule, runner)
 	if err != nil {
 		return Modules{}, err
 	}
 
-	moderationModule, err := moderation.New(db, feedModule, profileModule, connectionsModule, studyModule, chatModule, housingModule, authModule, mailModule, pushModule, runner)
+	moderationModule, err := moderation.New(db, feedModule, profileModule, connectionsModule, studyModule, chatModule, housingModule, authModule, mailModule, pushModule, mediaModule, moderators, runner)
 	if err != nil {
 		return Modules{}, err
 	}

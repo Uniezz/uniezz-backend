@@ -85,7 +85,7 @@ type deleteMyPushNotificationInput struct {
 	ID uuid.UUID `path:"id" format:"uuid"`
 }
 
-var deleteMyPushNotificationOperation = auth.Authenticated(huma.Operation{
+var deleteMyPushNotificationOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "deleteMyPushNotification",
 	Method:        http.MethodDelete,
 	Path:          "/push/notifications/{id}",
@@ -93,7 +93,7 @@ var deleteMyPushNotificationOperation = auth.Authenticated(huma.Operation{
 	Description:   "Call it when the student opens the notification, from the list or from the push (data.notificationId). Removing one that is already gone succeeds.",
 	Tags:          []string{"push"},
 	DefaultStatus: http.StatusNoContent,
-})
+}))
 
 func (h *notificationHandler) deleteNotification(ctx context.Context, in *deleteMyPushNotificationInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -107,7 +107,7 @@ func (h *notificationHandler) deleteNotification(ctx context.Context, in *delete
 	return nil, nil
 }
 
-var deleteMyPushNotificationsOperation = auth.Authenticated(huma.Operation{
+var deleteMyPushNotificationsOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "deleteMyPushNotifications",
 	Method:        http.MethodDelete,
 	Path:          "/push/notifications/me",
@@ -115,7 +115,7 @@ var deleteMyPushNotificationsOperation = auth.Authenticated(huma.Operation{
 	Description:   "Call it when the student has seen the whole list.",
 	Tags:          []string{"push"},
 	DefaultStatus: http.StatusNoContent,
-})
+}))
 
 func (h *notificationHandler) deleteNotifications(ctx context.Context, _ *struct{}) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)

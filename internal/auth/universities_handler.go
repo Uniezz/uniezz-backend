@@ -27,7 +27,7 @@ type Faculty struct {
 type University struct {
 	ID                 string     `json:"id" doc:"Unique identifier of the university" example:"umcs"`
 	Name               string     `json:"name" doc:"Display name of the university" example:"Uniwersytet Marii Curie-Skłodowskiej"`
-	AuthMethod         string     `json:"authMethod" doc:"Authentication method used by the university" example:"USOS"`
+	AuthMethod         string     `json:"authMethod" doc:"Authentication method used by the university: USOS, OTP or DOCUMENT (sign in with Google or Apple, verify with a student ID photo); more may be added" example:"USOS"`
 	Position           int        `json:"position" doc:"Display order, lowest first" example:"1"`
 	RadonInstitutionID *uuid.UUID `json:"radonInstitutionId" format:"uuid" nullable:"true" doc:"POL-on institution whose professors are imported; null when none are imported"`
 	Domains            []string   `json:"domains" doc:"Allowed student email domains for OTP authentication; empty for USOS universities" example:"[\"student.kul.pl\"]"`
@@ -44,7 +44,7 @@ type facultyRequest struct {
 
 type universityRequest struct {
 	Name               string           `json:"name" minLength:"1" maxLength:"500" doc:"3 to 200 characters after cleaning" example:"Uniwersytet Marii Curie-Skłodowskiej"`
-	AuthMethod         AuthType         `json:"authMethod" enum:"USOS,OTP" doc:"How students log in" example:"OTP"`
+	AuthMethod         AuthType         `json:"authMethod" enum:"USOS,OTP,DOCUMENT" doc:"How students log in; DOCUMENT universities have neither USOS nor student email, so students sign in with Google or Apple and verify with a student ID photo" example:"OTP"`
 	Position           int              `json:"position" minimum:"0" maximum:"10000" doc:"Display order, lowest first" example:"1"`
 	RadonInstitutionID *uuid.UUID       `json:"radonInstitutionId,omitempty" format:"uuid" doc:"POL-on institution whose professors are imported; omit to import none"`
 	Domains            []string         `json:"domains" maxItems:"20" doc:"Student email domains accepted for OTP login, at least one for OTP universities" example:"[\"student.kul.pl\"]"`
@@ -67,6 +67,10 @@ func (r universityRequest) change(id string) universityChange {
 	}
 }
 
+type getUniversitiesInput struct {
+	IncludeDocument bool `query:"includeDocument" doc:"Also list DOCUMENT universities, which only apps with Google and Apple sign-in support"`
+}
+
 type getUniversitiesOutput struct {
 	Body []University
 }
@@ -76,12 +80,12 @@ var universitiesOperation = huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/auth/universities",
 	Summary:     "Get the list of supported universities",
-	Description: "Lists every university the app supports, in display order, with how its students log in. The list is short by design and not paginated.",
+	Description: "Lists every university the app supports, in display order, with how its students log in. DOCUMENT universities are left out unless includeDocument is true. The list is short by design and not paginated.",
 	Tags:        []string{"auth"},
 }
 
-func (h *universitiesHandler) getUniversities(ctx context.Context, _ *struct{}) (*getUniversitiesOutput, error) {
-	items, err := h.auth.listUniversities(ctx)
+func (h *universitiesHandler) getUniversities(ctx context.Context, in *getUniversitiesInput) (*getUniversitiesOutput, error) {
+	items, err := h.auth.listUniversities(ctx, in.IncludeDocument)
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}
@@ -117,7 +121,7 @@ type createUniversityInput struct {
 	Body struct {
 		ID                 string           `json:"id" minLength:"1" maxLength:"32" pattern:"^[a-z0-9][a-z0-9-]*$" doc:"Lowercase slug that identifies the university; it cannot change" example:"kul"`
 		Name               string           `json:"name" minLength:"1" maxLength:"500" doc:"3 to 200 characters after cleaning" example:"Katolicki Uniwersytet Lubelski Jana Pawła II"`
-		AuthMethod         AuthType         `json:"authMethod" enum:"USOS,OTP" doc:"How students log in" example:"OTP"`
+		AuthMethod         AuthType         `json:"authMethod" enum:"USOS,OTP,DOCUMENT" doc:"How students log in; DOCUMENT universities have neither USOS nor student email, so students sign in with Google or Apple and verify with a student ID photo" example:"OTP"`
 		Position           int              `json:"position" minimum:"0" maximum:"10000" doc:"Display order, lowest first" example:"3"`
 		RadonInstitutionID *uuid.UUID       `json:"radonInstitutionId,omitempty" format:"uuid" doc:"POL-on institution whose professors are imported; omit to import none"`
 		Domains            []string         `json:"domains" maxItems:"20" doc:"Student email domains accepted for OTP login, at least one for OTP universities" example:"[\"student.kul.pl\"]"`

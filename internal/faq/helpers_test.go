@@ -52,7 +52,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	t.Helper()
 
 	pool := setupTestDB(t)
-	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil)
+	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("auth.New failed: %v", err)
 	}
@@ -99,7 +99,7 @@ func (e *testEnv) userEmail(t *testing.T, email string) testUser {
 
 	var id uuid.UUID
 	err := e.pool.QueryRow(ctx,
-		"INSERT INTO users (university_id, email, first_name, last_name) VALUES ('umcs', $1, 'Jan', 'Kowalski') RETURNING id",
+		"INSERT INTO users (university_id, email, first_name, last_name, verified_at, verified_by) VALUES ('umcs', $1, 'Jan', 'Kowalski', NOW(), 'email') RETURNING id",
 		email).Scan(&id)
 	if err != nil {
 		t.Fatalf("create user: %v", err)

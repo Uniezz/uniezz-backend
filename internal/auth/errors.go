@@ -31,11 +31,24 @@ var (
 
 	ErrSessionNotFound = errors.New("session not found")
 
-	ErrForbidden = errors.New("role required")
+	ErrForbidden   = errors.New("role required")
+	ErrNotVerified = errors.New("student status not verified")
 
 	ErrUserNotFound = errors.New("user not found")
-	ErrStaff        = errors.New("user has a staff role")
-	ErrBanned       = errors.New("account banned")
+
+	ErrProviderDisabled     = errors.New("sign-in provider not configured")
+	ErrInvalidProviderToken = errors.New("invalid sign-in provider token")
+
+	ErrWrongVerificationCode = errors.New("invalid or expired verification code")
+	ErrWrongProviderToken    = errors.New("invalid sign-in provider token for linking")
+	ErrAlreadyRegistered     = errors.New("university login belongs to another account")
+	ErrIdentityTaken         = errors.New("sign-in account belongs to a verified account")
+	ErrVerifiedByUniversity  = errors.New("student verified through their university")
+
+	errIdentityNotFound = errors.New("identity not found")
+	errIdentityRaced    = errors.New("identity created concurrently")
+	ErrStaff            = errors.New("user has a staff role")
+	ErrBanned           = errors.New("account banned")
 )
 
 var errorResponses = httpapi.ErrorResponses{
@@ -52,12 +65,21 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrReferralWindowClosed, Status: http.StatusForbidden, Code: "referral_window_closed"},
 	{Err: ErrEmailNotAllowed, Status: http.StatusBadRequest, Code: "email_not_allowed"},
 	{Err: ErrStateNotFound, Status: http.StatusBadRequest, Code: "login_expired"},
+	{Err: ErrWrongVerificationCode, Status: http.StatusBadRequest, Code: "invalid_code"},
+	{Err: ErrWrongProviderToken, Status: http.StatusBadRequest, Code: "invalid_token"},
 	{Err: ErrInvalidCode, Status: http.StatusUnauthorized, Code: "invalid_code"},
 	{Err: ErrInvalidTokenString, Status: http.StatusUnauthorized, Code: "unauthorized"},
 	{Err: ErrSessionNotFound, Status: http.StatusUnauthorized, Code: "unauthorized"},
 	{Err: ErrNotStudent, Status: http.StatusForbidden, Code: "not_student"},
 	{Err: ErrForbidden, Status: http.StatusForbidden, Code: "forbidden"},
+	{Err: ErrNotVerified, Status: http.StatusForbidden, Code: "not_verified"},
 	{Err: ErrBanned, Status: http.StatusForbidden, Code: "banned"},
 	{Err: ErrRateLimited, Status: http.StatusTooManyRequests, Code: "rate_limited"},
 	{Err: ErrUpstream, Status: http.StatusBadGateway, Code: "provider_unavailable"},
+	{Err: ErrProviderDisabled, Status: http.StatusBadRequest, Code: "provider_disabled"},
+	{Err: ErrInvalidProviderToken, Status: http.StatusUnauthorized, Code: "invalid_token"},
+	{Err: ErrAlreadyRegistered, Status: http.StatusConflict, Code: "already_registered"},
+	{Err: ErrIdentityTaken, Status: http.StatusConflict, Code: "identity_taken"},
+	{Err: ErrVerifiedByUniversity, Status: http.StatusConflict, Code: "verified_by_university"},
+	{Err: ErrUserNotFound, Status: http.StatusNotFound, Code: "not_found"},
 }

@@ -165,7 +165,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	e.module = module
 	e.module.now = func() time.Time { return e.now }
 
-	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil)
+	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("auth.New failed: %v", err)
 	}
@@ -191,8 +191,8 @@ func (e *testEnv) user(t *testing.T) testUser {
 
 	var id uuid.UUID
 	err := e.pool.QueryRow(ctx, `
-		INSERT INTO users (university_id, email, first_name, last_name)
-		VALUES ('umcs', $1, 'Jan', 'Kowalski') RETURNING id`,
+		INSERT INTO users (university_id, email, first_name, last_name, verified_at, verified_by)
+		VALUES ('umcs', $1, 'Jan', 'Kowalski', NOW(), 'email') RETURNING id`,
 		"chat-"+uuid.NewString()+"@example.test").Scan(&id)
 	if err != nil {
 		t.Fatalf("create user: %v", err)

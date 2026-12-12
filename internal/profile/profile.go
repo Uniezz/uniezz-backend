@@ -66,6 +66,7 @@ func (m Module) profile(ctx context.Context, userID uuid.UUID, roles []auth.Role
 		FollowingCount: followingCount,
 		FollowedByMe:   false,
 		OnboardedAt:    p.OnboardedAt,
+		Verified:       p.Verified,
 		CreatedAt:      p.CreatedAt,
 	}
 	for _, row := range programmes {

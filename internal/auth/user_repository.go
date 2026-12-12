@@ -53,24 +53,28 @@ const userColumns = `id,
 					updated_at`
 
 const upsertByUsosIDQuery = `
-						INSERT INTO users (university_id, usos_user_id, email, first_name, last_name, invite_code, last_login_at)
-						VALUES ($1, $2, $3, $4, $5, $6, NOW())
+						INSERT INTO users (university_id, usos_user_id, email, first_name, last_name, invite_code, last_login_at, verified_at, verified_by)
+						VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW(), $7)
 						ON CONFLICT (university_id, usos_user_id) WHERE usos_user_id IS NOT NULL
 						DO UPDATE SET
 							email         = COALESCE(users.email, EXCLUDED.email),
 							first_name    = COALESCE(users.first_name, EXCLUDED.first_name),
 							last_name     = COALESCE(users.last_name, EXCLUDED.last_name),
-							last_login_at = NOW()
+							last_login_at = NOW(),
+							verified_at   = COALESCE(users.verified_at, EXCLUDED.verified_at),
+							verified_by   = COALESCE(users.verified_by, EXCLUDED.verified_by)
 						RETURNING ` + userColumns + `, (xmax = 0)`
 
 const upsertByEmailQuery = `
-							INSERT INTO users (university_id, email, first_name, last_name, invite_code, last_login_at)
-							VALUES ($1, $2, $3, $4, $5, NOW())
+							INSERT INTO users (university_id, email, first_name, last_name, invite_code, last_login_at, verified_at, verified_by)
+							VALUES ($1, $2, $3, $4, $5, NOW(), NOW(), $6)
 							ON CONFLICT (university_id, LOWER(email)) WHERE email IS NOT NULL
 							DO UPDATE SET
 								first_name    = COALESCE(users.first_name, EXCLUDED.first_name),
 								last_name     = COALESCE(users.last_name, EXCLUDED.last_name),
-								last_login_at = NOW()
+								last_login_at = NOW(),
+								verified_at   = COALESCE(users.verified_at, EXCLUDED.verified_at),
+								verified_by   = COALESCE(users.verified_by, EXCLUDED.verified_by)
 							RETURNING ` + userColumns + `, (xmax = 0)`
 
 func (r *UserRepository) Upsert(ctx context.Context, id Identity) (*User, error) {
@@ -88,10 +92,10 @@ func (r *UserRepository) upsert(ctx context.Context, id Identity) (*User, bool, 
 		var row pgx.Row
 		if id.UsosUserID != "" {
 			row = r.db.Conn(ctx).QueryRow(ctx, upsertByUsosIDQuery,
-				id.UniversityID, id.UsosUserID, nullIfEmpty(id.Email), nullIfEmpty(id.FirstName), nullIfEmpty(id.LastName), inviteCode)
+				id.UniversityID, id.UsosUserID, nullIfEmpty(id.Email), nullIfEmpty(id.FirstName), nullIfEmpty(id.LastName), inviteCode, VerifiedByUsos)
 		} else {
 			row = r.db.Conn(ctx).QueryRow(ctx, upsertByEmailQuery,
-				id.UniversityID, id.Email, nullIfEmpty(id.FirstName), nullIfEmpty(id.LastName), inviteCode)
+				id.UniversityID, id.Email, nullIfEmpty(id.FirstName), nullIfEmpty(id.LastName), inviteCode, VerifiedByEmail)
 		}
 
 		var u User
@@ -206,4 +210,132 @@ func nullIfEmpty(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+func (r *UserRepository) createUnverified(ctx context.Context, universityID UniversityID, firstName, lastName string) (uuid.UUID, error) {
+	const query = `
+		INSERT INTO users (university_id, first_name, last_name, invite_code, last_login_at)
+		VALUES ($1, $2, $3, $4, NOW())
+		RETURNING id`
+	for {
+		inviteCode, err := generateInviteCode()
+		if err != nil {
+			return uuid.Nil, fmt.Errorf("generate invite code: %w", err)
+		}
+		var id uuid.UUID
+		err = r.db.Conn(ctx).QueryRow(ctx, query, universityID, nullIfEmpty(firstName), nullIfEmpty(lastName), inviteCode).Scan(&id)
+		if err == nil {
+			return id, nil
+		}
+		var postgresError *pgconn.PgError
+		if errors.As(err, &postgresError) && postgresError.Code == uniqueViolation && postgresError.ConstraintName == "uq_users_invite_code" {
+			continue
+		}
+		return uuid.Nil, fmt.Errorf("create user: %w", err)
+	}
+}
+
+func (r *UserRepository) touchLogin(ctx context.Context, id uuid.UUID) error {
+	const query = `UPDATE users SET last_login_at = NOW() WHERE id = $1`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, id); err != nil {
+		return fmt.Errorf("touch login: %w", err)
+	}
+	return nil
+}
+
+// attach verifies an unverified account with a university login; it returns false when the account was already verified.
+func (r *UserRepository) attach(ctx context.Context, userID uuid.UUID, id Identity, by VerifiedBy) (bool, error) {
+	const query = `
+		UPDATE users SET
+			university_id = $2,
+			usos_user_id  = $3,
+			email         = COALESCE($4, email),
+			first_name    = COALESCE(first_name, $5),
+			last_name     = COALESCE(last_name, $6),
+			verified_at   = NOW(),
+			verified_by   = $7
+		WHERE id = $1 AND verified_at IS NULL AND deleted_at IS NULL`
+	tag, err := r.db.Conn(ctx).Exec(ctx, query, userID, id.UniversityID, nullIfEmpty(id.UsosUserID), nullIfEmpty(id.Email),
+		nullIfEmpty(id.FirstName), nullIfEmpty(id.LastName), by)
+	var postgresError *pgconn.PgError
+	if errors.As(err, &postgresError) && postgresError.Code == uniqueViolation {
+		return false, ErrAlreadyRegistered
+	}
+	if err != nil {
+		return false, fmt.Errorf("attach identity: %w", err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+// setVerified returns false when the student was already verified.
+func (r *UserRepository) setVerified(ctx context.Context, userID uuid.UUID, by VerifiedBy) (bool, error) {
+	const query = `
+		UPDATE users SET verified_at = NOW(), verified_by = $2
+		WHERE id = $1 AND deleted_at IS NULL AND verified_at IS NULL`
+	tag, err := r.db.Conn(ctx).Exec(ctx, query, userID, by)
+	if err != nil {
+		return false, fmt.Errorf("set verified: %w", err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+func (r *UserRepository) unsetVerified(ctx context.Context, userID uuid.UUID) error {
+	const query = `
+		UPDATE users SET
+			verified_at = CASE WHEN verified_by = $2 THEN NULL ELSE verified_at END,
+			verified_by = CASE WHEN verified_by = $2 THEN NULL ELSE verified_by END
+		WHERE id = $1 AND deleted_at IS NULL
+		RETURNING verified_by`
+	var by *string
+	err := r.db.Conn(ctx).QueryRow(ctx, query, userID, VerifiedByDocument).Scan(&by)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrUserNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("unset verified: %w", err)
+	}
+	if by != nil {
+		return ErrVerifiedByUniversity
+	}
+	return nil
+}
+
+func (r *UserRepository) isVerified(ctx context.Context, userID uuid.UUID) (bool, error) {
+	const query = `SELECT verified_at IS NOT NULL FROM users WHERE id = $1 AND deleted_at IS NULL`
+	var verified bool
+	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&verified)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, ErrUserNotFound
+	}
+	if err != nil {
+		return false, fmt.Errorf("get verified: %w", err)
+	}
+	return verified, nil
+}
+
+func (r *UserRepository) listInactiveUnverified(ctx context.Context, inactiveAfter time.Duration, limit int) ([]uuid.UUID, error) {
+	const query = `
+		SELECT u.id FROM users u
+		WHERE u.verified_at IS NULL AND u.deleted_at IS NULL AND u.created_at < NOW() - $1::interval
+		  AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id AND s.expires_at > NOW() - $1::interval)
+		ORDER BY u.created_at, u.id
+		LIMIT $2`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, inactiveAfter, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list inactive unverified users: %w", err)
+	}
+	defer rows.Close()
+
+	var ids []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan user id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list inactive unverified users: %w", err)
+	}
+	return ids, nil
 }
