@@ -229,6 +229,7 @@ func (e *testEnv) user(t *testing.T) testUser {
 		_, _ = e.pool.Exec(context.Background(), "DELETE FROM moderation_actions WHERE actor_id = $1 OR target_id = $1", id)
 		_, _ = e.pool.Exec(context.Background(), "DELETE FROM rate_limits WHERE key = $1", "report:"+id.String())
 		_, _ = e.pool.Exec(context.Background(), "DELETE FROM jobs WHERE kind = $1 AND payload->>'userId' = $2", SendStatementArgs{}.Kind(), id.String())
+		_, _ = e.pool.Exec(context.Background(), "DELETE FROM jobs WHERE kind = $1 AND payload->>'reporterId' = $2", AnnounceReportArgs{}.Kind(), id.String())
 		_, _ = e.pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", id)
 	})
 	e.users.users[id] = true
@@ -299,6 +300,26 @@ func TestCreateReport(t *testing.T) {
 	}
 	if snapshot["content"] != "reported text" || targetAuthor != author.id {
 		t.Errorf("stored snapshot = %v author = %s", snapshot, targetAuthor)
+	}
+
+	var announced []string
+	rows, err := e.pool.Query(context.Background(), "SELECT payload->>'targetType' FROM jobs WHERE kind = $1 AND payload->>'reporterId' = $2", AnnounceReportArgs{}.Kind(), reporter.id.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var targetType string
+		if err := rows.Scan(&targetType); err != nil {
+			t.Fatal(err)
+		}
+		announced = append(announced, targetType)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(announced, []string{"post"}) {
+		t.Errorf("announced = %v, want one post report", announced)
 	}
 
 	expectError(t, e.api.Post("/reports", reporter.bearer, report("post", post)), 409, "already_reported")

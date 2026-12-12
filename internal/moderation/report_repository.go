@@ -91,3 +91,12 @@ func (r *reportRepository) anonymiseForgotten(ctx context.Context, age time.Dura
 	}
 	return nil
 }
+
+func (r *reportRepository) countPending(ctx context.Context) (int, error) {
+	const query = `SELECT COUNT(*) FROM reports WHERE status = $1`
+	var n int
+	if err := r.db.Conn(ctx).QueryRow(ctx, query, ReportPending).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count reports: %w", err)
+	}
+	return n, nil
+}

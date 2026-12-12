@@ -175,6 +175,9 @@ func New(pool *pgxpool.Pool, feedModule removableContent, profileModule reported
 	if err := jobs.Schedule(runner, "moderation-prune-actions", PruneActionsArgs{}, pruneActionsEvery); err != nil {
 		return Module{}, fmt.Errorf("moderation: %w", err)
 	}
+	if err := jobs.Register(runner, m.announceReport, jobs.Options{Timeout: 30 * time.Second, MaxAttempts: 3}); err != nil {
+		return Module{}, fmt.Errorf("moderation: %w", err)
+	}
 	if err := jobs.Register(runner, m.announceVerification, jobs.Options{Timeout: 30 * time.Second, MaxAttempts: 3}); err != nil {
 		return Module{}, fmt.Errorf("moderation: %w", err)
 	}
