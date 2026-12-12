@@ -114,6 +114,7 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, startMyUsosVerificationOperation, verification.startMyUsosVerification)
 	huma.Register(api, confirmMyUsosVerificationOperation, verification.confirmMyUsosVerification)
 	huma.Register(api, verifyMyStudentEmailOperation, verification.verifyMyStudentEmail)
+	huma.Register(api, getMyLinkedLoginsOperation, verification.getMyLinkedLogins)
 	huma.Register(api, linkMyGoogleAccountOperation, verification.linkMyGoogleAccount)
 	huma.Register(api, linkMyAppleAccountOperation, verification.linkMyAppleAccount)
 	huma.Register(api, getMyInviteCodeOperation, invites.getMyInviteCode)

@@ -112,6 +112,37 @@ func (h *verificationHandler) confirmMyUsosVerification(ctx context.Context, in 
 	return nil, nil
 }
 
+type LinkedLogins struct {
+	Google bool `json:"google" doc:"The student can log in with a Google account"`
+	Apple  bool `json:"apple" doc:"The student can log in with an Apple account"`
+}
+
+type getMyLinkedLoginsOutput struct {
+	Body LinkedLogins
+}
+
+var getMyLinkedLoginsOperation = Authenticated(huma.Operation{
+	OperationID: "getMyLinkedLogins",
+	Method:      http.MethodGet,
+	Path:        "/auth/me/logins",
+	Summary:     "Get the Google and Apple logins linked to the logged-in student",
+	Description: "A login Apple removes, or one moved to another account, reads false at once.",
+	Tags:        []string{"auth"},
+})
+
+func (h *verificationHandler) getMyLinkedLogins(ctx context.Context, _ *struct{}) (*getMyLinkedLoginsOutput, error) {
+	userID, ok := UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	linked, err := h.logins.linkedLogins(ctx, userID)
+	if err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return &getMyLinkedLoginsOutput{Body: linked}, nil
+}
+
 type linkMyGoogleAccountInput struct {
 	Body struct {
 		IDToken string `json:"idToken" minLength:"1" maxLength:"8192" doc:"ID token from Google Sign-In"`

@@ -2483,6 +2483,19 @@ components:
         - siteName
         - imageUrl
       type: object
+    LinkedLogins:
+      additionalProperties: false
+      properties:
+        apple:
+          description: The student can log in with an Apple account
+          type: boolean
+        google:
+          description: The student can log in with a Google account
+          type: boolean
+      required:
+        - google
+        - apple
+      type: object
     ListActionsOutputBody:
       additionalProperties: false
       properties:
@@ -6547,6 +6560,34 @@ paths:
       security:
         - bearer: []
       summary: Let the logged-in student also log in with a Google account
+      tags:
+        - auth
+  /auth/me/logins:
+    get:
+      description: A login Apple removes, or one moved to another account, reads false at once.
+      operationId: getMyLinkedLogins
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkedLogins"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Get the Google and Apple logins linked to the logged-in student
       tags:
         - auth
   /auth/me/otp:

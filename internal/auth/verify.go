@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -93,6 +94,14 @@ func (l *logins) initVerified(ctx context.Context, userID uuid.UUID, initial Ini
 		return nil
 	}
 	return l.profiles.InitProfile(ctx, userID, initial)
+}
+
+func (l *logins) linkedLogins(ctx context.Context, userID uuid.UUID) (LinkedLogins, error) {
+	providers, err := l.identities.listProviders(ctx, userID)
+	if err != nil {
+		return LinkedLogins{}, err
+	}
+	return LinkedLogins{Google: slices.Contains(providers, ProviderGoogle), Apple: slices.Contains(providers, ProviderApple)}, nil
 }
 
 // linkProvider lets a verified student also log in with Google or Apple. An account that had only this login moves

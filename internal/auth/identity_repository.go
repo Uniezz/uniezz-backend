@@ -107,6 +107,27 @@ func (r *identityRepository) countOtherLogins(ctx context.Context, userID uuid.U
 	return n, nil
 }
 
+func (r *identityRepository) listProviders(ctx context.Context, userID uuid.UUID) ([]Provider, error) {
+	const query = `SELECT provider FROM user_identities WHERE user_id = $1`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list identity providers: %w", err)
+	}
+	defer rows.Close()
+	var providers []Provider
+	for rows.Next() {
+		var p Provider
+		if err := rows.Scan(&p); err != nil {
+			return nil, fmt.Errorf("scan identity provider: %w", err)
+		}
+		providers = append(providers, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list identity providers: %w", err)
+	}
+	return providers, nil
+}
+
 func (r *identityRepository) listForgotten(ctx context.Context, limit int) ([]forgottenIdentityRow, error) {
 	const query = `
 		SELECT i.id, i.apple_refresh_token

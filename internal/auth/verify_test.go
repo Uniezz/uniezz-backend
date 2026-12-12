@@ -265,6 +265,29 @@ func TestLogins_LinkProvider(t *testing.T) {
 		}
 	})
 
+	t.Run("linked logins show google once it is linked and apple never linked", func(t *testing.T) {
+		e := newVerifyEnv(t)
+		userID := verifiedUser(t, e)
+		if got, err := e.logins.linkedLogins(ctx, userID); err != nil || got != (LinkedLogins{}) {
+			t.Fatalf("before linking: got %+v, %v", got, err)
+		}
+
+		if err := e.logins.linkProvider(ctx, userID, providerSignIn{Provider: ProviderGoogle, IDToken: e.provider.token(t, googleClaims(uuid.NewString()), "k1")}); err != nil {
+			t.Fatalf("linkProvider failed: %v", err)
+		}
+
+		if got, err := e.logins.linkedLogins(ctx, userID); err != nil || got != (LinkedLogins{Google: true}) {
+			t.Errorf("after linking: got %+v, %v", got, err)
+		}
+	})
+
+	t.Run("linked logins without a session is 401", func(t *testing.T) {
+		s := newAuthTestServer(t)
+		if rec := s.do(t, http.MethodGet, "/auth/me/logins", ""); rec.Code != http.StatusUnauthorized {
+			t.Errorf("expected 401, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
 	t.Run("linking the same google account again changes nothing", func(t *testing.T) {
 		e := newVerifyEnv(t)
 		userID := verifiedUser(t, e)
