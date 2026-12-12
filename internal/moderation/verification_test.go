@@ -186,6 +186,49 @@ func TestVerification(t *testing.T) {
 		expectError(t, rec, http.StatusConflict, "verification_decided")
 	})
 
+	t.Run("the front and back of the student ID make one request, and deciding deletes both", func(t *testing.T) {
+		e := newTestEnv(t)
+		u := e.unverifiedUser(t)
+		mod := e.staff(t, auth.RoleModerator)
+		front, back := e.studentIDPhoto(t, u), e.studentIDPhoto(t, u)
+		created := decode[VerificationRequest](t, e.api.Post("/moderation/verifications", u.bearer, map[string]any{"mediaId": front, "backMediaId": back}), http.StatusCreated)
+
+		list := decode[listVerificationsOutputBody](t, e.api.Get("/moderation/verifications?limit=50", mod.bearer), http.StatusOK)
+		i := slices.IndexFunc(list.Items, func(q QueuedVerification) bool { return q.ID == created.ID })
+		if i < 0 || list.Items[i].PhotoURL == nil || list.Items[i].BackPhotoURL == nil || *list.Items[i].PhotoURL == *list.Items[i].BackPhotoURL {
+			t.Fatalf("expected one request with both photos in the queue, got %+v", list.Items)
+		}
+
+		rec := e.api.Put("/moderation/verifications/"+created.ID.String()+"/decision", mod.bearer, map[string]any{"status": "approved"})
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if !e.media.deleted[front] || !e.media.deleted[back] {
+			t.Error("expected both photos to be deleted")
+		}
+	})
+
+	t.Run("the same photo as front and back is 400 invalid_photo", func(t *testing.T) {
+		e := newTestEnv(t)
+		u := e.unverifiedUser(t)
+		photo := e.studentIDPhoto(t, u)
+
+		rec := e.api.Post("/moderation/verifications", u.bearer, map[string]any{"mediaId": photo, "backMediaId": photo})
+		expectError(t, rec, http.StatusBadRequest, "invalid_photo")
+	})
+
+	t.Run("a back photo of another student is 400 and the claimed front is deleted", func(t *testing.T) {
+		e := newTestEnv(t)
+		u := e.unverifiedUser(t)
+		front := e.studentIDPhoto(t, u)
+
+		rec := e.api.Post("/moderation/verifications", u.bearer, map[string]any{"mediaId": front, "backMediaId": e.studentIDPhoto(t, e.user(t))})
+		expectError(t, rec, http.StatusBadRequest, "invalid_photo")
+		if !e.media.deleted[front] {
+			t.Error("expected the claimed front photo to be deleted")
+		}
+	})
+
 	t.Run("declining keeps the student unverified, deletes the photo and shows the reason", func(t *testing.T) {
 		e := newTestEnv(t)
 		u := e.unverifiedUser(t)

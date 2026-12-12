@@ -32,12 +32,14 @@ type QueuedVerification struct {
 	LastName     *string   `json:"lastName" nullable:"true" doc:"Null when the student has not entered it" example:"Kowalski"`
 	UniversityID string    `json:"universityId" example:"kul"`
 	PhotoURL     *string   `json:"photoUrl" nullable:"true" doc:"Link to the student ID photo, valid for 10 minutes; null when the photo is gone"`
+	BackPhotoURL *string   `json:"backPhotoUrl" nullable:"true" doc:"Link to the photo of the student ID's back, valid for 10 minutes; null when none was sent or it is gone"`
 	CreatedAt    time.Time `json:"createdAt"`
 }
 
 type requestMyVerificationInput struct {
 	Body struct {
-		MediaID uuid.UUID `json:"mediaId" format:"uuid" doc:"Uploaded media of kind student_id"`
+		MediaID     uuid.UUID  `json:"mediaId" format:"uuid" doc:"Uploaded media of kind student_id: the front of the student ID"`
+		BackMediaID *uuid.UUID `json:"backMediaId,omitempty" format:"uuid" doc:"Uploaded media of kind student_id: the back of the student ID, which moderators see beside the front"`
 	}
 }
 
@@ -49,8 +51,8 @@ var requestMyVerificationOperation = auth.Authenticated(auth.AllowUnverified(hum
 	OperationID:   "requestMyVerification",
 	Method:        http.MethodPost,
 	Path:          "/moderation/verifications",
-	Summary:       "Ask moderators to verify the logged-in student from a student ID photo",
-	Description:   "The photo is seen only by moderators and deleted once they decide; a request nobody decides within 14 days is declined as not_reviewed. One request can be pending at a time, and at most 3 can be sent a day.",
+	Summary:       "Ask moderators to verify the logged-in student from photos of their student ID",
+	Description:   "The front and optionally the back of the student ID, in one request. The photos are seen only by moderators and deleted once they decide; a request nobody decides within 14 days is declined as not_reviewed. One request can be pending at a time, and at most 3 can be sent a day.",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests},
@@ -62,7 +64,7 @@ func (h *verificationHandler) requestMyVerification(ctx context.Context, in *req
 		return nil, httpapi.Unauthorized()
 	}
 
-	v, err := h.moderation.requestVerification(ctx, userID, in.Body.MediaID)
+	v, err := h.moderation.requestVerification(ctx, userID, verificationPhotos{Front: in.Body.MediaID, Back: in.Body.BackMediaID})
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}
