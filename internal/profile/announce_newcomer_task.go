@@ -33,7 +33,34 @@ func (m Module) announceNewcomer(ctx context.Context, args AnnounceNewcomerArgs)
 }
 
 func newcomerText(n *newcomerRow) string {
-	return fmt.Sprintf("👋 New student: %s · %s · #%d", studentName(n.FirstName, n.LastName), strings.ToUpper(n.UniversityID), n.Number)
+	return fmt.Sprintf("👋 New student: %s · %s · %s · #%d", studentName(n.FirstName, n.LastName), strings.ToUpper(n.UniversityID), verifiedByText(n.VerifiedBy), n.Number)
+}
+
+var verifiedByTexts = map[string]string{"usos": "USOS", "email": "email", "document": "document"}
+
+func verifiedByText(by *string) string {
+	if by == nil {
+		return "⏳ not verified"
+	}
+	return verifiedByTexts[*by]
+}
+
+type AnnounceVerifiedArgs struct {
+	UserID uuid.UUID `json:"userId"`
+}
+
+func (AnnounceVerifiedArgs) Kind() string { return "profile.announce-verified.v1" }
+
+// announceVerified follows up on a newcomer who was announced before they verified their student status.
+func (m Module) announceVerified(ctx context.Context, args AnnounceVerifiedArgs) error {
+	n, err := m.profiles.getNewcomer(ctx, args.UserID)
+	if errors.Is(err, ErrNotFound) || (err == nil && n.VerifiedBy == nil) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return m.newcomers.Send(ctx, fmt.Sprintf("✅ Verified: %s · %s · %s", studentName(n.FirstName, n.LastName), strings.ToUpper(n.UniversityID), verifiedByText(n.VerifiedBy)))
 }
 
 func studentName(first, last *string) string {

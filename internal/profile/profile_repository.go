@@ -47,6 +47,7 @@ type newcomerRow struct {
 	FirstName    *string
 	LastName     *string
 	UniversityID string
+	VerifiedBy   *string
 	Number       int
 }
 
@@ -113,6 +114,19 @@ func (r *profileRepository) get(ctx context.Context, userID uuid.UUID) (*profile
 	return p, nil
 }
 
+func (r *profileRepository) isOnboarded(ctx context.Context, userID uuid.UUID) (bool, error) {
+	const query = `SELECT onboarded_at IS NOT NULL FROM users WHERE id = $1 AND deleted_at IS NULL`
+	var onboarded bool
+	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&onboarded)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("get onboarded: %w", err)
+	}
+	return onboarded, nil
+}
+
 func (r *profileRepository) markOnboarded(ctx context.Context, userID uuid.UUID) (bool, error) {
 	const query = `UPDATE users SET onboarded_at = NOW() WHERE id = $1 AND onboarded_at IS NULL`
 	tag, err := r.db.Conn(ctx).Exec(ctx, query, userID)
@@ -124,14 +138,14 @@ func (r *profileRepository) markOnboarded(ctx context.Context, userID uuid.UUID)
 
 func (r *profileRepository) getNewcomer(ctx context.Context, userID uuid.UUID) (*newcomerRow, error) {
 	const query = `
-		SELECT u.first_name, u.last_name, u.university_id,
+		SELECT u.first_name, u.last_name, u.university_id, u.verified_by,
 			(SELECT COUNT(*) FROM users o
-			 WHERE o.onboarded_at IS NOT NULL AND o.verified_at IS NOT NULL AND o.deleted_at IS NULL AND o.banned_at IS NULL
+			 WHERE o.onboarded_at IS NOT NULL AND o.deleted_at IS NULL AND o.banned_at IS NULL
 			   AND (o.onboarded_at, o.id) <= (u.onboarded_at, u.id))
 		FROM users u
-		WHERE u.id = $1 AND u.onboarded_at IS NOT NULL AND u.verified_at IS NOT NULL AND u.deleted_at IS NULL AND u.banned_at IS NULL`
+		WHERE u.id = $1 AND u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL AND u.banned_at IS NULL`
 	var n newcomerRow
-	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&n.FirstName, &n.LastName, &n.UniversityID, &n.Number)
+	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&n.FirstName, &n.LastName, &n.UniversityID, &n.VerifiedBy, &n.Number)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -145,7 +159,7 @@ func (r *profileRepository) getLeaver(ctx context.Context, userID uuid.UUID) (*l
 	const query = `
 		SELECT first_name, last_name, university_id
 		FROM users
-		WHERE id = $1 AND onboarded_at IS NOT NULL AND verified_at IS NOT NULL AND banned_at IS NULL`
+		WHERE id = $1 AND onboarded_at IS NOT NULL AND banned_at IS NULL`
 	var l leaverRow
 	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&l.FirstName, &l.LastName, &l.UniversityID)
 	if errors.Is(err, pgx.ErrNoRows) {

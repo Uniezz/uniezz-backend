@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/google/uuid"
 )
 
@@ -34,7 +35,7 @@ func TestAnnounceNewcomer(t *testing.T) {
 		}
 
 		sent := e.newcomers.sent()[before:]
-		want := fmt.Sprintf("👋 New student: Anna Kowalska · UMCS · #%d", place)
+		want := fmt.Sprintf("👋 New student: Anna Kowalska · UMCS · email · #%d", place)
 		if len(sent) != 1 || sent[0] != want {
 			t.Errorf("sent = %q, want [%q]", sent, want)
 		}
@@ -54,6 +55,53 @@ func TestAnnounceNewcomer(t *testing.T) {
 		sent := e.newcomers.sent()[before:]
 		if len(sent) != 1 || !strings.Contains(sent[0], "(no name yet) · KUL") {
 			t.Errorf("sent = %q", sent)
+		}
+	})
+
+	t.Run("an unverified student is announced as not verified, and again once verified", func(t *testing.T) {
+		u := e.otpUser(t)
+		if _, err := e.pool.Exec(ctx, "UPDATE users SET email = NULL, verified_at = NULL, verified_by = NULL WHERE id = $1", u.id); err != nil {
+			t.Fatal(err)
+		}
+		before := len(e.newcomers.sent())
+
+		if err := e.module.announceNewcomer(ctx, AnnounceNewcomerArgs{UserID: u.id}); err != nil {
+			t.Fatalf("announceNewcomer: %v", err)
+		}
+		if _, err := e.pool.Exec(ctx, "UPDATE users SET verified_at = NOW(), verified_by = 'document' WHERE id = $1", u.id); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.module.announceVerified(ctx, AnnounceVerifiedArgs{UserID: u.id}); err != nil {
+			t.Fatalf("announceVerified: %v", err)
+		}
+
+		sent := e.newcomers.sent()[before:]
+		if len(sent) != 2 || !strings.Contains(sent[0], "· KUL · ⏳ not verified · #") || !strings.HasPrefix(sent[1], "✅ Verified: ") || !strings.HasSuffix(sent[1], "· KUL · document") {
+			t.Errorf("sent = %q", sent)
+		}
+	})
+
+	t.Run("verifying an onboarded student queues the follow-up, a fresh sign-up does not", func(t *testing.T) {
+		onboarded := e.otpUser(t)
+		fresh := e.otpUser(t)
+		if _, err := e.pool.Exec(ctx, "UPDATE users SET onboarded_at = NULL WHERE id = $1", fresh.id); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, id := range []uuid.UUID{onboarded.id, fresh.id} {
+			if err := e.module.InitProfile(ctx, id, auth.InitialProfile{}); err != nil {
+				t.Fatalf("InitProfile: %v", err)
+			}
+		}
+
+		for id, want := range map[uuid.UUID]int{onboarded.id: 1, fresh.id: 0} {
+			var n int
+			if err := e.pool.QueryRow(ctx, "SELECT COUNT(*) FROM jobs WHERE kind = $1 AND payload->>'userId' = $2", AnnounceVerifiedArgs{}.Kind(), id.String()).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			if n != want {
+				t.Errorf("user %s: %d follow-up jobs, want %d", id, n, want)
+			}
 		}
 	})
 
