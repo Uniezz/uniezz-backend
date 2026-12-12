@@ -28,7 +28,7 @@ func (m Module) announceVerification(ctx context.Context, _ AnnounceVerification
 	if err != nil {
 		return err
 	}
-	return m.alerts.Send(ctx, fmt.Sprintf("🎓 Nowa prośba o weryfikację legitymacji. Oczekujące: %d.", n))
+	return m.alerts.Send(ctx, fmt.Sprintf("🎓 A student asked to verify with a student ID · %d pending in total · check the moderation panel", n))
 }
 
 type ExpireVerificationsArgs struct{}

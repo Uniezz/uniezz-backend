@@ -70,8 +70,14 @@ func (m Module) createReport(ctx context.Context, reporterID uuid.UUID, in repor
 			ReporterID: reporterID, TargetType: in.TargetType, TargetID: in.TargetID,
 			TargetAuthorID: authorID, Reason: in.Reason, Details: details, Snapshot: snapshot,
 		})
-		if err != nil || in.TargetType != targetCandidate {
+		if err != nil {
 			return err
+		}
+		if err := m.runner.Enqueue(ctx, AnnounceReportArgs{ReporterID: reporterID, TargetType: in.TargetType}); err != nil {
+			return err
+		}
+		if in.TargetType != targetCandidate {
+			return nil
 		}
 		return m.candidates.HideCandidate(ctx, reporterID, authorID)
 	})

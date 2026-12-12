@@ -9,7 +9,7 @@ const (
 	maxPreviewLength = 150
 	defaultLanguage  = "pl"
 	photoPreview     = "📷"
-	fallbackTitle    = "Uniezz"
+	fallbackTitle    = "uniezz"
 	eventOthers      = Event("others")
 )
 
@@ -125,13 +125,13 @@ var phrases = map[Event]map[string]string{
 		"es": "Me gusta en tu comentario",
 	},
 	EventReferral: {
-		"pl": "Dołącza do Uniezz z Twojego zaproszenia",
-		"en": "Joined Uniezz with your invite",
-		"uk": "Тепер в Uniezz за вашим запрошенням",
-		"ru": "Теперь в Uniezz по вашему приглашению",
-		"be": "Цяпер у Uniezz па вашым запрашэнні",
-		"de": "Ist Uniezz über deine Einladung beigetreten",
-		"es": "Se unió a Uniezz con tu invitación",
+		"pl": "Dołącza do uniezz z Twojego zaproszenia",
+		"en": "Joined uniezz with your invite",
+		"uk": "Тепер в uniezz за вашим запрошенням",
+		"ru": "Теперь в uniezz по вашему приглашению",
+		"be": "Цяпер у uniezz па вашым запрашэнні",
+		"de": "Ist uniezz über deine Einladung beigetreten",
+		"es": "Se unió a uniezz con tu invitación",
 	},
 	eventOthers: {
 		"pl": "%s i jeszcze %d",
