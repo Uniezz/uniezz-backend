@@ -651,6 +651,34 @@ func TestMemberCandidates(t *testing.T) {
 		}
 	})
 
+	t.Run("a student carries the name of their role and others null", func(t *testing.T) {
+		owner, staff := e.friends(t)
+		plain := e.befriend(t, owner)
+		ctx := context.Background()
+		key, name := "editor-"+uuid.NewString()[:8], "FAQ editor "+uuid.NewString()[:8]
+		if _, err := e.pool.Exec(ctx, `WITH r AS (INSERT INTO roles (key, name) VALUES ($1, $2) RETURNING key)
+			INSERT INTO user_roles (user_id, role) SELECT $3, key FROM r`, key, name, staff.id); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, _ = e.pool.Exec(context.Background(), "DELETE FROM user_roles WHERE role = $1", key)
+			_, _ = e.pool.Exec(context.Background(), "DELETE FROM roles WHERE key = $1", key)
+		})
+
+		items := decode[candidatePage](t, e.api.Get("/chat/members/candidates", owner.bearer), http.StatusOK).Items
+		if len(items) != 2 {
+			t.Fatalf("candidates = %+v, want %s and %s", items, staff.id, plain.id)
+		}
+		for _, s := range items {
+			if *s.ID == staff.id && (s.RoleName == nil || *s.RoleName != name) {
+				t.Errorf("roleName of staff = %v, want %s", s.RoleName, name)
+			}
+			if *s.ID == plain.id && s.RoleName != nil {
+				t.Errorf("roleName of plain = %v, want null", *s.RoleName)
+			}
+		}
+	})
+
 	t.Run("without a session it answers 401", func(t *testing.T) {
 		if rec := e.api.Get("/chat/members/candidates"); rec.Code != http.StatusUnauthorized {
 			t.Errorf("status = %d, want 401", rec.Code)

@@ -62,6 +62,7 @@ func (m Module) profile(ctx context.Context, userID uuid.UUID, roles []auth.Role
 		Privacy:        p.Privacy.withDefaults(),
 		Coins:          coins,
 		Roles:          text.NonNil(roles),
+		RoleName:       p.RoleName,
 		Permissions:    text.NonNil(permissions),
 		FollowersCount: followersCount,
 		FollowingCount: followingCount,

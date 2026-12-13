@@ -36,6 +36,7 @@ type Profile struct {
 	Privacy        Privacy           `json:"privacy"`
 	Coins          int               `json:"coins" minimum:"0" doc:"Uniezz coins the student has earned. Only the student sees them, and nothing spends them yet." example:"100"`
 	Roles          []auth.Role       `json:"roles" doc:"Staff roles of the student; empty for students without one"`
+	RoleName       *string           `json:"roleName" nullable:"true" doc:"Name of the student's staff role as set in the admin panel; null for students without one" example:"FAQ editor"`
 	Permissions    []auth.Permission `json:"permissions" doc:"What the student's staff role lets them do in the admin panel; empty for students without one"`
 	FollowersCount int64             `json:"followersCount" minimum:"0"`
 	FollowingCount int64             `json:"followingCount" minimum:"0"`

@@ -17,6 +17,7 @@ type studentRow struct {
 	UniversityID string
 	Avatar       *media.Ref
 	Roles        []auth.Role
+	RoleName     *string
 }
 
 type profileCardRow struct {
@@ -38,7 +39,7 @@ func newStudentRepository(db database.DB) *studentRepository {
 
 func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]studentRow, error) {
 	const query = `
-		SELECT u.id, u.first_name, u.last_name, u.university_id, a.kind, a.object_key, u.roles
+		SELECT u.id, u.first_name, u.last_name, u.university_id, a.kind, a.object_key, u.roles, u.role_name
 		FROM public_profiles u
 		LEFT JOIN ready_media a ON a.id = u.avatar_media_id
 		WHERE u.id = ANY($1)`
@@ -52,7 +53,7 @@ func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]stu
 	for rows.Next() {
 		var s studentRow
 		var kind, key *string
-		if err := rows.Scan(&s.ID, &s.FirstName, &s.LastName, &s.UniversityID, &kind, &key, &s.Roles); err != nil {
+		if err := rows.Scan(&s.ID, &s.FirstName, &s.LastName, &s.UniversityID, &kind, &key, &s.Roles, &s.RoleName); err != nil {
 			return nil, fmt.Errorf("scan student: %w", err)
 		}
 		s.Avatar = media.RefOf(kind, key)
