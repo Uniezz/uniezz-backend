@@ -31,7 +31,14 @@ func (l *logins) signInWithProvider(ctx context.Context, in providerSignIn) (uui
 	if err != nil {
 		return uuid.Nil, err
 	}
-	if _, err := lookupUniversity(ctx, l.universities, in.UniversityID); err != nil {
+	if in.UniversityID != "" {
+		if _, err := lookupUniversity(ctx, l.universities, in.UniversityID); err != nil {
+			return uuid.Nil, err
+		}
+	} else if _, err := l.identities.get(ctx, acc.Provider, acc.Subject); errors.Is(err, errIdentityNotFound) {
+		// before the Apple code exchange, so the code stays unused for the retry with a university
+		return uuid.Nil, ErrUniversityRequired
+	} else if err != nil {
 		return uuid.Nil, err
 	}
 	if in.FirstName != "" || in.LastName != "" {
@@ -59,6 +66,9 @@ func (l *logins) signInWithProvider(ctx context.Context, in providerSignIn) (uui
 			}
 			if !errors.Is(err, errIdentityNotFound) {
 				return err
+			}
+			if in.UniversityID == "" {
+				return ErrUniversityRequired
 			}
 			if userID, err = l.users.createUnverified(ctx, in.UniversityID, acc.FirstName, acc.LastName); err != nil {
 				return err

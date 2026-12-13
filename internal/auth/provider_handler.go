@@ -13,8 +13,8 @@ type providerHandler struct {
 
 type googleLoginInput struct {
 	Body struct {
-		IDToken    string       `json:"idToken" minLength:"1" maxLength:"8192" doc:"ID token from Google Sign-In"`
-		University UniversityID `json:"university" minLength:"1" maxLength:"32" doc:"University of a new account; ignored when the Google account is already registered" example:"kul"`
+		IDToken    string        `json:"idToken" minLength:"1" maxLength:"8192" doc:"ID token from Google Sign-In"`
+		University *UniversityID `json:"university,omitempty" minLength:"1" maxLength:"32" doc:"University of a new account; ignored when the Google account is already registered. Omit it to sign in only if the account exists" example:"kul"`
 	}
 }
 
@@ -27,17 +27,21 @@ var googleLoginOperation = huma.Operation{
 	Method:      http.MethodPost,
 	Path:        "/auth/google",
 	Summary:     "Log in with a Google account",
-	Description: "Returns a session. A new account is created unverified: it can read and manage its own profile but gets 403 not_verified on other writes until the student verifies their status. A banned student gets 403 banned.",
+	Description: "Returns a session. A new account is created unverified: it can read and manage its own profile but gets 403 not_verified on other writes until the student verifies their status. Without university a new account gets 400 university_required and nothing is created, so the same token can be sent again with it; a banned student gets 403 banned.",
 	Tags:        []string{"auth"},
 	Errors:      []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusBadGateway},
 }
 
 func (h *providerHandler) logInWithGoogle(ctx context.Context, in *googleLoginInput) (*providerLoginOutput, error) {
-	userID, err := h.logins.signInWithProvider(ctx, providerSignIn{
-		Provider:     ProviderGoogle,
-		IDToken:      in.Body.IDToken,
-		UniversityID: in.Body.University,
-	})
+	signIn := providerSignIn{
+		Provider: ProviderGoogle,
+		IDToken:  in.Body.IDToken,
+	}
+	if in.Body.University != nil {
+		signIn.UniversityID = *in.Body.University
+	}
+
+	userID, err := h.logins.signInWithProvider(ctx, signIn)
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}
@@ -50,11 +54,11 @@ func (h *providerHandler) logInWithGoogle(ctx context.Context, in *googleLoginIn
 
 type appleLoginInput struct {
 	Body struct {
-		IDToken           string       `json:"idToken" minLength:"1" maxLength:"8192" doc:"Identity token from Sign in with Apple"`
-		University        UniversityID `json:"university" minLength:"1" maxLength:"32" doc:"University of a new account; ignored when the Apple account is already registered" example:"kul"`
-		AuthorizationCode *string      `json:"authorizationCode,omitempty" maxLength:"1024" doc:"Authorization code from Sign in with Apple, used to revoke the sign-in when the account is deleted"`
-		FirstName         *string      `json:"firstName,omitempty" maxLength:"500" doc:"Given name, which Apple shares only on the first sign-in; up to 100 characters after cleaning" example:"Jan"`
-		LastName          *string      `json:"lastName,omitempty" maxLength:"500" doc:"Family name, which Apple shares only on the first sign-in; up to 100 characters after cleaning" example:"Kowalski"`
+		IDToken           string        `json:"idToken" minLength:"1" maxLength:"8192" doc:"Identity token from Sign in with Apple"`
+		University        *UniversityID `json:"university,omitempty" minLength:"1" maxLength:"32" doc:"University of a new account; ignored when the Apple account is already registered. Omit it to sign in only if the account exists" example:"kul"`
+		AuthorizationCode *string       `json:"authorizationCode,omitempty" maxLength:"1024" doc:"Authorization code from Sign in with Apple, used to revoke the sign-in when the account is deleted"`
+		FirstName         *string       `json:"firstName,omitempty" maxLength:"500" doc:"Given name, which Apple shares only on the first sign-in; up to 100 characters after cleaning" example:"Jan"`
+		LastName          *string       `json:"lastName,omitempty" maxLength:"500" doc:"Family name, which Apple shares only on the first sign-in; up to 100 characters after cleaning" example:"Kowalski"`
 	}
 }
 
@@ -63,16 +67,18 @@ var appleLoginOperation = huma.Operation{
 	Method:      http.MethodPost,
 	Path:        "/auth/apple",
 	Summary:     "Log in with an Apple account",
-	Description: "Returns a session. A new account is created unverified: it can read and manage its own profile but gets 403 not_verified on other writes until the student verifies their status. A banned student gets 403 banned.",
+	Description: "Returns a session. A new account is created unverified: it can read and manage its own profile but gets 403 not_verified on other writes until the student verifies their status. Without university a new account gets 400 university_required and nothing is created, so the same token can be sent again with it; a banned student gets 403 banned.",
 	Tags:        []string{"auth"},
 	Errors:      []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusBadGateway},
 }
 
 func (h *providerHandler) logInWithApple(ctx context.Context, in *appleLoginInput) (*providerLoginOutput, error) {
 	signIn := providerSignIn{
-		Provider:     ProviderApple,
-		IDToken:      in.Body.IDToken,
-		UniversityID: in.Body.University,
+		Provider: ProviderApple,
+		IDToken:  in.Body.IDToken,
+	}
+	if in.Body.University != nil {
+		signIn.UniversityID = *in.Body.University
 	}
 	if in.Body.AuthorizationCode != nil {
 		signIn.AuthorizationCode = *in.Body.AuthorizationCode

@@ -10,6 +10,7 @@ import (
 var (
 	ErrUnknownUniversity    = errors.New("unknown university")
 	ErrUniversityNotFound   = errors.New("university not found")
+	ErrUniversityRequired   = errors.New("university required for a new account")
 	ErrUniversityExists     = errors.New("university already exists")
 	ErrDomainTaken          = errors.New("email domain belongs to another university")
 	ErrFacultyInUse         = errors.New("faculty still has courses")
@@ -61,6 +62,7 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrInvalidIdentity, Status: http.StatusInternalServerError, Code: "internal_error"},
 	{Err: ErrUnknownUniversity, Status: http.StatusBadRequest, Code: "unknown_university"},
 	{Err: ErrUniversityNotFound, Status: http.StatusNotFound, Code: "not_found"},
+	{Err: ErrUniversityRequired, Status: http.StatusBadRequest, Code: "university_required"},
 	{Err: ErrUniversityExists, Status: http.StatusConflict, Code: "university_exists"},
 	{Err: ErrDomainTaken, Status: http.StatusConflict, Code: "domain_taken"},
 	{Err: ErrFacultyInUse, Status: http.StatusConflict, Code: "faculty_in_use"},

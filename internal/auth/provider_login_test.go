@@ -2,7 +2,13 @@ package auth
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -69,6 +75,88 @@ func TestLogins_SignInWithProvider(t *testing.T) {
 		_, err := l.signInWithProvider(ctx, providerSignIn{Provider: ProviderGoogle, IDToken: p.token(t, googleClaims(uuid.NewString()), "k1"), UniversityID: "nope"})
 		if !errors.Is(err, ErrUnknownUniversity) {
 			t.Errorf("expected ErrUnknownUniversity, got %v", err)
+		}
+	})
+
+	t.Run("an existing account signs in without a university", func(t *testing.T) {
+		subject := uuid.NewString()
+		first := signIn(t, subject)
+
+		second, err := l.signInWithProvider(ctx, providerSignIn{Provider: ProviderGoogle, IDToken: p.token(t, googleClaims(subject), "k1")})
+		if err != nil {
+			t.Fatalf("signInWithProvider failed: %v", err)
+		}
+		if second != first {
+			t.Errorf("expected the same account, got %s and %s", first, second)
+		}
+	})
+
+	t.Run("a new account without a university is university_required and nothing is created, so the same token can retry", func(t *testing.T) {
+		subject := uuid.NewString()
+		token := p.token(t, googleClaims(subject), "k1")
+
+		_, err := l.signInWithProvider(ctx, providerSignIn{Provider: ProviderGoogle, IDToken: token})
+		if !errors.Is(err, ErrUniversityRequired) {
+			t.Fatalf("expected ErrUniversityRequired, got %v", err)
+		}
+		if status, code := errorResponses.Lookup(err); status != http.StatusBadRequest || code != "university_required" {
+			t.Errorf("expected 400 university_required, got %d %q", status, code)
+		}
+		var n int
+		if err := pool.QueryRow(ctx, "SELECT COUNT(*) FROM user_identities WHERE provider = $1 AND subject = $2", ProviderGoogle, subject).Scan(&n); err != nil {
+			t.Fatalf("count identities: %v", err)
+		}
+		if n != 0 {
+			t.Errorf("expected no identity, got %d", n)
+		}
+
+		userID, err := l.signInWithProvider(ctx, providerSignIn{Provider: ProviderGoogle, IDToken: token, UniversityID: uniKUL})
+		if err != nil {
+			t.Fatalf("retry failed: %v", err)
+		}
+		deleteUserOnCleanup(t, pool, userID)
+	})
+
+	t.Run("an apple code is not spent on university_required and is exchanged on the retry", func(t *testing.T) {
+		var mu sync.Mutex
+		spent := map[string]bool{}
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			defer mu.Unlock()
+			code := r.FormValue("code")
+			if spent[code] {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			spent[code] = true
+			_, _ = w.Write([]byte(`{"refresh_token":"rt-` + code + `"}`))
+		}))
+		t.Cleanup(srv.Close)
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		l.apple = &appleClient{baseURL: srv.URL, clientID: "com.uniezz", teamID: "team", keyID: "key", key: key, http: srv.Client()}
+		t.Cleanup(func() { l.apple = nil })
+
+		subject := uuid.NewString()
+		in := providerSignIn{Provider: ProviderApple, IDToken: p.token(t, appleClaims(subject), "k1"), AuthorizationCode: "code-" + subject}
+		if _, err := l.signInWithProvider(ctx, in); !errors.Is(err, ErrUniversityRequired) {
+			t.Fatalf("expected ErrUniversityRequired, got %v", err)
+		}
+		in.UniversityID = uniKUL
+		userID, err := l.signInWithProvider(ctx, in)
+		if err != nil {
+			t.Fatalf("retry failed: %v", err)
+		}
+		deleteUserOnCleanup(t, pool, userID)
+
+		var refreshToken *string
+		if err := pool.QueryRow(ctx, "SELECT apple_refresh_token FROM user_identities WHERE provider = $1 AND subject = $2", ProviderApple, subject).Scan(&refreshToken); err != nil {
+			t.Fatalf("read identity: %v", err)
+		}
+		if refreshToken == nil || *refreshToken != "rt-code-"+subject {
+			t.Errorf("refresh token = %v, want rt-code-%s", refreshToken, subject)
 		}
 	})
 
