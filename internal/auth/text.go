@@ -18,6 +18,7 @@ const (
 	maxDomainLength         = 253
 	maxDomains              = 20
 	maxFaculties            = 50
+	maxRoleNameLength       = 40
 )
 
 var (
@@ -70,4 +71,12 @@ func cleanDomains(domains []string) ([]string, error) {
 	}
 	slices.Sort(clean)
 	return slices.Compact(clean), nil
+}
+
+func cleanRoleName(name string) (string, error) {
+	clean := text.Plain(name, false)
+	if clean == "" || utf8.RuneCountInString(clean) > maxRoleNameLength {
+		return "", ErrInvalidInput
+	}
+	return clean, nil
 }

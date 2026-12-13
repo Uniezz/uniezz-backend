@@ -98,6 +98,7 @@ func (m Module) Register(api huma.API) {
 	invites := &inviteCodeHandler{auth: m}
 	providers := &providerHandler{logins: m.logins}
 	verification := &verificationHandler{usos: m.usos, otp: m.otp, logins: m.logins}
+	roles := &roleHandler{auth: m}
 
 	huma.Register(api, usosStartOperation, usos.start)
 	huma.Register(api, usosCallbackOperation, usos.callback)
@@ -117,6 +118,15 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, getMyLinkedLoginsOperation, verification.getMyLinkedLogins)
 	huma.Register(api, linkMyGoogleAccountOperation, verification.linkMyGoogleAccount)
 	huma.Register(api, linkMyAppleAccountOperation, verification.linkMyAppleAccount)
+	huma.Register(api, listPermissionsOperation, roles.listPermissions)
+	huma.Register(api, listRolesOperation, roles.listRoles)
+	huma.Register(api, createRoleOperation, roles.createRole)
+	huma.Register(api, getRoleOperation, roles.getRole)
+	huma.Register(api, updateRoleOperation, roles.updateRole)
+	huma.Register(api, deleteRoleOperation, roles.deleteRole)
+	huma.Register(api, listRoleMembersOperation, roles.listRoleMembers)
+	huma.Register(api, assignRoleOperation, roles.assignRole)
+	huma.Register(api, unassignRoleOperation, roles.unassignRole)
 	huma.Register(api, getMyInviteCodeOperation, invites.getMyInviteCode)
 	huma.Register(api, redeemInviteOperation, invites.redeemInvite)
 }

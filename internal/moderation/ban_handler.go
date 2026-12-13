@@ -42,7 +42,7 @@ var getBanOperation = auth.Authorized(huma.Operation{
 	Description: "Moderators and admins only.",
 	Tags:        []string{"moderation"},
 	Errors:      []int{http.StatusNotFound},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionBans)
 
 func (h *banHandler) getBan(ctx context.Context, in *banInput) (*getBanOutput, error) {
 	ban, err := h.moderation.ban(ctx, in.ID)
@@ -61,7 +61,7 @@ var banUserOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionBans)
 
 func (h *banHandler) banUser(ctx context.Context, in *banUserInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -83,7 +83,7 @@ var unbanUserOperation = auth.Authorized(huma.Operation{
 	Description:   "The student can sign in again, sessions from before the ban work again until they expire, and the student is told by email. Unbanning a student who is not banned succeeds and tells nobody.",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionBans)
 
 func (h *banHandler) unbanUser(ctx context.Context, in *banInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)

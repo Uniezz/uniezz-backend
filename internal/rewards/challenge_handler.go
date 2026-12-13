@@ -140,7 +140,7 @@ var listChallengesOperation = auth.Authorized(huma.Operation{
 	Description: "Newest first. Admins only.",
 	Tags:        []string{"rewards"},
 	Errors:      []int{http.StatusBadRequest},
-}, auth.RoleAdmin)
+}, auth.PermissionRewards)
 
 func (h *challengeHandler) listChallenges(ctx context.Context, in *listChallengesInput) (*listChallengesOutput, error) {
 	items, next, err := h.rewards.listChallenges(ctx, challengeQuery{Cursor: in.Cursor, Limit: in.Limit})
@@ -162,7 +162,7 @@ var createChallengeOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"rewards"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest},
-}, auth.RoleAdmin)
+}, auth.PermissionRewards)
 
 func (h *challengeHandler) createChallenge(ctx context.Context, in *createChallengeInput) (*challengeOutput, error) {
 	challenge, err := h.rewards.createChallenge(ctx, challengeChange{
@@ -188,7 +188,7 @@ var getChallengeOperation = auth.Authorized(huma.Operation{
 	Description: "Archived challenges too. Admins only.",
 	Tags:        []string{"rewards"},
 	Errors:      []int{http.StatusNotFound},
-}, auth.RoleAdmin)
+}, auth.PermissionRewards)
 
 func (h *challengeHandler) getChallenge(ctx context.Context, in *challengeInput) (*challengeOutput, error) {
 	challenge, err := h.rewards.challenge(ctx, in.ID)
@@ -206,7 +206,7 @@ var updateChallengeOperation = auth.Authorized(huma.Operation{
 	Description: "Changes only the fields that are present and returns the challenge. A new reward applies to periods completed after the change. Admins only.",
 	Tags:        []string{"rewards"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
-}, auth.RoleAdmin)
+}, auth.PermissionRewards)
 
 func (h *challengeHandler) updateChallenge(ctx context.Context, in *updateChallengeInput) (*challengeOutput, error) {
 	challenge, err := h.rewards.updateChallenge(ctx, in.ID, challengeEdit{
@@ -230,7 +230,7 @@ var archiveChallengeOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"rewards"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusNotFound},
-}, auth.RoleAdmin)
+}, auth.PermissionRewards)
 
 func (h *challengeHandler) archiveChallenge(ctx context.Context, in *challengeInput) (*struct{}, error) {
 	if err := h.rewards.archiveChallenge(ctx, in.ID); err != nil {

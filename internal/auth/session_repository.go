@@ -13,13 +13,14 @@ import (
 )
 
 type Session struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	TokenHash []byte
-	ExpiresAt time.Time
-	CreatedAt time.Time
-	Roles     []Role
-	Verified  bool
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	TokenHash   []byte
+	ExpiresAt   time.Time
+	CreatedAt   time.Time
+	Roles       []Role
+	Permissions []Permission
+	Verified    bool
 }
 
 type SessionRepository struct {
@@ -66,7 +67,8 @@ func (r *SessionRepository) GetActiveSessionByHash(
 ) (*Session, error) {
 	const query = `
 		SELECT s.id, s.user_id, s.token_hash, s.expires_at, s.created_at,
-			ARRAY(SELECT r.role FROM user_roles r WHERE r.user_id = s.user_id ORDER BY r.role),
+			ARRAY(SELECT r.role FROM user_roles r WHERE r.user_id = s.user_id AND r.role = ANY($2) ORDER BY r.role),
+			COALESCE((SELECT ro.permissions FROM user_roles r JOIN roles ro ON ro.key = r.role WHERE r.user_id = s.user_id), '{}'),
 			u.verified_at IS NOT NULL
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
@@ -74,13 +76,14 @@ func (r *SessionRepository) GetActiveSessionByHash(
 	`
 
 	var s Session
-	err := r.db.Conn(ctx).QueryRow(ctx, query, tokenHash).Scan(
+	err := r.db.Conn(ctx).QueryRow(ctx, query, tokenHash, []Role{RoleModerator, RoleAdmin}).Scan(
 		&s.ID,
 		&s.UserID,
 		&s.TokenHash,
 		&s.ExpiresAt,
 		&s.CreatedAt,
 		&s.Roles,
+		&s.Permissions,
 		&s.Verified,
 	)
 	if err != nil {

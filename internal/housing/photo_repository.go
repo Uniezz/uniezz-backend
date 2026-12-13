@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/database"
+	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -25,6 +26,7 @@ type photoRow struct {
 	CreatedAt time.Time
 	MediaKind media.Kind
 	ObjectKey string
+	IsCover   bool
 }
 
 type photoFields struct {
@@ -39,8 +41,26 @@ type photoFields struct {
 type photoFilter struct {
 	DormID *uuid.UUID
 	Status PhotoStatus
-	After  *pageCursor
+	After  *photoCursor
 	Limit  int
+}
+
+// photoCursor marks when the last photo was the dorm's chosen cover, which comes first whatever its date.
+type photoCursor struct {
+	CreatedAt time.Time `json:"c"`
+	ID        uuid.UUID `json:"i"`
+	Cover     bool      `json:"v,omitempty"`
+}
+
+func decodePhotoCursor(cursor string) (*photoCursor, error) {
+	if cursor == "" {
+		return nil, nil
+	}
+	var after photoCursor
+	if err := httpapi.DecodeCursor(cursor, &after); err != nil {
+		return nil, err
+	}
+	return &after, nil
 }
 
 type photoRepository struct {
@@ -51,11 +71,14 @@ func newPhotoRepository(db database.DB) *photoRepository {
 	return &photoRepository{db: db}
 }
 
-const photoColumns = `p.id, p.dorm_id, p.media_id, p.source, p.status, p.created_at, m.kind, m.object_key`
+const (
+	photoColumns = `p.id, p.dorm_id, p.media_id, p.source, p.status, p.created_at, m.kind, m.object_key, p.id IS NOT DISTINCT FROM d.cover_photo_id`
+	photoFrom    = `dorm_photos p JOIN ready_media m ON m.id = p.media_id JOIN dorms d ON d.id = p.dorm_id`
+)
 
 func scanPhoto(row pgx.Row) (*photoRow, error) {
 	var p photoRow
-	if err := row.Scan(&p.ID, &p.DormID, &p.MediaID, &p.Source, &p.Status, &p.CreatedAt, &p.MediaKind, &p.ObjectKey); err != nil {
+	if err := row.Scan(&p.ID, &p.DormID, &p.MediaID, &p.Source, &p.Status, &p.CreatedAt, &p.MediaKind, &p.ObjectKey, &p.IsCover); err != nil {
 		return nil, err
 	}
 	return &p, nil
@@ -85,7 +108,7 @@ func (r *photoRepository) create(ctx context.Context, f photoFields) (uuid.UUID,
 }
 
 func (r *photoRepository) get(ctx context.Context, id uuid.UUID) (*photoRow, error) {
-	const query = `SELECT ` + photoColumns + ` FROM dorm_photos p JOIN ready_media m ON m.id = p.media_id WHERE p.id = $1`
+	const query = `SELECT ` + photoColumns + ` FROM ` + photoFrom + ` WHERE p.id = $1`
 	row, err := scanPhoto(r.db.Conn(ctx).QueryRow(ctx, query, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -105,11 +128,14 @@ func (r *photoRepository) list(ctx context.Context, f photoFilter) ([]photoRow, 
 		where = append(where, "p.dorm_id = "+arg(*f.DormID))
 	}
 	if f.After != nil {
-		where = append(where, "(p.created_at, p.id) < ("+arg(f.After.CreatedAt)+", "+arg(f.After.ID)+")")
+		where = append(where, "p.id IS DISTINCT FROM d.cover_photo_id")
+		if !f.After.Cover {
+			where = append(where, "(p.created_at, p.id) < ("+arg(f.After.CreatedAt)+", "+arg(f.After.ID)+")")
+		}
 	}
-	query := `SELECT ` + photoColumns + ` FROM dorm_photos p JOIN ready_media m ON m.id = p.media_id
+	query := `SELECT ` + photoColumns + ` FROM ` + photoFrom + `
 		WHERE ` + strings.Join(where, " AND ") + `
-		ORDER BY p.created_at DESC, p.id DESC LIMIT ` + arg(f.Limit)
+		ORDER BY p.id IS NOT DISTINCT FROM d.cover_photo_id DESC, p.created_at DESC, p.id DESC LIMIT ` + arg(f.Limit)
 
 	rows, err := r.db.Conn(ctx).Query(ctx, query, args...)
 	if err != nil {
@@ -147,6 +173,29 @@ func (r *photoRepository) setStatus(ctx context.Context, id uuid.UUID, status Ph
 	}
 	if !found {
 		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *photoRepository) setCover(ctx context.Context, id uuid.UUID) error {
+	const query = `
+		UPDATE dorms d SET cover_photo_id = p.id
+		FROM dorm_photos p
+		WHERE p.id = $1 AND p.dorm_id = d.id AND p.status = $2`
+	tag, err := r.db.Conn(ctx).Exec(ctx, query, id, PhotoStatusApproved)
+	if err != nil {
+		return fmt.Errorf("set dorm cover: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *photoRepository) unsetCover(ctx context.Context, id uuid.UUID) error {
+	const query = `UPDATE dorms SET cover_photo_id = NULL WHERE cover_photo_id = $1`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, id); err != nil {
+		return fmt.Errorf("unset dorm cover: %w", err)
 	}
 	return nil
 }

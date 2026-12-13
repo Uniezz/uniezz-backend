@@ -41,7 +41,7 @@ var listQueueOperation = auth.Authorized(huma.Operation{
 	Description: "Pending reports about posts, comments, students, exam files and courses, newest first. Moderators and admins only; everyone else gets 403.",
 	Tags:        []string{"moderation"},
 	Errors:      []int{http.StatusBadRequest},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionReports)
 
 func (h *queueHandler) listQueue(ctx context.Context, in *listQueueInput) (*listQueueOutput, error) {
 	items, next, err := h.moderation.listQueue(ctx, queueQuery{Cursor: in.Cursor, Limit: in.Limit})
@@ -70,7 +70,7 @@ var getReportOperation = auth.Authorized(huma.Operation{
 	Description: "Any status, with the copy of the reported content. Moderators and admins only.",
 	Tags:        []string{"moderation"},
 	Errors:      []int{http.StatusNotFound},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionReports)
 
 func (h *queueHandler) getReport(ctx context.Context, in *getReportInput) (*getReportOutput, error) {
 	report, err := h.moderation.report(ctx, in.ID)
@@ -99,7 +99,7 @@ var updateReportOperation = auth.Authorized(huma.Operation{
 	Description: "Sets the status of this report and of every other pending report on the same target, so one decision clears them all. Sending the current status again changes nothing. Moderators and admins only.",
 	Tags:        []string{"moderation"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionReports)
 
 func (h *queueHandler) updateReport(ctx context.Context, in *updateReportInput) (*updateReportOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)

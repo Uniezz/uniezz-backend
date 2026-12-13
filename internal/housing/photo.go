@@ -91,7 +91,7 @@ func (m Module) getPhoto(ctx context.Context, id uuid.UUID) (*DormPhoto, error) 
 }
 
 func (m Module) listPhotos(ctx context.Context, q photoQuery) ([]DormPhoto, *string, error) {
-	after, err := decodePageCursor(q.Cursor)
+	after, err := decodePhotoCursor(q.Cursor)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -102,7 +102,7 @@ func (m Module) listPhotos(ctx context.Context, q photoQuery) ([]DormPhoto, *str
 }
 
 func (m Module) listPendingPhotos(ctx context.Context, cursor string, limit int) ([]DormPhoto, *string, error) {
-	after, err := decodePageCursor(cursor)
+	after, err := decodePhotoCursor(cursor)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -115,7 +115,7 @@ func (m Module) pagePhotos(ctx context.Context, filter photoFilter, limit int) (
 		return nil, nil, err
 	}
 	rows, next, err := httpapi.Page(rows, limit, func(last photoRow) any {
-		return pageCursor{CreatedAt: last.CreatedAt, ID: last.ID}
+		return photoCursor{CreatedAt: last.CreatedAt, ID: last.ID, Cover: last.IsCover}
 	})
 	if err != nil {
 		return nil, nil, err
@@ -136,6 +136,14 @@ func (m Module) approvePhoto(ctx context.Context, id uuid.UUID) (*DormPhoto, err
 		return nil, err
 	}
 	return m.getPhoto(ctx, id)
+}
+
+func (m Module) setCover(ctx context.Context, id uuid.UUID) error {
+	return m.photos.setCover(ctx, id)
+}
+
+func (m Module) unsetCover(ctx context.Context, id uuid.UUID) error {
+	return m.photos.unsetCover(ctx, id)
 }
 
 func (m Module) deletePhoto(ctx context.Context, id uuid.UUID) error {
@@ -175,6 +183,7 @@ func (m Module) toPhoto(ctx context.Context, row photoRow) (DormPhoto, error) {
 		URL:       url,
 		Source:    row.Source,
 		Status:    row.Status,
+		IsCover:   row.IsCover,
 		CreatedAt: row.CreatedAt,
 	}, nil
 }

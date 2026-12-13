@@ -27,7 +27,7 @@ func TestGetMe(t *testing.T) {
 		}
 		slices.Sort(keys)
 
-		want := []string{"avatarUrl", "bannerUrl", "bio", "birthDate", "coins", "createdAt", "email", "firstName", "followedByMe", "followersCount", "followingCount", "gender", "id", "intent", "interests", "language", "lastName", "onboardedAt", "openTo", "privacy", "programmes", "roles", "songUrl", "universityId", "verified"}
+		want := []string{"avatarUrl", "bannerUrl", "bio", "birthDate", "coins", "createdAt", "email", "firstName", "followedByMe", "followersCount", "followingCount", "gender", "id", "intent", "interests", "language", "lastName", "onboardedAt", "openTo", "permissions", "privacy", "programmes", "roles", "songUrl", "universityId", "verified"}
 
 		if !slices.Equal(keys, want) {
 			t.Errorf("expected keys %v, got %v", want, keys)

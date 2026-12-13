@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -20,11 +21,12 @@ import (
 type principalKey struct{}
 
 type principal struct {
-	userID     uuid.UUID
-	sessionID  uuid.UUID
-	signedInAt time.Time
-	roles      []Role
-	verified   bool
+	userID      uuid.UUID
+	sessionID   uuid.UUID
+	signedInAt  time.Time
+	roles       []Role
+	permissions []Permission
+	verified    bool
 }
 
 func UserIDFrom(ctx context.Context) (uuid.UUID, bool) {
@@ -55,6 +57,11 @@ func RolesFrom(ctx context.Context) ([]Role, bool) {
 	return p.roles, ok
 }
 
+func PermissionsFrom(ctx context.Context) ([]Permission, bool) {
+	p, ok := ctx.Value(principalKey{}).(principal)
+	return p.permissions, ok
+}
+
 type guard struct {
 	sessions   sessionStore
 	sessionTTL time.Duration
@@ -70,8 +77,7 @@ type sessionStore interface {
 
 func (m Module) Guard(api huma.API) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
-		roles, ok := bearerRoles(ctx.Operation())
-		if !ok {
+		if !bearerSecured(ctx.Operation()) {
 			next(ctx)
 			return
 		}
@@ -87,9 +93,9 @@ func (m Module) Guard(api huma.API) func(huma.Context, func(huma.Context)) {
 			_ = huma.WriteErr(api, ctx, status, "authenticate session", err)
 			return
 		}
-		if err := p.authorize(roles); err != nil {
+		if err := p.authorize(requiredPermissions(ctx.Operation())); err != nil {
 			status, _ := errorResponses.Lookup(err)
-			_ = huma.WriteErr(api, ctx, status, "authorize role", err)
+			_ = huma.WriteErr(api, ctx, status, "authorize permission", err)
 			return
 		}
 		if err := p.checkVerified(ctx.Operation()); err != nil {
@@ -101,16 +107,21 @@ func (m Module) Guard(api huma.API) func(huma.Context, func(huma.Context)) {
 	}
 }
 
-func bearerRoles(op *huma.Operation) ([]string, bool) {
+func bearerSecured(op *huma.Operation) bool {
 	if op == nil {
-		return nil, false
+		return false
 	}
-	for _, req := range op.Security {
-		if roles, ok := req[httpapi.BearerAuth]; ok {
-			return roles, true
-		}
-	}
-	return nil, false
+	return slices.ContainsFunc(op.Security, func(req map[string][]string) bool {
+		_, ok := req[httpapi.BearerAuth]
+		return ok
+	})
+}
+
+const permissionsMetadata = "permissions"
+
+func requiredPermissions(op *huma.Operation) []string {
+	permissions, _ := op.Metadata[permissionsMetadata].([]string)
+	return permissions
 }
 
 func sessionOptional(op *huma.Operation) bool {
@@ -139,7 +150,7 @@ func (g *guard) authenticate(ctx context.Context, header string) (principal, err
 		}
 	}
 
-	return principal{userID: s.UserID, sessionID: s.ID, signedInAt: s.CreatedAt, roles: s.Roles, verified: s.Verified}, nil
+	return principal{userID: s.UserID, sessionID: s.ID, signedInAt: s.CreatedAt, roles: s.Roles, permissions: sessionPermissions(s.Roles, s.Permissions), verified: s.Verified}, nil
 }
 
 var bearerSecurity = []map[string][]string{{httpapi.BearerAuth: {}}}
@@ -163,13 +174,24 @@ func Optional(op huma.Operation) huma.Operation {
 	return op
 }
 
-func Authorized(op huma.Operation, roles ...Role) huma.Operation {
+// Authorized lets only holders of one of the permissions call the operation. The spec shows them in
+// x-permissions rather than as bearer scopes, which named roles before and which clients never send.
+func Authorized(op huma.Operation, permissions ...Permission) huma.Operation {
 	op = Authenticated(op)
-	scopes := make([]string, 0, len(roles))
-	for _, role := range roles {
-		scopes = append(scopes, string(role))
+	names := make([]string, 0, len(permissions))
+	for _, permission := range permissions {
+		names = append(names, string(permission))
 	}
-	op.Security = []map[string][]string{{httpapi.BearerAuth: scopes}}
+	op.Metadata = maps.Clone(op.Metadata)
+	if op.Metadata == nil {
+		op.Metadata = map[string]any{}
+	}
+	op.Metadata[permissionsMetadata] = names
+	op.Extensions = maps.Clone(op.Extensions)
+	if op.Extensions == nil {
+		op.Extensions = map[string]any{}
+	}
+	op.Extensions["x-permissions"] = names
 	return addForbidden(op)
 }
 

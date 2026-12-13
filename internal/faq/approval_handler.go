@@ -33,7 +33,7 @@ var listPendingProposalsOperation = auth.Authorized(huma.Operation{
 	Description: "Every student's proposals that are not published yet, newest first, each in the language its author wrote it in. Moderators and admins only; everyone else gets 403.",
 	Tags:        []string{"faq"},
 	Errors:      []int{http.StatusBadRequest},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionFAQ)
 
 func (h *approvalHandler) listPendingProposals(ctx context.Context, in *listPendingProposalsInput) (*listPendingProposalsOutput, error) {
 	items, next, err := h.faq.listPending(ctx, in.Cursor, in.Limit)
@@ -63,7 +63,7 @@ var approveProposalOperation = auth.Authorized(huma.Operation{
 	Description: "Moderators and admins only. The body carries the question and answer in every interface language; a missing language is 400. Approving pays the author 5 Uniezz coins once, unless the moderator approves their own proposal; approving an entry that is already published replaces its texts. A rejected or unknown entry is 404.",
 	Tags:        []string{"faq"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionFAQ)
 
 func (h *approvalHandler) approveProposal(ctx context.Context, in *approveProposalInput) (*approveProposalOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)

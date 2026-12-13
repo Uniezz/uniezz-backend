@@ -36,6 +36,12 @@ var (
 
 	ErrUserNotFound = errors.New("user not found")
 
+	ErrRoleNotFound  = errors.New("role not found")
+	ErrRoleNameTaken = errors.New("role name already used")
+	ErrRoleBuiltIn   = errors.New("built-in role cannot be changed")
+	ErrRoleInUse     = errors.New("role still assigned")
+	ErrLastAdmin     = errors.New("last admin")
+
 	ErrProviderDisabled     = errors.New("sign-in provider not configured")
 	ErrInvalidProviderToken = errors.New("invalid sign-in provider token")
 
@@ -82,4 +88,9 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrIdentityTaken, Status: http.StatusConflict, Code: "identity_taken"},
 	{Err: ErrVerifiedByUniversity, Status: http.StatusConflict, Code: "verified_by_university"},
 	{Err: ErrUserNotFound, Status: http.StatusNotFound, Code: "not_found"},
+	{Err: ErrRoleNotFound, Status: http.StatusNotFound, Code: "not_found"},
+	{Err: ErrRoleNameTaken, Status: http.StatusConflict, Code: "role_name_taken"},
+	{Err: ErrRoleBuiltIn, Status: http.StatusConflict, Code: "role_built_in"},
+	{Err: ErrRoleInUse, Status: http.StatusConflict, Code: "role_in_use"},
+	{Err: ErrLastAdmin, Status: http.StatusConflict, Code: "last_admin"},
 }

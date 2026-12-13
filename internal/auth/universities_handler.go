@@ -138,7 +138,7 @@ var createUniversityOperation = Authorized(huma.Operation{
 	Tags:          []string{"auth"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest, http.StatusConflict},
-}, RoleAdmin)
+}, PermissionUniversities)
 
 func (h *universitiesHandler) createUniversity(ctx context.Context, in *createUniversityInput) (*universityOutput, error) {
 	body := universityRequest{
@@ -169,7 +169,7 @@ var replaceUniversityOperation = Authorized(huma.Operation{
 	Description: "Every field is replaced, so send the full lists of domains and faculties. A faculty sent with its id keeps the id; one left out is removed, which fails with 409 faculty_in_use while courses refer to it. Admins only.",
 	Tags:        []string{"auth"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict},
-}, RoleAdmin)
+}, PermissionUniversities)
 
 func (h *universitiesHandler) replaceUniversity(ctx context.Context, in *replaceUniversityInput) (*universityOutput, error) {
 	u, err := h.auth.replaceUniversity(ctx, in.Body.change(in.ID))

@@ -21,6 +21,7 @@ type DormPhoto struct {
 	URL       string      `json:"url" format:"uri" doc:"Public URL of the image; it does not expire" example:"https://media.uniezz.pl/dorms/0b6f.jpg"`
 	Source    PhotoSource `json:"source" enum:"staff,student,google" doc:"Who added the photo: a moderator, a student's proposal or the Google Maps import"`
 	Status    PhotoStatus `json:"status" enum:"pending,approved" doc:"pending until a moderator approves it; only approved photos show on the dorm page"`
+	IsCover   bool        `json:"isCover" doc:"A moderator chose this photo as the dorm's cover"`
 	CreatedAt time.Time   `json:"createdAt"`
 }
 
@@ -45,7 +46,7 @@ var listDormPhotosOperation = auth.Optional(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/housing/dorms/{id}/photos",
 	Summary:     "List the photos of a dorm",
-	Description: "Approved photos only, newest first; the first one is the dorm's cover. Open to guests without a session.",
+	Description: "Approved photos only: the cover a moderator chose first, then newest first; the first one is the dorm's cover. Open to guests without a session.",
 	Tags:        []string{"housing"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
 })
@@ -79,7 +80,7 @@ var addDormPhotoOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"housing"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest, http.StatusNotFound},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionHousing)
 
 func (h *photoHandler) addDormPhoto(ctx context.Context, in *addDormPhotoInput) (*addDormPhotoOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -146,7 +147,7 @@ var listPendingDormPhotosOperation = auth.Authorized(huma.Operation{
 	Description: "Student proposals and Google Maps imports of every dorm, newest first. Moderators and admins only.",
 	Tags:        []string{"housing"},
 	Errors:      []int{http.StatusBadRequest},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionHousing)
 
 func (h *photoHandler) listPendingDormPhotos(ctx context.Context, in *listPendingDormPhotosInput) (*listPendingDormPhotosOutput, error) {
 	items, next, err := h.housing.listPendingPhotos(ctx, in.Cursor, in.Limit)
@@ -175,7 +176,7 @@ var approveDormPhotoOperation = auth.Authorized(huma.Operation{
 	Description: "Moderators and admins only. The photo shows on the dorm page from now on; approving it again changes nothing.",
 	Tags:        []string{"housing"},
 	Errors:      []int{http.StatusNotFound},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionHousing)
 
 func (h *photoHandler) approveDormPhoto(ctx context.Context, in *approveDormPhotoInput) (*approveDormPhotoOutput, error) {
 	photo, err := h.housing.approvePhoto(ctx, in.ID)
@@ -183,6 +184,45 @@ func (h *photoHandler) approveDormPhoto(ctx context.Context, in *approveDormPhot
 		return nil, errorResponses.Error(err)
 	}
 	return &approveDormPhotoOutput{Body: *photo}, nil
+}
+
+type dormPhotoCoverInput struct {
+	ID uuid.UUID `path:"id" format:"uuid"`
+}
+
+var setDormPhotoCoverOperation = auth.Authorized(huma.Operation{
+	OperationID:   "setDormPhotoCover",
+	Method:        http.MethodPut,
+	Path:          "/housing/photos/{id}/cover",
+	Summary:       "Make an approved dorm photo the dorm's cover",
+	Description:   "Moderators and admins only. The photo becomes coverUrl and comes first in the dorm's photos, replacing an earlier choice; setting it again changes nothing. A pending or unknown photo is 404.",
+	Tags:          []string{"housing"},
+	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusNotFound},
+}, auth.PermissionHousing)
+
+func (h *photoHandler) setDormPhotoCover(ctx context.Context, in *dormPhotoCoverInput) (*struct{}, error) {
+	if err := h.housing.setCover(ctx, in.ID); err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return nil, nil
+}
+
+var unsetDormPhotoCoverOperation = auth.Authorized(huma.Operation{
+	OperationID:   "unsetDormPhotoCover",
+	Method:        http.MethodDelete,
+	Path:          "/housing/photos/{id}/cover",
+	Summary:       "Stop using a dorm photo as the dorm's cover",
+	Description:   "Moderators and admins only. The cover goes back to the newest approved photo. Unsetting a photo that is not the cover, or is gone, still succeeds.",
+	Tags:          []string{"housing"},
+	DefaultStatus: http.StatusNoContent,
+}, auth.PermissionHousing)
+
+func (h *photoHandler) unsetDormPhotoCover(ctx context.Context, in *dormPhotoCoverInput) (*struct{}, error) {
+	if err := h.housing.unsetCover(ctx, in.ID); err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return nil, nil
 }
 
 type deleteDormPhotoInput struct {
@@ -197,7 +237,7 @@ var deleteDormPhotoOperation = auth.Authorized(huma.Operation{
 	Description:   "Moderators and admins only. Deletes the photo and its image, approved or pending. A photo that is already gone is left as it is and the call still succeeds.",
 	Tags:          []string{"housing"},
 	DefaultStatus: http.StatusNoContent,
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionHousing)
 
 func (h *photoHandler) deleteDormPhoto(ctx context.Context, in *deleteDormPhotoInput) (*struct{}, error) {
 	if err := h.housing.deletePhoto(ctx, in.ID); err != nil {
