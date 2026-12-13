@@ -398,6 +398,7 @@ func (m Module) toAuthor(ctx context.Context, a authorRow) Author {
 		UniversityID: a.UniversityID,
 		AvatarURL:    m.media.URLOrNil(ctx, a.Avatar),
 		Roles:        text.NonNil(a.Roles),
+		RoleName:     a.RoleName,
 	}
 }
 

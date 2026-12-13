@@ -27,7 +27,7 @@ func TestGetMe(t *testing.T) {
 		}
 		slices.Sort(keys)
 
-		want := []string{"avatarUrl", "bannerUrl", "bio", "birthDate", "coins", "createdAt", "email", "firstName", "followedByMe", "followersCount", "followingCount", "gender", "id", "intent", "interests", "language", "lastName", "onboardedAt", "openTo", "permissions", "privacy", "programmes", "roles", "songUrl", "universityId", "verified"}
+		want := []string{"avatarUrl", "bannerUrl", "bio", "birthDate", "coins", "createdAt", "email", "firstName", "followedByMe", "followersCount", "followingCount", "gender", "id", "intent", "interests", "language", "lastName", "onboardedAt", "openTo", "permissions", "privacy", "programmes", "roleName", "roles", "songUrl", "universityId", "verified"}
 
 		if !slices.Equal(keys, want) {
 			t.Errorf("expected keys %v, got %v", want, keys)
@@ -57,6 +57,31 @@ func TestGetMe(t *testing.T) {
 		}
 		if roles, ok := body["roles"].([]any); !ok || len(roles) != 0 {
 			t.Errorf("expected roles [], got %v", body["roles"])
+		}
+		if body["roleName"] != nil {
+			t.Errorf("expected roleName null, got %v", body["roleName"])
+		}
+	})
+
+	t.Run("a role an admin created shows its name but not its key", func(t *testing.T) {
+		u := e.otpUser(t)
+		ctx := context.Background()
+		key, name := "editor-"+uuid.NewString()[:8], "FAQ editor "+uuid.NewString()[:8]
+		if _, err := e.pool.Exec(ctx, `WITH r AS (INSERT INTO roles (key, name) VALUES ($1, $2) RETURNING key)
+			INSERT INTO user_roles (user_id, role) SELECT $3, key FROM r`, key, name, u.id); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, _ = e.pool.Exec(context.Background(), "DELETE FROM user_roles WHERE role = $1", key)
+			_, _ = e.pool.Exec(context.Background(), "DELETE FROM roles WHERE key = $1", key)
+		})
+
+		got := decode[Profile](t, e.api.Get("/profile/me", u.bearer), http.StatusOK)
+		if got.RoleName == nil || *got.RoleName != name {
+			t.Errorf("roleName = %v, want %s", got.RoleName, name)
+		}
+		if got.Roles == nil || len(got.Roles) != 0 {
+			t.Errorf("roles = %v, want []", got.Roles)
 		}
 	})
 

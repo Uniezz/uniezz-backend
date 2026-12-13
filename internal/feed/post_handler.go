@@ -22,6 +22,7 @@ type Author struct {
 	UniversityID string      `json:"universityId" example:"umcs"`
 	AvatarURL    *string     `json:"avatarUrl" nullable:"true"`
 	Roles        []auth.Role `json:"roles" doc:"Staff roles of the student; empty for students without one. Set by Uniezz, never by the student"`
+	RoleName     *string     `json:"roleName" nullable:"true" doc:"Name of the student's staff role as set in the admin panel; null for students without one" example:"FAQ editor"`
 }
 
 type Post struct {

@@ -323,6 +323,13 @@ components:
           type:
             - string
             - "null"
+        roleName:
+          description: Name of the student's staff role as set in the admin panel; null for students without one
+          examples:
+            - FAQ editor
+          type:
+            - string
+            - "null"
         roles:
           description: Staff roles of the student; empty for students without one. Set by Uniezz, never by the student
           items:
@@ -344,6 +351,7 @@ components:
         - universityId
         - avatarUrl
         - roles
+        - roleName
       type: object
     Ban:
       additionalProperties: false
@@ -4263,6 +4271,13 @@ components:
           type:
             - array
             - "null"
+        roleName:
+          description: Name of the student's staff role as set in the admin panel; null for students without one
+          examples:
+            - FAQ editor
+          type:
+            - string
+            - "null"
         roles:
           description: Staff roles of the student; empty for students without one
           items:
@@ -4307,6 +4322,7 @@ components:
         - privacy
         - coins
         - roles
+        - roleName
         - permissions
         - followersCount
         - followingCount
@@ -4367,6 +4383,13 @@ components:
           type:
             - string
             - "null"
+        roleName:
+          description: Name of the student's staff role as set in the admin panel; null for students without one
+          examples:
+            - FAQ editor
+          type:
+            - string
+            - "null"
         roles:
           description: Staff roles of the student; empty for students without one. Set by Uniezz, never by the student
           items:
@@ -4389,6 +4412,7 @@ components:
         - universityId
         - avatarUrl
         - roles
+        - roleName
       type: object
     Programme:
       additionalProperties: false
@@ -4599,6 +4623,13 @@ components:
           type:
             - array
             - "null"
+        roleName:
+          description: Name of the student's staff role as set in the admin panel; null for students without one
+          examples:
+            - FAQ editor
+          type:
+            - string
+            - "null"
         roles:
           description: Staff roles of the student; empty for students without one. Set by Uniezz, never by the student
           items:
@@ -4637,6 +4668,7 @@ components:
         - followingCount
         - followedByMe
         - roles
+        - roleName
       type: object
     PublicProgramme:
       additionalProperties: false
@@ -5657,6 +5689,13 @@ components:
           type:
             - string
             - "null"
+        roleName:
+          description: Name of the student's staff role as set in the admin panel; null for students without one and for deleted students
+          examples:
+            - FAQ editor
+          type:
+            - string
+            - "null"
         roles:
           description: Staff roles of the student; empty for students without one and for deleted students. Set by Uniezz, never by the student
           items:
@@ -5681,6 +5720,7 @@ components:
         - universityId
         - avatarUrl
         - roles
+        - roleName
       type: object
     TextsRequest:
       additionalProperties: false
@@ -6166,6 +6206,13 @@ components:
           type:
             - array
             - "null"
+        roleName:
+          description: Name of the student's staff role as set in the admin panel; null for students without one
+          examples:
+            - FAQ editor
+          type:
+            - string
+            - "null"
         roles:
           description: Staff roles of the student; empty for students without one
           items:
@@ -6211,6 +6258,7 @@ components:
         - privacy
         - coins
         - roles
+        - roleName
         - permissions
         - followersCount
         - followingCount

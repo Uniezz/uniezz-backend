@@ -734,4 +734,31 @@ func TestAuthorRoles(t *testing.T) {
 			t.Errorf("read post author roles = %v, want [moderator]", got.Author.Roles)
 		}
 	})
+
+	t.Run("posts and comments carry the name of the author's role and null for others", func(t *testing.T) {
+		staff, plain := e.user(t), e.user(t)
+		ctx := context.Background()
+		key, name := "editor-"+uuid.NewString()[:8], "FAQ editor "+uuid.NewString()[:8]
+		if _, err := e.pool.Exec(ctx, `WITH r AS (INSERT INTO roles (key, name) VALUES ($1, $2) RETURNING key)
+			INSERT INTO user_roles (user_id, role) SELECT $3, key FROM r`, key, name, staff.id); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, _ = e.pool.Exec(context.Background(), "DELETE FROM user_roles WHERE role = $1", key)
+			_, _ = e.pool.Exec(context.Background(), "DELETE FROM roles WHERE key = $1", key)
+		})
+
+		post := e.createPost(t, staff, nil)
+		if post.Author.RoleName == nil || *post.Author.RoleName != name {
+			t.Errorf("post author roleName = %v, want %s", post.Author.RoleName, name)
+		}
+		reply := e.comment(t, staff, post.ID, nil, "Still free.")
+		if reply.Author == nil || reply.Author.RoleName == nil || *reply.Author.RoleName != name {
+			t.Errorf("comment author = %+v, want roleName %s", reply.Author, name)
+		}
+		comment := e.comment(t, plain, post.ID, nil, "Is it still free?")
+		if comment.Author == nil || comment.Author.RoleName != nil {
+			t.Errorf("comment author = %+v, want null roleName", comment.Author)
+		}
+	})
 }

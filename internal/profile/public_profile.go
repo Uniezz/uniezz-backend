@@ -84,6 +84,7 @@ func (m Module) publicProfile(ctx context.Context, viewerID, userID uuid.UUID) (
 		FollowingCount: followingCount,
 		FollowedByMe:   followedByMe,
 		Roles:          text.NonNil(p.Roles),
+		RoleName:       p.RoleName,
 	}
 
 	for _, row := range programmes {
@@ -181,5 +182,6 @@ func (m Module) summary(ctx context.Context, p profileRow) ProfileSummary {
 		UniversityID: p.UniversityID,
 		AvatarURL:    m.media.URLOrNil(ctx, p.Avatar),
 		Roles:        text.NonNil(p.Roles),
+		RoleName:     p.RoleName,
 	}
 }

@@ -136,6 +136,38 @@ func TestGetProfile(t *testing.T) {
 		}
 	})
 
+	t.Run("shows the name of a role an admin created on the profile and in lists", func(t *testing.T) {
+		staff := e.newUser(t, "umcs", "staff-"+uuid.NewString()+"@umcs.pl")
+		ctx := context.Background()
+		key, name := "editor-"+uuid.NewString()[:8], "FAQ editor "+uuid.NewString()[:8]
+		if _, err := e.pool.Exec(ctx, `WITH r AS (INSERT INTO roles (key, name) VALUES ($1, $2) RETURNING key)
+			INSERT INTO user_roles (user_id, role) SELECT $3, key FROM r`, key, name, staff.id); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, _ = e.pool.Exec(context.Background(), "DELETE FROM user_roles WHERE role = $1", key)
+			_, _ = e.pool.Exec(context.Background(), "DELETE FROM roles WHERE key = $1", key)
+		})
+
+		got := decode[PublicProfile](t, e.api.Get("/profiles/"+staff.id.String(), viewer.bearer), http.StatusOK)
+		if got.RoleName == nil || *got.RoleName != name || len(got.Roles) != 0 {
+			t.Errorf("roleName = %v, roles = %v, want %s and []", got.RoleName, got.Roles, name)
+		}
+		plain := decode[PublicProfile](t, e.api.Get("/profiles/"+student.id.String(), viewer.bearer), http.StatusOK)
+		if plain.RoleName != nil {
+			t.Errorf("student roleName = %v, want null", *plain.RoleName)
+		}
+
+		tag := "editor" + uuid.NewString()[:8]
+		if _, err := e.pool.Exec(ctx, "UPDATE users SET last_name = $2 WHERE id = $1", staff.id, tag); err != nil {
+			t.Fatal(err)
+		}
+		list := decode[struct{ Items []ProfileSummary }](t, e.api.Get("/profiles?q="+tag, viewer.bearer), http.StatusOK)
+		if len(list.Items) != 1 || list.Items[0].RoleName == nil || *list.Items[0].RoleName != name {
+			t.Errorf("summaries = %+v, want one with roleName %s", list.Items, name)
+		}
+	})
+
 	t.Run("unknown student is 404, no session is 401", func(t *testing.T) {
 		expectError(t, e.api.Get("/profiles/"+uuid.NewString(), viewer.bearer), http.StatusNotFound, "not_found")
 		if rec := e.api.Get("/profiles/" + student.id.String()); rec.Code != http.StatusUnauthorized {
