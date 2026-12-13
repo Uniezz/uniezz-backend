@@ -3,7 +3,9 @@ package housing
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/google/uuid"
@@ -169,5 +171,133 @@ func TestDeleteDormPhoto(t *testing.T) {
 	t.Run("a student cannot delete a photo", func(t *testing.T) {
 		s := e.student(t)
 		expectError(t, e.api.Delete("/housing/photos/"+uuid.NewString(), s.bearer), http.StatusForbidden, "forbidden")
+	})
+}
+
+func (e *testEnv) allPhotos(t *testing.T, dormID uuid.UUID, limit int) []DormPhoto {
+	t.Helper()
+	var all []DormPhoto
+	cursor := ""
+	for range 10 {
+		url := "/housing/dorms/" + dormID.String() + "/photos?limit=" + strconv.Itoa(limit)
+		if cursor != "" {
+			url += "&cursor=" + cursor
+		}
+		page := decode[itemPage[DormPhoto]](t, e.api.Get(url), http.StatusOK)
+		all = append(all, page.Items...)
+		if page.NextCursor == nil {
+			return all
+		}
+		cursor = *page.NextCursor
+	}
+	t.Fatalf("photos did not end after 10 pages")
+	return nil
+}
+
+func TestDormPhotoCover(t *testing.T) {
+	e := newTestEnv(t)
+
+	coverURL := func(t *testing.T, dormID uuid.UUID) string {
+		t.Helper()
+		got := decode[Dorm](t, e.api.Get("/housing/dorms/"+dormID.String()), http.StatusOK)
+		if got.CoverURL == nil {
+			return ""
+		}
+		return *got.CoverURL
+	}
+	setCover := func(t *testing.T, staff student, photoID uuid.UUID) {
+		t.Helper()
+		if rec := e.api.Put("/housing/photos/"+photoID.String()+"/cover", staff.bearer); rec.Code != http.StatusNoContent {
+			t.Fatalf("set cover: expected 204, got %d: %s", rec.Code, rec.Body.String())
+		}
+	}
+	unsetCover := func(t *testing.T, staff student, photoID uuid.UUID) {
+		t.Helper()
+		if rec := e.api.Delete("/housing/photos/"+photoID.String()+"/cover", staff.bearer); rec.Code != http.StatusNoContent {
+			t.Fatalf("unset cover: expected 204, got %d: %s", rec.Code, rec.Body.String())
+		}
+	}
+
+	t.Run("a chosen cover comes first on every page size and unsetting it goes back to the newest", func(t *testing.T) {
+		staff := e.moderator(t)
+		dorm := e.dorm(t, staff, nil)
+		oldest, middle, newest := e.staffPhoto(t, staff, dorm.ID), e.staffPhoto(t, staff, dorm.ID), e.staffPhoto(t, staff, dorm.ID)
+
+		for range 2 {
+			setCover(t, staff, oldest.ID)
+		}
+		if got := coverURL(t, dorm.ID); got != oldest.URL {
+			t.Errorf("coverUrl = %s, want the chosen %s", got, oldest.URL)
+		}
+		want := []uuid.UUID{oldest.ID, newest.ID, middle.ID}
+		for _, limit := range []int{1, 2, 20} {
+			photos := e.allPhotos(t, dorm.ID, limit)
+			if got := photoIDs(photos); !slices.Equal(got, want) {
+				t.Errorf("limit %d: photos = %v, want %v", limit, got, want)
+			}
+			if !photos[0].IsCover || photos[1].IsCover || photos[2].IsCover {
+				t.Errorf("limit %d: isCover flags = %v %v %v", limit, photos[0].IsCover, photos[1].IsCover, photos[2].IsCover)
+			}
+		}
+
+		setCover(t, staff, middle.ID)
+		if got := coverURL(t, dorm.ID); got != middle.URL {
+			t.Errorf("coverUrl = %s, want the new choice %s", got, middle.URL)
+		}
+
+		for range 2 {
+			unsetCover(t, staff, middle.ID)
+		}
+		if got := coverURL(t, dorm.ID); got != newest.URL {
+			t.Errorf("coverUrl = %s, want the newest %s", got, newest.URL)
+		}
+		if got := photoIDs(e.allPhotos(t, dorm.ID, 20)); !slices.Equal(got, []uuid.UUID{newest.ID, middle.ID, oldest.ID}) {
+			t.Errorf("photos = %v, want newest first", got)
+		}
+	})
+
+	t.Run("deleting the chosen cover goes back to the newest photo", func(t *testing.T) {
+		staff := e.moderator(t)
+		dorm := e.dorm(t, staff, nil)
+		oldest, newest := e.staffPhoto(t, staff, dorm.ID), e.staffPhoto(t, staff, dorm.ID)
+		setCover(t, staff, oldest.ID)
+
+		if rec := e.api.Delete("/housing/photos/"+oldest.ID.String(), staff.bearer); rec.Code != http.StatusNoContent {
+			t.Fatalf("delete: expected 204, got %d", rec.Code)
+		}
+		if got := coverURL(t, dorm.ID); got != newest.URL {
+			t.Errorf("coverUrl = %s, want %s", got, newest.URL)
+		}
+	})
+
+	t.Run("a dorm with a chosen cover can be deleted", func(t *testing.T) {
+		staff := e.moderator(t)
+		dorm := e.dorm(t, staff, nil)
+		setCover(t, staff, e.staffPhoto(t, staff, dorm.ID).ID)
+
+		if _, err := e.pool.Exec(context.Background(), "DELETE FROM dorms WHERE id = $1", dorm.ID); err != nil {
+			t.Fatalf("delete dorm: %v", err)
+		}
+	})
+
+	t.Run("a pending or unknown photo cannot be the cover", func(t *testing.T) {
+		staff := e.moderator(t)
+		dorm := e.dorm(t, staff, nil)
+		pending := e.proposal(t, e.student(t), dorm.ID)
+
+		expectError(t, e.api.Put("/housing/photos/"+pending.ID.String()+"/cover", staff.bearer), http.StatusNotFound, "not_found")
+		expectError(t, e.api.Put("/housing/photos/"+uuid.NewString()+"/cover", staff.bearer), http.StatusNotFound, "not_found")
+	})
+
+	t.Run("only moderators and admins choose the cover", func(t *testing.T) {
+		s := e.student(t)
+		id := uuid.NewString()
+		expectError(t, e.api.Put("/housing/photos/"+id+"/cover", s.bearer), http.StatusForbidden, "forbidden")
+		expectError(t, e.api.Delete("/housing/photos/"+id+"/cover", s.bearer), http.StatusForbidden, "forbidden")
+		for _, rec := range []*httptest.ResponseRecorder{e.api.Put("/housing/photos/" + id + "/cover"), e.api.Delete("/housing/photos/" + id + "/cover")} {
+			if rec.Code != http.StatusUnauthorized {
+				t.Errorf("expected 401, got %d", rec.Code)
+			}
+		}
 	})
 }

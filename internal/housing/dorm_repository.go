@@ -104,7 +104,7 @@ func dormFrom(approved string) string {
 		SELECT m.kind, m.object_key FROM dorm_photos p
 		JOIN ready_media m ON m.id = p.media_id
 		WHERE p.dorm_id = d.id AND p.status = ` + approved + `
-		ORDER BY p.created_at DESC, p.id DESC LIMIT 1
+		ORDER BY p.id IS NOT DISTINCT FROM d.cover_photo_id DESC, p.created_at DESC, p.id DESC LIMIT 1
 	) cover ON TRUE`
 }
 

@@ -1604,7 +1604,7 @@ components:
             - string
             - "null"
         coverUrl:
-          description: The newest approved photo, null when the dorm has none
+          description: The approved photo a moderator chose as the cover, else the newest approved photo; null when the dorm has none
           examples:
             - https://media.uniezz.pl/dorms/0b6f.jpg
           format: uri
@@ -1757,6 +1757,9 @@ components:
         id:
           format: uuid
           type: string
+        isCover:
+          description: A moderator chose this photo as the dorm's cover
+          type: boolean
         source:
           description: "Who added the photo: a moderator, a student's proposal or the Google Maps import"
           enum:
@@ -1782,6 +1785,7 @@ components:
         - url
         - source
         - status
+        - isCover
         - createdAt
       type: object
     DormRequest:
@@ -12080,7 +12084,7 @@ paths:
         - housing
   /housing/dorms/{id}/photos:
     get:
-      description: Approved photos only, newest first; the first one is the dorm's cover. Open to guests without a session.
+      description: "Approved photos only: the cover a moderator chose first, then newest first; the first one is the dorm's cover. Open to guests without a session."
       operationId: listDormPhotos
       parameters:
         - in: path
@@ -12685,6 +12689,101 @@ paths:
             - moderator
             - admin
       summary: Approve a dorm photo
+      tags:
+        - housing
+  /housing/photos/{id}/cover:
+    delete:
+      description: Moderators and admins only. The cover goes back to the newest approved photo. Unsetting a photo that is not the cover, or is gone, still succeeds.
+      operationId: unsetDormPhotoCover
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: Stop using a dorm photo as the dorm's cover
+      tags:
+        - housing
+    put:
+      description: Moderators and admins only. The photo becomes coverUrl and comes first in the dorm's photos, replacing an earlier choice; setting it again changes nothing. A pending or unknown photo is 404.
+      operationId: setDormPhotoCover
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer:
+            - moderator
+            - admin
+      summary: Make an approved dorm photo the dorm's cover
       tags:
         - housing
   /media/images:

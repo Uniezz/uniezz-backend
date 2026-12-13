@@ -110,6 +110,8 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, proposeDormPhotoOperation, photos.proposeDormPhoto)
 	huma.Register(api, listPendingDormPhotosOperation, photos.listPendingDormPhotos)
 	huma.Register(api, approveDormPhotoOperation, photos.approveDormPhoto)
+	huma.Register(api, setDormPhotoCoverOperation, photos.setDormPhotoCover)
+	huma.Register(api, unsetDormPhotoCoverOperation, photos.unsetDormPhotoCover)
 	huma.Register(api, deleteDormPhotoOperation, photos.deleteDormPhoto)
 	huma.Register(api, listDormGoogleReviewsOperation, googleReviews.listDormGoogleReviews)
 	huma.Register(api, deleteGoogleReviewOperation, googleReviews.deleteGoogleReview)
