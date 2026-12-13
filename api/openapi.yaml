@@ -242,7 +242,7 @@ components:
           maxLength: 500
           type: string
         university:
-          description: University of a new account; ignored when the Apple account is already registered
+          description: University of a new account; ignored when the Apple account is already registered. Omit it to sign in only if the account exists
           examples:
             - kul
           maxLength: 32
@@ -250,7 +250,6 @@ components:
           type: string
       required:
         - idToken
-        - university
       type: object
     AppleNotificationInputBody:
       additionalProperties: false
@@ -2300,7 +2299,7 @@ components:
           minLength: 1
           type: string
         university:
-          description: University of a new account; ignored when the Google account is already registered
+          description: University of a new account; ignored when the Google account is already registered. Omit it to sign in only if the account exists
           examples:
             - kul
           maxLength: 32
@@ -2308,7 +2307,6 @@ components:
           type: string
       required:
         - idToken
-        - university
       type: object
     GoogleReview:
       additionalProperties: false
@@ -6472,7 +6470,7 @@ openapi: 3.1.0
 paths:
   /auth/apple:
     post:
-      description: "Returns a session. A new account is created unverified: it can read and manage its own profile but gets 403 not_verified on other writes until the student verifies their status. A banned student gets 403 banned."
+      description: "Returns a session. A new account is created unverified: it can read and manage its own profile but gets 403 not_verified on other writes until the student verifies their status. Without university a new account gets 400 university_required and nothing is created, so the same token can be sent again with it; a banned student gets 403 banned."
       operationId: logInWithApple
       requestBody:
         content:
@@ -6618,7 +6616,7 @@ paths:
         - auth
   /auth/google:
     post:
-      description: "Returns a session. A new account is created unverified: it can read and manage its own profile but gets 403 not_verified on other writes until the student verifies their status. A banned student gets 403 banned."
+      description: "Returns a session. A new account is created unverified: it can read and manage its own profile but gets 403 not_verified on other writes until the student verifies their status. Without university a new account gets 400 university_required and nothing is created, so the same token can be sent again with it; a banned student gets 403 banned."
       operationId: logInWithGoogle
       requestBody:
         content:
