@@ -113,7 +113,7 @@ var listVerificationsOperation = auth.Authorized(huma.Operation{
 	Description: "Oldest first. Moderators and admins only.",
 	Tags:        []string{"moderation"},
 	Errors:      []int{http.StatusBadRequest},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionVerifications)
 
 func (h *verificationHandler) listVerifications(ctx context.Context, in *listVerificationsInput) (*listVerificationsOutput, error) {
 	items, next, err := h.moderation.listVerifications(ctx, verificationQuery{Cursor: in.Cursor, Limit: in.Limit})
@@ -144,7 +144,7 @@ var decideVerificationOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionVerifications)
 
 func (h *verificationHandler) decideVerification(ctx context.Context, in *decideVerificationInput) (*struct{}, error) {
 	actorID, ok := auth.UserIDFrom(ctx)
@@ -172,7 +172,7 @@ var revokeVerificationOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusNotFound, http.StatusConflict},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionVerifications)
 
 func (h *verificationHandler) revokeVerification(ctx context.Context, in *revokeVerificationInput) (*struct{}, error) {
 	actorID, ok := auth.UserIDFrom(ctx)

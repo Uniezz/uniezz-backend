@@ -104,7 +104,7 @@ func TestGetProfile(t *testing.T) {
 
 	t.Run("shows staff roles on the profile and in lists, but search does not match them", func(t *testing.T) {
 		staff := e.newUser(t, "umcs", "staff-"+uuid.NewString()+"@umcs.pl")
-		if _, err := e.pool.Exec(ctx, "INSERT INTO user_roles (user_id, role) VALUES ($1, $2), ($1, $3)", staff.id, auth.RoleModerator, auth.RoleAdmin); err != nil {
+		if _, err := e.pool.Exec(ctx, "INSERT INTO user_roles (user_id, role) VALUES ($1, $2)", staff.id, auth.RoleAdmin); err != nil {
 			t.Fatal(err)
 		}
 		tag := "staff" + uuid.NewString()[:8]
@@ -113,7 +113,7 @@ func TestGetProfile(t *testing.T) {
 		}
 
 		got := decode[PublicProfile](t, e.api.Get("/profiles/"+staff.id.String(), viewer.bearer), http.StatusOK)
-		if !slices.Equal(got.Roles, []auth.Role{auth.RoleAdmin, auth.RoleModerator}) {
+		if !slices.Equal(got.Roles, []auth.Role{auth.RoleAdmin}) {
 			t.Errorf("staff roles = %v", got.Roles)
 		}
 		plain := decode[PublicProfile](t, e.api.Get("/profiles/"+student.id.String(), viewer.bearer), http.StatusOK)
@@ -127,7 +127,7 @@ func TestGetProfile(t *testing.T) {
 		for _, item := range list.Items {
 			roles[item.ID] = item.Roles
 		}
-		if len(roles) != 2 || len(roles[staff.id]) != 2 || roles[student.id] == nil || len(roles[student.id]) != 0 {
+		if len(roles) != 2 || len(roles[staff.id]) != 1 || roles[student.id] == nil || len(roles[student.id]) != 0 {
 			t.Errorf("summary roles = %v", roles)
 		}
 		search := decode[page](t, e.api.Get("/profiles?q="+tag+"+moderator", viewer.bearer), http.StatusOK)

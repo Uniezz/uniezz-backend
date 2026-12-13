@@ -139,7 +139,7 @@ var createDormOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"housing"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionHousing)
 
 func (h *dormHandler) createDorm(ctx context.Context, in *createDormInput) (*createDormOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -171,7 +171,7 @@ var replaceDormOperation = auth.Authorized(huma.Operation{
 	Description: "Moderators and admins only. Every field is replaced; an omitted optional field is cleared. A new Google Maps link drops the old Google data and imports it again in the background.",
 	Tags:        []string{"housing"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionHousing)
 
 func (h *dormHandler) replaceDorm(ctx context.Context, in *replaceDormInput) (*replaceDormOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -199,7 +199,7 @@ var importDormFromGoogleOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"housing"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusNotFound, http.StatusConflict},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionHousing)
 
 func (h *dormHandler) importDormFromGoogle(ctx context.Context, in *importDormFromGoogleInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)

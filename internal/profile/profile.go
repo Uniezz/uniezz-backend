@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func (m Module) profile(ctx context.Context, userID uuid.UUID, roles []auth.Role) (*Profile, error) {
+func (m Module) profile(ctx context.Context, userID uuid.UUID, roles []auth.Role, permissions []auth.Permission) (*Profile, error) {
 	p, err := m.profiles.get(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -62,6 +62,7 @@ func (m Module) profile(ctx context.Context, userID uuid.UUID, roles []auth.Role
 		Privacy:        p.Privacy.withDefaults(),
 		Coins:          coins,
 		Roles:          text.NonNil(roles),
+		Permissions:    text.NonNil(permissions),
 		FollowersCount: followersCount,
 		FollowingCount: followingCount,
 		FollowedByMe:   false,

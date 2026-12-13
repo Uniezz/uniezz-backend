@@ -53,7 +53,7 @@ var listUnreviewedImagesOperation = auth.Authorized(huma.Operation{
 	Description: "Oldest first, paginated by cursor. An image leaves the list once it is marked checked or removed. Private chat images are left out. Moderators and admins only.",
 	Tags:        []string{"media"},
 	Errors:      []int{http.StatusBadRequest},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionImages)
 
 func (h *imageHandler) listUnreviewed(ctx context.Context, in *listUnreviewedImagesInput) (*listUnreviewedImagesOutput, error) {
 	items, next, err := h.media.listUnreviewed(ctx, in.Cursor, in.Limit)
@@ -80,7 +80,7 @@ var markImageReviewedOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"media"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusNotFound},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionImages)
 
 func (h *imageHandler) markReviewed(ctx context.Context, in *imageInput) (*struct{}, error) {
 	if err := h.media.markReviewed(ctx, in.ID); err != nil {
@@ -98,7 +98,7 @@ var removeImageOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"media"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusNotFound},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionImages)
 
 func (h *imageHandler) removeImage(ctx context.Context, in *imageInput) (*struct{}, error) {
 	if err := h.media.removeImage(ctx, in.ID); err != nil {

@@ -95,6 +95,7 @@ func TestModules_OnlyListedRoutesSkipTheSession(t *testing.T) {
 			}
 			key := op.Method + " " + path
 			adminWrite := strings.HasPrefix(path, "/auth/universities") && op.Method != http.MethodGet
+			adminWrite = adminWrite || strings.HasPrefix(path, "/auth/roles") || path == "/auth/permissions"
 			public := strings.HasPrefix(path, "/auth/") && !strings.HasPrefix(path, "/auth/invites/") && !strings.HasPrefix(path, "/auth/me/") && !adminWrite
 			public = public || publicOutsideAuth[key]
 

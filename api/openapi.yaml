@@ -1407,6 +1407,41 @@ components:
         - targetId
         - reason
       type: object
+    CreateRoleInputBody:
+      additionalProperties: false
+      properties:
+        name:
+          description: At most 40 characters after trimming; unique, case ignored
+          examples:
+            - Housing team
+          maxLength: 200
+          minLength: 1
+          type: string
+        permissions:
+          description: Values from GET /auth/permissions; empty or omitted gives none
+          examples:
+            - - housing
+          items:
+            type: string
+            x-extensible-enum:
+              - reports
+              - bans
+              - verifications
+              - housing
+              - images
+              - faq
+              - courses
+              - rewards
+              - universities
+              - audit
+              - roles
+          maxItems: 50
+          type:
+            - array
+            - "null"
+      required:
+        - name
+      type: object
     CreateUniversityInputBody:
       additionalProperties: false
       properties:
@@ -2956,6 +2991,18 @@ components:
         - items
         - nextCursor
       type: object
+    ListPermissionsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/PermissionInfo"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     ListPostsOutputBody:
       additionalProperties: false
       properties:
@@ -3087,6 +3134,42 @@ components:
             - "null"
         nextCursor:
           description: Pass as cursor to get the next page; null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
+    ListRoleMembersOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/RoleMember"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
+    ListRolesOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/StaffRole"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Null on the last page
           type:
             - string
             - "null"
@@ -3636,6 +3719,33 @@ components:
         - email
         - code
       type: object
+    PermissionInfo:
+      additionalProperties: false
+      properties:
+        description:
+          examples:
+            - Manage dorms, their photos and cover, and Google reviews
+          type: string
+        permission:
+          examples:
+            - housing
+          type: string
+          x-extensible-enum:
+            - reports
+            - bans
+            - verifications
+            - housing
+            - images
+            - faq
+            - courses
+            - rewards
+            - universities
+            - audit
+            - roles
+      required:
+        - permission
+        - description
+      type: object
     PhotoRequest:
       additionalProperties: false
       properties:
@@ -4110,6 +4220,25 @@ components:
           type:
             - array
             - "null"
+        permissions:
+          description: What the student's staff role lets them do in the admin panel; empty for students without one
+          items:
+            type: string
+            x-extensible-enum:
+              - reports
+              - bans
+              - verifications
+              - housing
+              - images
+              - faq
+              - courses
+              - rewards
+              - universities
+              - audit
+              - roles
+          type:
+            - array
+            - "null"
         privacy:
           additionalProperties: false
           description: Which profile fields other students see. A missing setting keeps its current value.
@@ -4178,6 +4307,7 @@ components:
         - privacy
         - coins
         - roles
+        - permissions
         - followersCount
         - followingCount
         - followedByMe
@@ -5015,6 +5145,66 @@ components:
       required:
         - content
       type: object
+    RoleMember:
+      additionalProperties: false
+      properties:
+        assignedAt:
+          format: date-time
+          type: string
+        firstName:
+          description: Null until the student fills it in
+          examples:
+            - Anna
+          type:
+            - string
+            - "null"
+        lastName:
+          description: Null until the student fills it in
+          examples:
+            - Kowalska
+          type:
+            - string
+            - "null"
+        userId:
+          format: uuid
+          type: string
+      required:
+        - userId
+        - firstName
+        - lastName
+        - assignedAt
+      type: object
+    RoleRequest:
+      additionalProperties: false
+      properties:
+        name:
+          description: At most 40 characters after trimming; unique, case ignored
+          examples:
+            - Housing team
+          maxLength: 200
+          minLength: 1
+          type: string
+        permissions:
+          description: Values from GET /auth/permissions; duplicates are ignored
+          examples:
+            - - housing
+          items:
+            type: string
+            x-extensible-enum:
+              - reports
+              - bans
+              - verifications
+              - housing
+              - images
+              - faq
+              - courses
+              - rewards
+              - universities
+              - audit
+              - roles
+          maxItems: 50
+          type: array
+      type: object
     SavePreferencesInputBody:
       additionalProperties: false
       properties:
@@ -5355,6 +5545,60 @@ components:
         - avatarUrl
         - universityId
         - programme
+      type: object
+    StaffRole:
+      additionalProperties: false
+      properties:
+        builtIn:
+          description: Admin and moderator cannot be deleted, and admin cannot be changed
+          type: boolean
+        createdAt:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        key:
+          description: moderator or admin for the built-in roles, the id for roles an admin created; profiles show only built-in keys in roles
+          examples:
+            - moderator
+          type: string
+        memberCount:
+          description: Students who hold this role
+          format: int64
+          minimum: 0
+          type: integer
+        name:
+          examples:
+            - Housing team
+          type: string
+        permissions:
+          description: What holders may do; the admin role always has every permission
+          items:
+            type: string
+            x-extensible-enum:
+              - reports
+              - bans
+              - verifications
+              - housing
+              - images
+              - faq
+              - courses
+              - rewards
+              - universities
+              - audit
+              - roles
+          type:
+            - array
+            - "null"
+      required:
+        - id
+        - key
+        - name
+        - permissions
+        - builtIn
+        - memberCount
+        - createdAt
       type: object
     StartMyUsosVerificationInputBody:
       additionalProperties: false
@@ -5879,6 +6123,25 @@ components:
           type:
             - array
             - "null"
+        permissions:
+          description: What the student's staff role lets them do in the admin panel; empty for students without one
+          items:
+            type: string
+            x-extensible-enum:
+              - reports
+              - bans
+              - verifications
+              - housing
+              - images
+              - faq
+              - courses
+              - rewards
+              - universities
+              - audit
+              - roles
+          type:
+            - array
+            - "null"
         privacy:
           additionalProperties: false
           description: Which profile fields other students see. A missing setting keeps its current value.
@@ -5948,6 +6211,7 @@ components:
         - privacy
         - coins
         - roles
+        - permissions
         - followersCount
         - followingCount
         - followedByMe
@@ -6838,6 +7102,544 @@ paths:
       summary: Log in with an emailed code
       tags:
         - auth
+  /auth/permissions:
+    get:
+      description: "Every permission with a description, in a fixed order. The list is fixed-size by design: permissions come with the code, not from admins."
+      operationId: listPermissions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListPermissionsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: List the permissions a role can carry
+      tags:
+        - auth
+      x-permissions:
+        - roles
+  /auth/roles:
+    get:
+      description: Newest first, the built-in admin and moderator roles last.
+      operationId: listRoles
+      parameters:
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListRolesOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: List staff roles
+      tags:
+        - auth
+      x-permissions:
+        - roles
+    post:
+      description: The role starts with no members. An unknown permission is 400 invalid_input; a name already used is 409 role_name_taken.
+      operationId: createRole
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoleInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffRole"
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Create a staff role
+      tags:
+        - auth
+      x-permissions:
+        - roles
+  /auth/roles/{id}:
+    delete:
+      description: A role someone still holds is 409 role_in_use, and the built-in roles are 409 role_built_in. Deleting a role that is already gone succeeds.
+      operationId: deleteRole
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Delete a staff role
+      tags:
+        - auth
+      x-permissions:
+        - roles
+    get:
+      operationId: getRole
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffRole"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Get a staff role
+      tags:
+        - auth
+      x-permissions:
+        - roles
+    patch:
+      description: "Changes only the fields present and returns the role; holders get the new permissions on their next request. The admin role cannot be changed: 409 role_built_in."
+      operationId: updateRole
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffRole"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Rename a staff role or change its permissions
+      tags:
+        - auth
+      x-permissions:
+        - roles
+  /auth/roles/{id}/members:
+    get:
+      description: Most recently assigned first.
+      operationId: listRoleMembers
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListRoleMembersOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: List the students who hold a staff role
+      tags:
+        - auth
+      x-permissions:
+        - roles
+  /auth/roles/{id}/members/{userId}:
+    delete:
+      description: The student becomes a regular student. Taking a role they do not hold succeeds; taking admin from the last admin is 409 last_admin.
+      operationId: unassignRole
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: userId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Take a staff role away from a student
+      tags:
+        - auth
+      x-permissions:
+        - roles
+    put:
+      description: A student holds one role, so this replaces the one they had; assigning it again changes nothing. An unknown, deleted or banned student is 404; taking admin from the last admin is 409 last_admin.
+      operationId: assignRole
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: userId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Give a student a staff role
+      tags:
+        - auth
+      x-permissions:
+        - roles
   /auth/universities:
     get:
       description: Lists every university the app supports, in display order, with how its students log in. DOCUMENT universities are left out unless includeDocument is true. The list is short by design and not paginated.
@@ -6923,11 +7725,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - admin
+        - bearer: []
       summary: Add a supported university
       tags:
         - auth
+      x-permissions:
+        - universities
   /auth/universities/{id}:
     get:
       operationId: getUniversity
@@ -7036,11 +7839,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - admin
+        - bearer: []
       summary: Replace a supported university's name, login method, domains and faculties
       tags:
         - auth
+      x-permissions:
+        - universities
   /auth/usos/callback:
     get:
       description: Called by USOS, not by the apps. Redirects to the app with ?code=<login code> to pass to exchangeLoginCode, with ?linkCode=<code> to pass to confirmMyUsosVerification, or with ?error=<code>. Answers with a JSON error only when the login state is unknown, as there is no app to return to.
@@ -10381,11 +11185,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: List FAQ proposals waiting for a moderator
       tags:
+        - faq
+      x-permissions:
         - faq
   /faq/proposals/{id}/approval:
     put:
@@ -10448,11 +11252,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Approve an FAQ proposal and publish it
       tags:
+        - faq
+      x-permissions:
         - faq
   /feed/comments/{id}:
     delete:
@@ -11832,11 +12636,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Add a dorm to the catalogue
       tags:
+        - housing
+      x-permissions:
         - housing
   /housing/dorms/{id}:
     get:
@@ -11946,11 +12750,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Replace the details of a dorm
       tags:
+        - housing
+      x-permissions:
         - housing
   /housing/dorms/{id}/google-import:
     post:
@@ -12003,11 +12807,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Import a dorm's Google Maps details again
       tags:
+        - housing
+      x-permissions:
         - housing
   /housing/dorms/{id}/google-reviews:
     get:
@@ -12215,11 +13019,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Add a photo to a dorm
       tags:
+        - housing
+      x-permissions:
         - housing
   /housing/dorms/{id}/photos/proposals:
     post:
@@ -12517,11 +13321,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Delete an imported Google Maps review
       tags:
+        - housing
+      x-permissions:
         - housing
   /housing/photos/pending:
     get:
@@ -12585,11 +13389,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: List dorm photos waiting for a moderator
       tags:
+        - housing
+      x-permissions:
         - housing
   /housing/photos/{id}:
     delete:
@@ -12630,11 +13434,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Delete a dorm photo or reject a proposed one
       tags:
+        - housing
+      x-permissions:
         - housing
   /housing/photos/{id}/approval:
     put:
@@ -12685,11 +13489,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Approve a dorm photo
       tags:
+        - housing
+      x-permissions:
         - housing
   /housing/photos/{id}/cover:
     delete:
@@ -12730,11 +13534,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Stop using a dorm photo as the dorm's cover
       tags:
+        - housing
+      x-permissions:
         - housing
     put:
       description: Moderators and admins only. The photo becomes coverUrl and comes first in the dorm's photos, replacing an earlier choice; setting it again changes nothing. A pending or unknown photo is 404.
@@ -12780,11 +13584,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Make an approved dorm photo the dorm's cover
       tags:
+        - housing
+      x-permissions:
         - housing
   /media/images:
     get:
@@ -12848,12 +13652,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: List the avatars, banners, feed images and group photos no moderator has checked yet
       tags:
         - media
+      x-permissions:
+        - images
   /media/images/{id}:
     delete:
       description: The image disappears everywhere it was shown and its file is deleted. Removing it again succeeds. Moderators and admins only.
@@ -12899,12 +13703,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Remove any student's avatar, banner, feed image or group photo
       tags:
         - media
+      x-permissions:
+        - images
   /media/images/{id}/review:
     put:
       description: Marking it again changes nothing. Moderators and admins only.
@@ -12950,12 +13754,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Mark an avatar, banner, feed image or group photo as checked
       tags:
         - media
+      x-permissions:
+        - images
   /media/uploads:
     post:
       description: Creates a pending media item owned by the caller and returns a presigned URL to upload the file to. Avatars, banners, feed and dorm photos take images only; exam also takes PDFs; chat also takes PDF, Word, Excel, PowerPoint, text, Markdown and ZIP files, which need a fileName. A type the kind does not take, a file over its limit or a missing chat file name is a 400 invalid_upload.
@@ -13064,11 +13868,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - admin
+        - bearer: []
       summary: List what moderators and admins did
       tags:
         - moderation
+      x-permissions:
+        - audit
   /moderation/comments/{id}:
     delete:
       description: Deletes the comment, or leaves an anonymous placeholder when it still has replies, and marks its pending reports reviewed. Removing a comment that is already gone succeeds. Moderators and admins only.
@@ -13142,12 +13947,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Remove any student's comment
       tags:
         - moderation
+      x-permissions:
+        - reports
   /moderation/course-comments/{id}:
     delete:
       description: Deletes the comment and marks its pending reports reviewed. Removing a comment that is already gone succeeds. Moderators and admins only.
@@ -13221,12 +14026,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Remove any student's comment on a course
       tags:
         - moderation
+      x-permissions:
+        - reports
   /moderation/courses/{id}:
     delete:
       description: Deletes the course with every student's files and comments on it, and marks its pending reports reviewed. Removing a course that is already gone succeeds. Admins only.
@@ -13300,11 +14105,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - admin
+        - bearer: []
       summary: Remove any course
       tags:
         - moderation
+      x-permissions:
+        - courses
   /moderation/dorm-reviews/{id}:
     delete:
       description: Deletes the review, removes its rating from the dorm's average and marks its pending reports reviewed. Removing a review that is already gone succeeds. Moderators and admins only.
@@ -13378,12 +14184,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Remove any student's review of a dorm
       tags:
         - moderation
+      x-permissions:
+        - reports
   /moderation/files/{id}:
     delete:
       description: Deletes the file and marks its pending reports reviewed. Removing a file that is already gone succeeds. Moderators and admins only.
@@ -13457,12 +14263,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Remove any student's exam file
       tags:
         - moderation
+      x-permissions:
+        - reports
   /moderation/messages/{id}:
     delete:
       description: Leaves an empty tombstone in place of the message, as a sender delete does, and marks its pending reports reviewed. Removing a message that is already deleted succeeds. Moderators and admins only.
@@ -13536,12 +14342,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Remove any student's chat message
       tags:
         - moderation
+      x-permissions:
+        - reports
   /moderation/moderators:
     get:
       description: Newest moderator first. Admins only.
@@ -13604,11 +14410,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - admin
+        - bearer: []
       summary: List the students who are moderators
       tags:
         - moderation
+      x-permissions:
+        - roles
   /moderation/moderators/{id}:
     delete:
       description: Takes effect on the student's next request. Revoking from a student who is not a moderator succeeds. Admins only.
@@ -13648,11 +14455,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - admin
+        - bearer: []
       summary: Stop a student being a moderator
       tags:
         - moderation
+      x-permissions:
+        - roles
     put:
       description: Takes effect on the student's next request, with no new sign-in. Granting it again changes nothing. Admins only.
       operationId: grantModerator
@@ -13697,11 +14505,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - admin
+        - bearer: []
       summary: Make a student a moderator
       tags:
         - moderation
+      x-permissions:
+        - roles
   /moderation/posts/{id}:
     delete:
       description: Deletes the post with its comments, likes and media, and marks its pending reports reviewed. Removing a post that is already gone succeeds. Moderators and admins only.
@@ -13775,12 +14584,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Remove any student's post
       tags:
         - moderation
+      x-permissions:
+        - reports
   /moderation/professor-reviews/{id}:
     delete:
       description: Deletes the review and marks its pending reports reviewed. Removing a review that is already gone succeeds. Moderators and admins only.
@@ -13854,12 +14663,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Remove any student's review of a professor
       tags:
         - moderation
+      x-permissions:
+        - reports
   /moderation/reports:
     get:
       description: Pending reports about posts, comments, students, exam files and courses, newest first. Moderators and admins only; everyone else gets 403.
@@ -13922,12 +14731,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: List pending reports for moderators
       tags:
         - moderation
+      x-permissions:
+        - reports
   /moderation/reports/{id}:
     get:
       description: Any status, with the copy of the reported content. Moderators and admins only.
@@ -13977,12 +14786,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Get a report about a post, comment, student, exam file or course
       tags:
         - moderation
+      x-permissions:
+        - reports
     patch:
       description: Sets the status of this report and of every other pending report on the same target, so one decision clears them all. Sending the current status again changes nothing. Moderators and admins only.
       operationId: updateReport
@@ -14043,12 +14852,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Resolve a report about a post, comment, student, exam file or course
       tags:
         - moderation
+      x-permissions:
+        - reports
   /moderation/users/{id}/ban:
     delete:
       description: The student can sign in again, sessions from before the ban work again until they expire, and the student is told by email. Unbanning a student who is not banned succeeds and tells nobody.
@@ -14088,12 +14897,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Lift a student's ban
       tags:
         - moderation
+      x-permissions:
+        - bans
     get:
       description: Moderators and admins only.
       operationId: getBan
@@ -14142,12 +14951,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Get whether a student is banned
       tags:
         - moderation
+      x-permissions:
+        - bans
     put:
       description: "Ends every session of the student at once, refuses new sign-ins with 403 banned, and marks pending reports about the student reviewed. Banning again changes nothing. Moderators and admins cannot be banned: an admin revokes the role first."
       operationId: banUser
@@ -14232,12 +15041,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Ban a student
       tags:
         - moderation
+      x-permissions:
+        - bans
   /moderation/users/{id}/verification:
     delete:
       description: The student can send a new request. 409 verified_by_university for students verified through USOS or their university email. Revoking an unverified student changes nothing. Moderators and admins only.
@@ -14289,12 +15098,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Take back a student's verification made from a student ID photo
       tags:
         - moderation
+      x-permissions:
+        - verifications
   /moderation/verifications:
     get:
       description: Oldest first. Moderators and admins only.
@@ -14357,12 +15166,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: List pending student verification requests
       tags:
         - moderation
+      x-permissions:
+        - verifications
     post:
       description: The front and optionally the back of the student ID, in one request. The photos are seen only by moderators and deleted once they decide; a request nobody decides within 14 days is declined as not_reviewed. One request can be pending at a time, and at most 3 can be sent a day.
       operationId: requestMyVerification
@@ -14523,12 +15332,12 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - moderator
-            - admin
+        - bearer: []
       summary: Approve or decline a student verification request
       tags:
         - moderation
+      x-permissions:
+        - verifications
   /profile/avatar:
     delete:
       description: Clears the avatar and deletes its file. Succeeds when there is no avatar.
@@ -15936,10 +16745,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - admin
+        - bearer: []
       summary: List every challenge, archived ones included
       tags:
+        - rewards
+      x-permissions:
         - rewards
     post:
       description: Students see it while it runs. Action, target and period cannot change later; archive the challenge and create a new one instead. Admins only.
@@ -15988,10 +16798,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - admin
+        - bearer: []
       summary: Create a challenge
       tags:
+        - rewards
+      x-permissions:
         - rewards
   /rewards/challenges/{id}:
     delete:
@@ -16038,10 +16849,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - admin
+        - bearer: []
       summary: Archive a challenge
       tags:
+        - rewards
+      x-permissions:
         - rewards
     get:
       description: Archived challenges too. Admins only.
@@ -16091,10 +16903,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - admin
+        - bearer: []
       summary: Get a challenge
       tags:
+        - rewards
+      x-permissions:
         - rewards
     patch:
       description: Changes only the fields that are present and returns the challenge. A new reward applies to periods completed after the change. Admins only.
@@ -16156,10 +16969,11 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Internal Server Error
       security:
-        - bearer:
-            - admin
+        - bearer: []
       summary: Update a challenge's texts, reward or dates
       tags:
+        - rewards
+      x-permissions:
         - rewards
   /rewards/me/challenges:
     get:

@@ -29,7 +29,7 @@ var removePostOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionReports)
 
 func (h *removalHandler) removePost(ctx context.Context, in *removeContentInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -52,7 +52,7 @@ var removeCommentOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionReports)
 
 func (h *removalHandler) removeComment(ctx context.Context, in *removeContentInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -75,7 +75,7 @@ var removeFileOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionReports)
 
 func (h *removalHandler) removeFile(ctx context.Context, in *removeContentInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -98,7 +98,7 @@ var removeCourseOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest},
-}, auth.RoleAdmin)
+}, auth.PermissionCourses)
 
 func (h *removalHandler) removeCourse(ctx context.Context, in *removeContentInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -121,7 +121,7 @@ var removeCourseCommentOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionReports)
 
 func (h *removalHandler) removeCourseComment(ctx context.Context, in *removeContentInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -144,7 +144,7 @@ var removeProfessorReviewOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionReports)
 
 func (h *removalHandler) removeProfessorReview(ctx context.Context, in *removeContentInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -167,7 +167,7 @@ var removeDormReviewOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionReports)
 
 func (h *removalHandler) removeDormReview(ctx context.Context, in *removeContentInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -190,7 +190,7 @@ var removeChatMessageOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest},
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionReports)
 
 func (h *removalHandler) removeChatMessage(ctx context.Context, in *removeContentInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -175,10 +176,32 @@ func TestSessionRepository_GetActiveSessionByHash_Roles(t *testing.T) {
 		}
 	})
 
-	t.Run("every granted role is loaded with the session", func(t *testing.T) {
-		s := session(t, RoleModerator, RoleAdmin)
-		if len(s.Roles) != 2 || s.Roles[0] != RoleAdmin || s.Roles[1] != RoleModerator {
-			t.Errorf("expected [admin moderator], got %v", s.Roles)
+	t.Run("a moderator's session carries the role and the moderator permissions", func(t *testing.T) {
+		s := session(t, RoleModerator)
+		if !slices.Equal(s.Roles, []Role{RoleModerator}) {
+			t.Errorf("roles = %v, want [moderator]", s.Roles)
+		}
+		if !slices.Contains(s.Permissions, PermissionReports) || slices.Contains(s.Permissions, PermissionRoles) {
+			t.Errorf("permissions = %v, want the moderator set without roles", s.Permissions)
+		}
+	})
+
+	t.Run("a role an admin created gives its permissions but no badge role", func(t *testing.T) {
+		var key string
+		if err := pool.QueryRow(ctx, "INSERT INTO roles (key, name, permissions) VALUES ($1, $1, ARRAY['housing']) RETURNING key", "t-"+uuid.NewString()[:8]).Scan(&key); err != nil {
+			t.Fatalf("create role: %v", err)
+		}
+		t.Cleanup(func() {
+			_, _ = pool.Exec(context.Background(), "DELETE FROM user_roles WHERE role = $1", key)
+			_, _ = pool.Exec(context.Background(), "DELETE FROM roles WHERE key = $1", key)
+		})
+
+		s := session(t, Role(key))
+		if len(s.Roles) != 0 {
+			t.Errorf("roles = %v, want none", s.Roles)
+		}
+		if !slices.Equal(s.Permissions, []Permission{PermissionHousing}) {
+			t.Errorf("permissions = %v, want [housing]", s.Permissions)
 		}
 	})
 }

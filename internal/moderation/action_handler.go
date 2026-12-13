@@ -57,7 +57,7 @@ var listActionsOperation = auth.Authorized(huma.Operation{
 	Description: "Newest first; actions older than a year are deleted. A repeated request that changed nothing is listed again. Admins only.",
 	Tags:        []string{"moderation"},
 	Errors:      []int{http.StatusBadRequest},
-}, auth.RoleAdmin)
+}, auth.PermissionAudit)
 
 func (h *actionHandler) listActions(ctx context.Context, in *listActionsInput) (*listActionsOutput, error) {
 	items, next, err := h.moderation.listActions(ctx, actionQuery{Cursor: in.Cursor, Limit: in.Limit})

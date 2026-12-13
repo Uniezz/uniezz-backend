@@ -68,7 +68,7 @@ var deleteGoogleReviewOperation = auth.Authorized(huma.Operation{
 	Description:   "Moderators and admins only. The review stays hidden, also after later imports of the dorm. A review that is already gone is left as it is and the call still succeeds.",
 	Tags:          []string{"housing"},
 	DefaultStatus: http.StatusNoContent,
-}, auth.RoleModerator, auth.RoleAdmin)
+}, auth.PermissionHousing)
 
 func (h *googleReviewHandler) deleteGoogleReview(ctx context.Context, in *deleteGoogleReviewInput) (*struct{}, error) {
 	if err := h.housing.deleteGoogleReview(ctx, in.ID); err != nil {

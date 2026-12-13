@@ -45,7 +45,7 @@ var listModeratorsOperation = auth.Authorized(huma.Operation{
 	Description: "Newest moderator first. Admins only.",
 	Tags:        []string{"moderation"},
 	Errors:      []int{http.StatusBadRequest},
-}, auth.RoleAdmin)
+}, auth.PermissionRoles)
 
 func (h *moderatorHandler) listModerators(ctx context.Context, in *listModeratorsInput) (*listModeratorsOutput, error) {
 	items, next, err := h.moderation.listModerators(ctx, moderatorQuery{Cursor: in.Cursor, Limit: in.Limit})
@@ -67,7 +67,7 @@ var grantModeratorOperation = auth.Authorized(huma.Operation{
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusNotFound},
-}, auth.RoleAdmin)
+}, auth.PermissionRoles)
 
 func (h *moderatorHandler) grantModerator(ctx context.Context, in *moderatorInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -89,7 +89,7 @@ var revokeModeratorOperation = auth.Authorized(huma.Operation{
 	Description:   "Takes effect on the student's next request. Revoking from a student who is not a moderator succeeds. Admins only.",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
-}, auth.RoleAdmin)
+}, auth.PermissionRoles)
 
 func (h *moderatorHandler) revokeModerator(ctx context.Context, in *moderatorInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)

@@ -70,7 +70,7 @@ func newGuardTestAPI(t *testing.T, sessions sessionStore) humatest.TestAPI {
 			out.Body.SessionID = sessionID.String()
 			return out, nil
 		})
-	huma.Register(api, Authorized(huma.Operation{Method: http.MethodGet, Path: "/moderation"}, RoleModerator, RoleAdmin),
+	huma.Register(api, Authorized(huma.Operation{Method: http.MethodGet, Path: "/moderation"}, PermissionReports),
 		func(ctx context.Context, _ *struct{}) (*struct{}, error) {
 			return nil, nil
 		})
@@ -217,17 +217,20 @@ func TestOptional(t *testing.T) {
 
 func TestGuard_Roles(t *testing.T) {
 	for _, tc := range []struct {
-		name  string
-		roles []Role
-		want  int
+		name        string
+		roles       []Role
+		permissions []Permission
+		want        int
 	}{
-		{"a student gets 403 on a role-gated operation", nil, http.StatusForbidden},
-		{"a moderator passes", []Role{RoleModerator}, http.StatusNoContent},
-		{"an admin passes when admin is listed", []Role{RoleAdmin}, http.StatusNoContent},
+		{"a student gets 403 on a permission-gated operation", nil, nil, http.StatusForbidden},
+		{"a role with the permission passes", nil, []Permission{PermissionReports}, http.StatusNoContent},
+		{"a role without the permission gets 403", nil, []Permission{PermissionHousing}, http.StatusForbidden},
+		{"an admin passes whatever their stored permissions", []Role{RoleAdmin}, nil, http.StatusNoContent},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			token, session := validSession(20 * 24 * time.Hour)
 			session.Roles = tc.roles
+			session.Permissions = tc.permissions
 			api := newGuardTestAPI(t, &fakeSessions{session: session})
 
 			rec := api.Get("/moderation", "Authorization: Bearer "+token)
@@ -317,13 +320,16 @@ func TestAuthenticated_Errors(t *testing.T) {
 }
 
 func TestAuthorized(t *testing.T) {
-	op := Authorized(huma.Operation{Errors: []int{http.StatusBadRequest}}, RoleModerator, RoleAdmin)
+	op := Authorized(huma.Operation{Errors: []int{http.StatusBadRequest}}, PermissionReports, PermissionBans)
 
 	if want := []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden}; !slices.Equal(op.Errors, want) {
 		t.Errorf("expected errors %v, got %v", want, op.Errors)
 	}
-	if len(op.Security) != 1 || !slices.Equal(op.Security[0][httpapi.BearerAuth], []string{"moderator", "admin"}) {
-		t.Errorf("expected bearer security with the roles as scopes, got %v", op.Security)
+	if len(op.Security) != 1 || len(op.Security[0][httpapi.BearerAuth]) != 0 {
+		t.Errorf("expected plain bearer security, got %v", op.Security)
+	}
+	if got := requiredPermissions(&op); !slices.Equal(got, []string{"reports", "bans"}) {
+		t.Errorf("expected the permissions in the operation, got %v", got)
 	}
 }
 
