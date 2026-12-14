@@ -3,6 +3,7 @@ package connections
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
@@ -45,7 +46,9 @@ type discoverInput struct {
 
 type discoverOutput struct {
 	Body struct {
-		Items []Card `json:"items"`
+		Items          []Card    `json:"items"`
+		LikesRemaining int       `json:"likesRemaining" minimum:"0" doc:"Likes the viewer has left until likesResetAt; at 0 a like answers 429"`
+		LikesResetAt   time.Time `json:"likesResetAt" doc:"When the like count starts over, at most 24 hours from now"`
 	}
 }
 
@@ -54,7 +57,7 @@ var discoverOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/connections/discover",
 	Summary:     "Discover anonymous students",
-	Description: "A deck of up to limit cards, best match first, with no cursor: liked, hidden, blocked and connected students and those passed in the last 30 days are left out, so the next call shows the next cards. Both students must be open to the mode, and dating shows only adults. A card never contains the user id, name, photos, faculty, programme or year; issuing its candidateId is the only write.",
+	Description: "A deck of up to limit cards, best match first, with no cursor: liked, hidden, blocked and connected students and those passed in the last 30 days are left out, so the next call shows the next cards. Both students must be open to the mode, and dating shows only adults. A card never contains the user id, name, photos, faculty, programme or year; issuing its candidateId is the only write. likesRemaining and likesResetAt let a client stop a like the limit would refuse.",
 	Tags:        []string{"connections"},
 	Errors:      []int{http.StatusBadRequest},
 })
@@ -65,7 +68,7 @@ func (h *discoveryHandler) discover(ctx context.Context, in *discoverInput) (*di
 		return nil, httpapi.Unauthorized()
 	}
 
-	items, err := h.connections.discover(ctx, discoveryQuery{
+	d, err := h.connections.discover(ctx, discoveryQuery{
 		ViewerID:        userID,
 		Mode:            in.Mode,
 		Universities:    in.University,
@@ -80,7 +83,9 @@ func (h *discoveryHandler) discover(ctx context.Context, in *discoverInput) (*di
 	}
 
 	out := &discoverOutput{}
-	out.Body.Items = items
+	out.Body.Items = d.cards
+	out.Body.LikesRemaining = d.likesRemaining
+	out.Body.LikesResetAt = d.likesResetAt
 	return out, nil
 }
 

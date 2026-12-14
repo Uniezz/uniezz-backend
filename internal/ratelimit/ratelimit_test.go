@@ -94,6 +94,28 @@ func TestLimiter_Integration(t *testing.T) {
 		}
 	})
 
+	t.Run("remaining reads the count without adding to it", func(t *testing.T) {
+		l := New(pool, "test", 2, time.Hour)
+		key := uuid.NewString()
+
+		left, resetAt, err := l.Remaining(ctx, key)
+		if err != nil || left != 2 {
+			t.Fatalf("before any call: left = %d, err = %v", left, err)
+		}
+		if until := time.Until(resetAt); until <= 0 || until > time.Hour {
+			t.Errorf("resetAt %v is not within the current window", resetAt)
+		}
+		for range 3 {
+			_ = l.Allow(ctx, key)
+		}
+		if left, _, err := l.Remaining(ctx, key); err != nil || left != 0 {
+			t.Errorf("past the limit: left = %d, want 0, err = %v", left, err)
+		}
+		if err := l.Allow(ctx, key); !errors.Is(err, ErrLimited) {
+			t.Errorf("Remaining must not reset the count, got: %v", err)
+		}
+	})
+
 	t.Run("parallel calls never exceed the limit", func(t *testing.T) {
 		l := New(pool, "test", 5, time.Hour)
 		key := uuid.NewString()

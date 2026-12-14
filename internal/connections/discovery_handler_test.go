@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/google/uuid"
@@ -38,6 +39,29 @@ func TestDiscoverCards(t *testing.T) {
 	}
 	if again := e.discover(t, a, "mode=friends"); len(again) != 1 || again[0].CandidateID != card.CandidateID {
 		t.Errorf("candidateId changed between views: %+v", again)
+	}
+}
+
+func TestDiscoverCountsLikesLeft(t *testing.T) {
+	e := newTestEnv(t)
+	a := e.user(t)
+	b := e.user(t)
+	e.openTo(t, a, ModeFriends)
+	e.openTo(t, b, ModeFriends)
+
+	type deck struct {
+		Items          []Card
+		LikesRemaining int
+		LikesResetAt   time.Time
+	}
+	before := decode[deck](t, e.api.Get("/connections/discover?mode=friends", a.bearer), http.StatusOK)
+	if before.LikesRemaining != likeLimit || !before.LikesResetAt.After(time.Now()) {
+		t.Fatalf("before a like: %+v", before)
+	}
+	decode[ActionResult](t, e.act(a, before.Items[0].CandidateID, ModeFriends, "like"), http.StatusOK)
+	after := decode[deck](t, e.api.Get("/connections/discover?mode=friends", a.bearer), http.StatusOK)
+	if after.LikesRemaining != likeLimit-1 || !after.LikesResetAt.Equal(before.LikesResetAt) {
+		t.Errorf("after a like: %+v, before: %+v", after, before)
 	}
 }
 
