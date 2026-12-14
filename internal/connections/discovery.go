@@ -49,8 +49,20 @@ func (q discoveryQuery) filter() (discoveryFilter, error) {
 	return f, nil
 }
 
-func (m Module) discover(ctx context.Context, q discoveryQuery) ([]Card, error) {
+// deck is a page of cards and the likes the viewer has left to give them.
+type deck struct {
+	cards          []Card
+	likesRemaining int
+	likesResetAt   time.Time
+}
+
+func (m Module) discover(ctx context.Context, q discoveryQuery) (*deck, error) {
 	f, err := q.filter()
+	if err != nil {
+		return nil, err
+	}
+	d := &deck{cards: []Card{}}
+	d.likesRemaining, d.likesResetAt, err = m.likes.Remaining(ctx, q.ViewerID.String())
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +71,7 @@ func (m Module) discover(ctx context.Context, q discoveryQuery) ([]Card, error) 
 		return nil, err
 	}
 	if len(rows) == 0 {
-		return []Card{}, nil
+		return d, nil
 	}
 
 	userIDs := make([]uuid.UUID, 0, len(rows))
@@ -102,7 +114,8 @@ func (m Module) discover(ctx context.Context, q discoveryQuery) ([]Card, error) 
 			Age:             row.Age,
 		})
 	}
-	return cards, nil
+	d.cards = cards
+	return d, nil
 }
 
 func (m Module) act(ctx context.Context, viewerID, candidateID uuid.UUID, mode Mode, a action) (*ActionResult, error) {

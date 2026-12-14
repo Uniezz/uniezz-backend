@@ -56,6 +56,7 @@ var _ limiter = (*ratelimit.Limiter)(nil)
 
 type limiter interface {
 	Allow(ctx context.Context, key string) error
+	Remaining(ctx context.Context, key string) (int, time.Time, error)
 }
 
 type Module struct {

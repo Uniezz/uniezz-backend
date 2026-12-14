@@ -43,3 +43,20 @@ func (l *Limiter) Allow(ctx context.Context, key string) error {
 	}
 	return nil
 }
+
+// Remaining says how many actions the key has left in the current window and
+// when that window ends, without counting one.
+func (l *Limiter) Remaining(ctx context.Context, key string) (int, time.Time, error) {
+	const query = `
+		WITH w AS (SELECT to_timestamp(floor(extract(epoch FROM NOW()) / $2) * $2) AS start)
+		SELECT w.start + make_interval(secs => $2::float8), COALESCE(r.count, 0)
+		FROM w LEFT JOIN rate_limits r ON r.key = $1 AND r.window_start = w.start;
+	`
+
+	var resetAt time.Time
+	var count int
+	if err := l.db.Conn(ctx).QueryRow(ctx, query, l.name+":"+key, l.window.Seconds()).Scan(&resetAt, &count); err != nil {
+		return 0, time.Time{}, fmt.Errorf("ratelimit: read %s: %w", l.name, err)
+	}
+	return max(l.limit-count, 0), resetAt, nil
+}
