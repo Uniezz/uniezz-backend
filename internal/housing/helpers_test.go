@@ -17,6 +17,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -48,6 +49,7 @@ type testEnv struct {
 	media      *fakeMedia
 	places     *fakePlaces
 	moderators *fakeAnnouncer
+	words      *fakeTranslator
 	university string
 }
 
@@ -63,12 +65,13 @@ func newTestEnv(t *testing.T) *testEnv {
 	fake := &fakeMedia{pool: pool}
 	moderators := &fakeAnnouncer{}
 	places := &fakePlaces{enabled: true, places: map[string]apify.Place{}}
-	module, err := New(pool, fake, places, moderators, jobs.NewRunner(pool, 1, time.Hour))
+	words := &fakeTranslator{}
+	module, err := New(pool, fake, places, moderators, words, jobs.NewRunner(pool, 1, time.Hour))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
 	module.Register(api)
-	e := &testEnv{pool: pool, api: api, module: module, media: fake, places: places, moderators: moderators}
+	e := &testEnv{pool: pool, api: api, module: module, media: fake, places: places, moderators: moderators, words: words}
 	e.university = e.newUniversity(t)
 	return e
 }
@@ -104,6 +107,7 @@ func (e *testEnv) student(t *testing.T) student {
 	}
 	t.Cleanup(func() {
 		for _, query := range []string{
+			"DELETE FROM jobs WHERE kind = 'housing.translate-dorm-review.v1' AND payload->>'reviewId' IN (SELECT id::text FROM dorm_reviews WHERE author_id = $1)",
 			"DELETE FROM dorm_reviews WHERE author_id = $1",
 			"DELETE FROM dorm_photos WHERE uploaded_by = $1",
 			"DELETE FROM media WHERE owner_user_id = $1",
@@ -345,4 +349,44 @@ func (f *fakePlaces) set(mapsURL string, place apify.Place) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.places[mapsURL] = place
+}
+
+type translateCall struct {
+	Texts  []string
+	Source string
+	Target translate.Language
+}
+
+// fakeTranslator prefixes each text with its target language, so a test can
+// tell which translation it reads.
+type fakeTranslator struct {
+	mu     sync.Mutex
+	calls  []translateCall
+	failOn translate.Language
+}
+
+func (f *fakeTranslator) Enabled() bool { return true }
+
+func (f *fakeTranslator) Translate(_ context.Context, texts []string, source string, target translate.Language) ([]string, string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, translateCall{Texts: texts, Source: source, Target: target})
+	if target == f.failOn {
+		return nil, "", errors.New("google is down")
+	}
+	out := make([]string, len(texts))
+	for i, s := range texts {
+		out[i] = "[" + string(target) + "] " + s
+	}
+	return out, source, nil
+}
+
+func (f *fakeTranslator) targets() []translate.Language {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]translate.Language, 0, len(f.calls))
+	for _, c := range f.calls {
+		out = append(out, c.Target)
+	}
+	return out
 }

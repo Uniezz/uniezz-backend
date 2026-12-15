@@ -88,6 +88,16 @@ func (m Module) publicProfile(ctx context.Context, viewerID, userID uuid.UUID) (
 		RoleName:       p.RoleName,
 	}
 
+	if p.Bio != nil && viewerID != userID {
+		lang, err := m.readingLanguage(ctx, viewerID)
+		if err != nil {
+			return nil, err
+		}
+		if out.Bio, err = m.translations.bio(ctx, userID, string(lang)); err != nil {
+			return nil, err
+		}
+	}
+
 	for _, row := range programmes {
 		out.Programmes = append(out.Programmes, PublicProgramme{
 			Faculty:       row.Faculty,

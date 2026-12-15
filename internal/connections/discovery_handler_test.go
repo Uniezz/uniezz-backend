@@ -251,3 +251,38 @@ func TestCrossingLikesAlwaysMatch(t *testing.T) {
 		_, _ = e.pool.Exec(context.Background(), "DELETE FROM users WHERE id = ANY($1)", []uuid.UUID{a.id, b.id})
 	}
 }
+
+func TestDiscoverTranslatesBio(t *testing.T) {
+	cases := []struct {
+		name     string
+		language string
+		want     string
+	}{
+		{"a polish viewer reads the polish translation", "pl", "[pl] Bio"},
+		{"a belarusian viewer reads the russian translation", "be", "[ru] Bio"},
+		{"a ukrainian viewer reads the bio as written", "uk", "Bio"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newTestEnv(t)
+			ctx := context.Background()
+			a := e.user(t)
+			b := e.user(t)
+			e.openTo(t, a, ModeFriends)
+			e.openTo(t, b, ModeFriends)
+			if _, err := e.pool.Exec(ctx, `
+				INSERT INTO profile_bio_translations (user_id, language, bio)
+				VALUES ($1, 'pl', '[pl] Bio'), ($1, 'ru', '[ru] Bio')`, b.id); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.pool.Exec(ctx, "UPDATE users SET language = $2 WHERE id = $1", a.id, tc.language); err != nil {
+				t.Fatal(err)
+			}
+
+			cards := e.discover(t, a, "mode=friends")
+			if len(cards) != 1 || cards[0].Bio == nil || *cards[0].Bio != tc.want {
+				t.Errorf("cards = %+v, want bio %q", cards, tc.want)
+			}
+		})
+	}
+}

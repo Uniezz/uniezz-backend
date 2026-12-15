@@ -141,8 +141,10 @@ func (m Module) createCourse(ctx context.Context, authorID uuid.UUID, change cou
 		if err := m.allowCreate(ctx, authorID); err != nil {
 			return err
 		}
-		row, err = m.courses.create(ctx, authorID, fields)
-		return err
+		if row, err = m.courses.create(ctx, authorID, fields); err != nil {
+			return err
+		}
+		return m.jobs.Enqueue(ctx, TranslateCourseArgs{CourseID: row.ID})
 	})
 	if err != nil {
 		return nil, err
@@ -152,7 +154,11 @@ func (m Module) createCourse(ctx context.Context, authorID uuid.UUID, change cou
 }
 
 func (m Module) getCourse(ctx context.Context, viewerID *uuid.UUID, id uuid.UUID) (*Course, error) {
-	row, err := m.courses.get(ctx, viewerID, id)
+	lang, err := m.readingLanguage(ctx, viewerID)
+	if err != nil {
+		return nil, err
+	}
+	row, err := m.courses.get(ctx, viewerID, lang, id)
 	if err != nil {
 		return nil, err
 	}
@@ -163,6 +169,9 @@ func (m Module) getCourse(ctx context.Context, viewerID *uuid.UUID, id uuid.UUID
 func (m Module) similarCourses(ctx context.Context, q similarCoursesQuery) ([]Course, error) {
 	filter, err := q.filter()
 	if err != nil {
+		return nil, err
+	}
+	if filter.Language, err = m.readingLanguage(ctx, q.ViewerID); err != nil {
 		return nil, err
 	}
 	rows, err := m.courses.similar(ctx, filter)
@@ -179,6 +188,9 @@ func (m Module) similarCourses(ctx context.Context, q similarCoursesQuery) ([]Co
 func (m Module) listCourses(ctx context.Context, q courseQuery) ([]Course, *string, error) {
 	filter, err := q.filter()
 	if err != nil {
+		return nil, nil, err
+	}
+	if filter.Language, err = m.readingLanguage(ctx, q.ViewerID); err != nil {
 		return nil, nil, err
 	}
 	rows, err := m.courses.list(ctx, filter)
@@ -203,7 +215,20 @@ func (m Module) updateCourse(ctx context.Context, userID, id uuid.UUID, change c
 	if err != nil {
 		return nil, err
 	}
-	row, err := m.courses.update(ctx, id, userID, fields)
+	var row *courseRow
+	err = m.tx.WithTx(ctx, func(ctx context.Context) error {
+		changed, err := m.translations.resetCourse(ctx, id, userID, fields.Name, fields.Description)
+		if err != nil {
+			return err
+		}
+		if row, err = m.courses.update(ctx, id, userID, fields); err != nil {
+			return err
+		}
+		if !changed {
+			return nil
+		}
+		return m.jobs.Enqueue(ctx, TranslateCourseArgs{CourseID: id})
+	})
 	if err != nil {
 		return nil, err
 	}

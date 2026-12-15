@@ -10,6 +10,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -44,7 +45,7 @@ type postRow struct {
 }
 
 const postColumns = `
-	SELECT p.id, p.university_id, p.type, p.title, p.content, p.event_date, p.tags,
+	SELECT p.id, p.university_id, p.type, COALESCE(tr.title, p.title), COALESCE(tr.content, p.content), p.event_date, p.tags,
 		p.likes_count, p.comments_count, p.created_at, p.edited_at,
 		EXISTS (SELECT 1 FROM feed_post_likes l WHERE l.post_id = p.id AND l.user_id = $1),
 		EXISTS (SELECT 1 FROM feed_post_saves s WHERE s.post_id = p.id AND s.user_id = $1),
@@ -53,7 +54,8 @@ const postColumns = `
 const postFrom = `
 	FROM feed_posts p
 	JOIN public_profiles a ON a.id = p.author_id
-	LEFT JOIN ready_media avatar ON avatar.id = a.avatar_media_id`
+	LEFT JOIN ready_media avatar ON avatar.id = a.avatar_media_id
+	LEFT JOIN feed_post_translations tr ON tr.post_id = p.id AND tr.language = $2 AND p.author_id <> $1`
 
 const postSelect = postColumns + postFrom
 
@@ -121,8 +123,8 @@ func (r *postRepository) attachMedia(ctx context.Context, postID uuid.UUID, posi
 	return nil
 }
 
-func (r *postRepository) get(ctx context.Context, viewerID, postID uuid.UUID) (*postRow, error) {
-	p, err := scanPost(r.db.Conn(ctx).QueryRow(ctx, postSelect+` WHERE p.id = $2 AND `+auth.NotHidden("$1", "p.author_id"), viewerID, postID))
+func (r *postRepository) get(ctx context.Context, viewerID uuid.UUID, language translate.Language, postID uuid.UUID) (*postRow, error) {
+	p, err := scanPost(r.db.Conn(ctx).QueryRow(ctx, postSelect+` WHERE p.id = $3 AND `+auth.NotHidden("$1", "p.author_id"), viewerID, language, postID))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
@@ -140,6 +142,7 @@ type pageCursor struct {
 type postFilter struct {
 	Words        []string
 	ViewerID     uuid.UUID
+	Language     translate.Language
 	AuthorID     string
 	UniversityID string
 	Type         string
@@ -201,7 +204,7 @@ func postWhere(f postFilter, args *database.Args) string {
 }
 
 func (r *postRepository) list(ctx context.Context, f postFilter) ([]postRow, error) {
-	args := database.Args{f.ViewerID}
+	args := database.Args{f.ViewerID, f.Language}
 	order := " DESC"
 	if f.Before != nil {
 		order = " ASC"
@@ -228,8 +231,8 @@ func (r *postRepository) list(ctx context.Context, f postFilter) ([]postRow, err
 	return posts, nil
 }
 
-func (r *postRepository) listByActivity(ctx context.Context, table string, viewerID uuid.UUID, after *pageCursor, limit int) ([]postRow, error) {
-	args := database.Args{viewerID}
+func (r *postRepository) listByActivity(ctx context.Context, table string, viewerID uuid.UUID, language translate.Language, after *pageCursor, limit int) ([]postRow, error) {
+	args := database.Args{viewerID, language}
 	where := "mine.user_id = $1 AND " + auth.NotHidden("$1", "p.author_id")
 	if after != nil {
 		where += " AND (mine.created_at, mine.post_id) < (" + args.Add(after.CreatedAt) + ", " + args.Add(after.ID) + ")"
@@ -468,11 +471,12 @@ type featuredRow struct {
 	Image        media.Ref
 }
 
-func (r *postRepository) featured(ctx context.Context, viewerID uuid.UUID, limit int) ([]featuredRow, error) {
+func (r *postRepository) featured(ctx context.Context, viewerID uuid.UUID, language translate.Language, limit int) ([]featuredRow, error) {
 	rows, err := r.db.Conn(ctx).Query(ctx, `
-		SELECT p.id, p.title, p.university_id, p.event_date, image.kind, image.object_key
+		SELECT p.id, COALESCE(tr.title, p.title), p.university_id, p.event_date, image.kind, image.object_key
 		FROM feed_post_weekly_likes weekly
 		JOIN feed_posts p ON p.id = weekly.post_id
+		LEFT JOIN feed_post_translations tr ON tr.post_id = p.id AND tr.language = $3 AND p.author_id <> $2
 		JOIN public_profiles a ON a.id = p.author_id
 		JOIN LATERAL (
 			SELECT m.kind, m.object_key
@@ -484,7 +488,7 @@ func (r *postRepository) featured(ctx context.Context, viewerID uuid.UUID, limit
 		) image ON true
 		WHERE weekly.week = `+weekOf("NOW()")+` AND weekly.likes > 0 AND `+auth.NotHidden("$2", "p.author_id")+`
 		ORDER BY weekly.likes DESC, weekly.post_created_at DESC, weekly.post_id DESC
-		LIMIT $1`, limit, viewerID)
+		LIMIT $1`, limit, viewerID, language)
 	if err != nil {
 		return nil, fmt.Errorf("list featured posts: %w", err)
 	}
@@ -519,8 +523,8 @@ func (r *postRepository) chatCards(ctx context.Context, viewerID uuid.UUID, ids 
 			ORDER BY pm.position
 			LIMIT 1
 		) img ON TRUE
-		WHERE p.id = ANY($2) AND ` + auth.NotHidden("$1", "p.author_id")
-	rows, err := r.db.Conn(ctx).Query(ctx, query, viewerID, ids)
+		WHERE p.id = ANY($3) AND ` + auth.NotHidden("$1", "p.author_id")
+	rows, err := r.db.Conn(ctx).Query(ctx, query, viewerID, translate.Language(""), ids)
 	if err != nil {
 		return nil, fmt.Errorf("list post cards: %w", err)
 	}

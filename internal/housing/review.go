@@ -50,13 +50,24 @@ func (m Module) reviewDorm(ctx context.Context, userID uuid.UUID, change reviewC
 		if err != nil {
 			return err
 		}
+		changed, err := m.translations.resetReview(ctx, change.DormID, userID, content)
+		if err != nil {
+			return err
+		}
 		if row, err = m.reviews.save(ctx, change.DormID, userID, change.Rating, content); err != nil {
 			return err
 		}
 		if found {
-			return m.dorms.addToRating(ctx, change.DormID, 0, change.Rating-old)
+			if err := m.dorms.addToRating(ctx, change.DormID, 0, change.Rating-old); err != nil {
+				return err
+			}
+		} else if err := m.dorms.addToRating(ctx, change.DormID, 1, change.Rating); err != nil {
+			return err
 		}
-		return m.dorms.addToRating(ctx, change.DormID, 1, change.Rating)
+		if found && !changed {
+			return nil
+		}
+		return m.jobs.Enqueue(ctx, TranslateDormReviewArgs{ReviewID: row.ID})
 	})
 	if err != nil {
 		return nil, err
@@ -71,6 +82,9 @@ func (m Module) listReviews(ctx context.Context, q reviewQuery) ([]DormReview, *
 		return nil, nil, err
 	}
 	if _, err := m.dorms.get(ctx, q.ViewerID, q.DormID); err != nil {
+		return nil, nil, err
+	}
+	if filter.Language, err = m.readingLanguage(ctx, q.ViewerID); err != nil {
 		return nil, nil, err
 	}
 	rows, err := m.reviews.list(ctx, filter)

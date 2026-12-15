@@ -16,11 +16,11 @@ func TestProfessorReviewRepository(t *testing.T) {
 		author := e.student(t)
 		professorID := e.professor(t)
 
-		first, err := e.module.reviews.save(ctx, professorID, author.id, "Oral exam, three questions.")
+		first, _, err := e.module.reviews.save(ctx, professorID, author.id, "Oral exam, three questions.")
 		if err != nil {
 			t.Fatalf("save: %v", err)
 		}
-		second, err := e.module.reviews.save(ctx, professorID, author.id, "Written exam now.")
+		second, _, err := e.module.reviews.save(ctx, professorID, author.id, "Written exam now.")
 		if err != nil {
 			t.Fatalf("save again: %v", err)
 		}
@@ -41,7 +41,7 @@ func TestProfessorReviewRepository(t *testing.T) {
 
 	t.Run("an unknown professor is not found", func(t *testing.T) {
 		author := e.student(t)
-		if _, err := e.module.reviews.save(ctx, uuid.New(), author.id, "Hello"); !errors.Is(err, ErrNotFound) {
+		if _, _, err := e.module.reviews.save(ctx, uuid.New(), author.id, "Hello"); !errors.Is(err, ErrNotFound) {
 			t.Errorf("err = %v, want ErrNotFound", err)
 		}
 	})
@@ -53,13 +53,13 @@ func TestProfessorReviewRepository(t *testing.T) {
 		var want []uuid.UUID
 		for range 3 {
 			author := e.student(t)
-			row, err := e.module.reviews.save(ctx, professorID, author.id, "Fair.")
+			row, _, err := e.module.reviews.save(ctx, professorID, author.id, "Fair.")
 			if err != nil {
 				t.Fatalf("save: %v", err)
 			}
 			want = append([]uuid.UUID{row.ID}, want...)
 		}
-		if _, err := e.module.reviews.save(ctx, professorID, blocked.id, "Hidden."); err != nil {
+		if _, _, err := e.module.reviews.save(ctx, professorID, blocked.id, "Hidden."); err != nil {
 			t.Fatalf("save: %v", err)
 		}
 		e.block(t, blocked.id, viewer.id)
@@ -93,7 +93,7 @@ func TestProfessorReviewRepository(t *testing.T) {
 	t.Run("deleting a review that is gone succeeds", func(t *testing.T) {
 		author := e.student(t)
 		professorID := e.professor(t)
-		if _, err := e.module.reviews.save(ctx, professorID, author.id, "Strict."); err != nil {
+		if _, _, err := e.module.reviews.save(ctx, professorID, author.id, "Strict."); err != nil {
 			t.Fatalf("save: %v", err)
 		}
 		for range 2 {

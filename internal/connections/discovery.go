@@ -66,6 +66,11 @@ func (m Module) discover(ctx context.Context, q discoveryQuery) (*deck, error) {
 	if err != nil {
 		return nil, err
 	}
+	lang, err := m.readingLanguage(ctx, q.ViewerID)
+	if err != nil {
+		return nil, err
+	}
+	f.Language = string(lang)
 	rows, err := m.discovery.find(ctx, f)
 	if err != nil {
 		return nil, err

@@ -99,7 +99,7 @@ var listCommentsOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/feed/posts/{id}/comments",
 	Summary:     "List root comments of a post",
-	Description: "Oldest first. Replies are listed per root comment.",
+	Description: "Oldest first. Replies are listed per root comment. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.",
 	Tags:        []string{"feed"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
 })
@@ -125,7 +125,7 @@ var listRepliesOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/feed/comments/{id}/replies",
 	Summary:     "List replies to a root comment",
-	Description: "Oldest first.",
+	Description: "Oldest first. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.",
 	Tags:        []string{"feed"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
 })

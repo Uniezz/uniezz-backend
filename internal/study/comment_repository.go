@@ -8,6 +8,7 @@ import (
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -25,6 +26,7 @@ type commentRow struct {
 
 type commentFilter struct {
 	ViewerID *uuid.UUID
+	Language translate.Language
 	CourseID uuid.UUID
 	After    *pageCursor
 	Limit    int
@@ -80,8 +82,12 @@ func (r *commentRepository) list(ctx context.Context, f commentFilter) ([]commen
 	var args database.Args
 	arg := args.Add
 
-	query := `SELECT ` + commentColumns + ` FROM course_comments c
-		WHERE c.course_id = ` + arg(f.CourseID) + ` AND ` + auth.NotHidden(arg(f.ViewerID), "c.author_id")
+	viewer := arg(f.ViewerID)
+	query := `SELECT c.id, c.course_id, c.author_id, COALESCE(tr.content, c.content), c.created_at
+		FROM course_comments c
+		LEFT JOIN course_comment_translations tr ON tr.comment_id = c.id AND tr.language = ` + arg(f.Language) + `
+			AND c.author_id IS DISTINCT FROM ` + viewer + `
+		WHERE c.course_id = ` + arg(f.CourseID) + ` AND ` + auth.NotHidden(viewer, "c.author_id")
 	if f.After != nil {
 		query += " AND (c.created_at, c.id) > (" + arg(f.After.CreatedAt) + ", " + arg(f.After.ID) + ")"
 	}

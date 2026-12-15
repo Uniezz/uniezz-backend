@@ -10862,7 +10862,7 @@ paths:
         - connections
   /connections/discover:
     get:
-      description: "A deck of up to limit cards, best match first, with no cursor: liked, hidden, blocked and connected students and those passed in the last 30 days are left out, so the next call shows the next cards. Both students must be open to the mode, and dating shows only adults. A card never contains the user id, name, photos, faculty, programme or year; issuing its candidateId is the only write. likesRemaining and likesResetAt let a client stop a like the limit would refuse."
+      description: "A deck of up to limit cards, best match first, with no cursor: liked, hidden, blocked and connected students and those passed in the last 30 days are left out, so the next call shows the next cards. Both students must be open to the mode, and dating shows only adults. A card never contains the user id, name, photos, faculty, programme or year; issuing its candidateId is the only write. likesRemaining and likesResetAt let a client stop a like the limit would refuse. The bio comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written."
       operationId: discoverConnections
       parameters:
         - explode: false
@@ -11704,7 +11704,7 @@ paths:
         - feed
   /feed/comments/{id}/replies:
     get:
-      description: Oldest first.
+      description: Oldest first. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: listFeedCommentReplies
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -11776,7 +11776,7 @@ paths:
         - feed
   /feed/posts:
     get:
-      description: Newest first by createdAt, then ID descending. All signed-in students can browse posts across universities. Keep the same search and filters when following a cursor; results reflect current data. Pass nextCursor as cursor to load older posts or previousCursor as beforeCursor to load newer posts.
+      description: Newest first by createdAt, then ID descending. All signed-in students can browse posts across universities. Keep the same search and filters when following a cursor; results reflect current data. Pass nextCursor as cursor to load older posts or previousCursor as beforeCursor to load newer posts. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: listFeedPosts
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -11974,7 +11974,7 @@ paths:
         - feed
   /feed/posts/featured:
     get:
-      description: "Up to five posts visible in the regular feed, ranked by likes received during the current calendar week (Monday 00:00 to next Monday 00:00, Europe/Warsaw). Posts of any age and type qualify with at least one remaining like from that week and at least one ready image. Ties use createdAt and ID descending. Rankings update when likes are added or removed; posts leave on deletion, when outranked, when the last image is gone, or when the week changes. Every item has an image. An empty section returns items: []."
+      description: "Up to five posts visible in the regular feed, ranked by likes received during the current calendar week (Monday 00:00 to next Monday 00:00, Europe/Warsaw). Posts of any age and type qualify with at least one remaining like from that week and at least one ready image. Ties use createdAt and ID descending. Rankings update when likes are added or removed; posts leave on deletion, when outranked, when the last image is gone, or when the week changes. Every item has an image. An empty section returns items: []. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original."
       operationId: listFeaturedFeedPosts
       responses:
         "200":
@@ -12002,7 +12002,7 @@ paths:
         - feed
   /feed/posts/liked:
     get:
-      description: The caller's likes only, newest like first, then post ID descending. Each item is the same post as in the feed, including likedByMe and savedByMe. A deleted post, or a like that was removed, is absent. Keep the same limit when following a cursor.
+      description: The caller's likes only, newest like first, then post ID descending. Each item is the same post as in the feed, including likedByMe and savedByMe. A deleted post, or a like that was removed, is absent. Keep the same limit when following a cursor. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: listLikedFeedPosts
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -12062,7 +12062,7 @@ paths:
         - feed
   /feed/posts/saved:
     get:
-      description: The caller's saves only, newest save first, then post ID descending. Each item is the same post as in the feed, including likedByMe and savedByMe. A deleted post is absent. Keep the same limit when following a cursor.
+      description: The caller's saves only, newest save first, then post ID descending. Each item is the same post as in the feed, including likedByMe and savedByMe. A deleted post is absent. Keep the same limit when following a cursor. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: listSavedFeedPosts
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -12170,7 +12170,7 @@ paths:
       tags:
         - feed
     get:
-      description: A post by a banned student or by a student blocked in either direction is not found.
+      description: A post by a banned student or by a student blocked in either direction is not found. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: getFeedPost
       parameters:
         - in: path
@@ -12281,7 +12281,7 @@ paths:
         - feed
   /feed/posts/{id}/comments:
     get:
-      description: Oldest first. Replies are listed per root comment.
+      description: Oldest first. Replies are listed per root comment. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: listFeedComments
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -13437,7 +13437,7 @@ paths:
         - housing
   /housing/dorms/{id}/reviews:
     get:
-      description: Newest first. Reviews of blocked students are left out. Open to guests without a session.
+      description: Newest first, without reviews of blocked students. Open to guests without a session, who read pl. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: listDormReviews
       parameters:
         - in: path
@@ -16400,7 +16400,7 @@ paths:
         - profile
   /profiles/{id}:
     get:
-      description: Fields the student hides through privacy settings are null. Gender is always included (null until set) and has no privacy toggle.
+      description: Fields the student hides through privacy settings are null. Gender is always included (null until set) and has no privacy toggle. The bio comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; students always get their own original.
       operationId: getProfile
       parameters:
         - in: path
@@ -17492,7 +17492,7 @@ paths:
         - study
   /study/courses:
     get:
-      description: "Newest first. Filters combine: a course must match every filter that is set. Open to guests without a session."
+      description: "Newest first. Filters combine: a course must match every filter that is set. Open to guests without a session. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready, otherwise as written; authors always get their own original."
       operationId: listCourses
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -17642,7 +17642,7 @@ paths:
         - study
   /study/courses/similar:
     get:
-      description: "Up to 5 courses, most similar first, ignoring case, accents and small typos. Not paginated by design: it suggests existing courses before a student creates a new one. Open to guests without a session."
+      description: "Up to 5 courses, most similar first, ignoring case, accents and small typos. Not paginated by design: it suggests existing courses before a student creates a new one. Open to guests without a session. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready, otherwise as written; authors always get their own original."
       operationId: listSimilarCourses
       parameters:
         - explode: false
@@ -17745,7 +17745,7 @@ paths:
       tags:
         - study
     get:
-      description: Returns the course with its average rating. Open to guests without a session.
+      description: Returns the course with its average rating. Open to guests without a session. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: getCourse
       parameters:
         - in: path
@@ -17857,7 +17857,7 @@ paths:
         - study
   /study/courses/{id}/comments:
     get:
-      description: Oldest first. Comments of blocked students are left out. Open to guests without a session.
+      description: Oldest first. Comments of blocked students are left out. Open to guests without a session. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: listCourseComments
       parameters:
         - in: path
@@ -18000,7 +18000,7 @@ paths:
         - study
   /study/courses/{id}/files:
     get:
-      description: Newest first. Files of blocked students are left out. Open to guests without a session, who get no author or download link.
+      description: Newest first. Files of blocked students are left out. Open to guests without a session, who get no author or download link. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: listCourseFiles
       parameters:
         - in: path
@@ -18185,7 +18185,7 @@ paths:
       tags:
         - study
     put:
-      description: One rating per student; rating again replaces the previous one. Returns the course with its new average.
+      description: One rating per student; rating again replaces the previous one. Returns the course with its new average. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: rateCourse
       parameters:
         - in: path
@@ -18250,7 +18250,7 @@ paths:
         - study
   /study/files:
     get:
-      description: Newest first. Filters combine and apply to the course of the file. Files of blocked students are left out. Guests may call it without a session; they get no author or link, and mine=true gives them an empty list.
+      description: Newest first. Filters combine and apply to the course of the file. Files of blocked students are left out. Guests may call it without a session; they get no author or link, and mine=true gives them an empty list. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: searchFiles
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -18386,7 +18386,7 @@ paths:
       tags:
         - study
     get:
-      description: A file of a blocked student is not found.
+      description: A file of a blocked student is not found. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: getFile
       parameters:
         - in: path
@@ -18780,7 +18780,7 @@ paths:
         - study
   /study/professors/{id}/reviews:
     get:
-      description: Newest first. Reviews of blocked students are left out. Open to guests without a session.
+      description: Newest first. Reviews of blocked students are left out. Open to guests without a session. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: listProfessorReviews
       parameters:
         - in: path

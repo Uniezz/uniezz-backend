@@ -9,6 +9,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -29,13 +30,14 @@ type commentRow struct {
 }
 
 const commentSelect = `
-	SELECT c.id, c.post_id, c.parent_id, c.reply_to_comment_id, c.content, c.likes_count, c.replies_count,
+	SELECT c.id, c.post_id, c.parent_id, c.reply_to_comment_id, COALESCE(tr.content, c.content), c.likes_count, c.replies_count,
 		c.deleted_at IS NOT NULL, c.created_at, c.edited_at,
 		EXISTS (SELECT 1 FROM feed_comment_likes l WHERE l.comment_id = c.id AND l.user_id = $1),
 		a.id, a.first_name, a.last_name, a.username, a.university_id, avatar.kind, avatar.object_key, a.roles, a.role_name
 	FROM feed_comments c
 	LEFT JOIN public_profiles a ON a.id = c.author_id
-	LEFT JOIN ready_media avatar ON avatar.id = a.avatar_media_id`
+	LEFT JOIN ready_media avatar ON avatar.id = a.avatar_media_id
+	LEFT JOIN feed_comment_translations tr ON tr.comment_id = c.id AND tr.language = $2 AND c.author_id IS DISTINCT FROM $1`
 
 func scanComment(row pgx.Row) (*commentRow, error) {
 	var c commentRow
@@ -65,8 +67,8 @@ func newCommentRepository(db database.DB) *commentRepository {
 	return &commentRepository{db: db}
 }
 
-func (r *commentRepository) get(ctx context.Context, viewerID, commentID uuid.UUID) (*commentRow, error) {
-	c, err := scanComment(r.db.Conn(ctx).QueryRow(ctx, commentSelect+` WHERE c.id = $2 AND `+auth.NotHidden("$1", "c.author_id"), viewerID, commentID))
+func (r *commentRepository) get(ctx context.Context, viewerID uuid.UUID, language translate.Language, commentID uuid.UUID) (*commentRow, error) {
+	c, err := scanComment(r.db.Conn(ctx).QueryRow(ctx, commentSelect+` WHERE c.id = $3 AND `+auth.NotHidden("$1", "c.author_id"), viewerID, language, commentID))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
@@ -76,25 +78,25 @@ func (r *commentRepository) get(ctx context.Context, viewerID, commentID uuid.UU
 	return c, nil
 }
 
-func (r *commentRepository) listRoots(ctx context.Context, viewerID, postID uuid.UUID, after *pageCursor, limit int) ([]commentRow, error) {
-	return r.list(ctx, `c.post_id = $2 AND c.parent_id IS NULL`, viewerID, postID, after, limit)
+func (r *commentRepository) listRoots(ctx context.Context, viewerID uuid.UUID, language translate.Language, postID uuid.UUID, after *pageCursor, limit int) ([]commentRow, error) {
+	return r.list(ctx, `c.post_id = $3 AND c.parent_id IS NULL`, viewerID, language, postID, after, limit)
 }
 
-func (r *commentRepository) listReplies(ctx context.Context, viewerID, rootID uuid.UUID, after *pageCursor, limit int) ([]commentRow, error) {
-	return r.list(ctx, `c.parent_id = $2`, viewerID, rootID, after, limit)
+func (r *commentRepository) listReplies(ctx context.Context, viewerID uuid.UUID, language translate.Language, rootID uuid.UUID, after *pageCursor, limit int) ([]commentRow, error) {
+	return r.list(ctx, `c.parent_id = $3`, viewerID, language, rootID, after, limit)
 }
 
-func (r *commentRepository) list(ctx context.Context, where string, viewerID, scopeID uuid.UUID, after *pageCursor, limit int) ([]commentRow, error) {
-	args := []any{viewerID, scopeID, limit}
+func (r *commentRepository) list(ctx context.Context, where string, viewerID uuid.UUID, language translate.Language, scopeID uuid.UUID, after *pageCursor, limit int) ([]commentRow, error) {
+	args := []any{viewerID, language, scopeID, limit}
 	if after != nil {
-		where += ` AND (c.created_at, c.id) > ($4, $5)`
+		where += ` AND (c.created_at, c.id) > ($5, $6)`
 		args = append(args, after.CreatedAt, after.ID)
 	}
 
 	rows, err := r.db.Conn(ctx).Query(ctx, commentSelect+`
 		WHERE `+where+` AND `+auth.NotHidden("$1", "c.author_id")+`
 		ORDER BY c.created_at, c.id
-		LIMIT $3`, args...)
+		LIMIT $4`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list comments: %w", err)
 	}
@@ -281,9 +283,12 @@ func (r *commentRepository) tombstone(ctx context.Context, commentID uuid.UUID) 
 	if _, err := r.db.Conn(ctx).Exec(ctx, `DELETE FROM feed_comment_likes WHERE comment_id = $1`, commentID); err != nil {
 		return fmt.Errorf("delete comment likes: %w", err)
 	}
+	if _, err := r.db.Conn(ctx).Exec(ctx, `DELETE FROM feed_comment_translations WHERE comment_id = $1`, commentID); err != nil {
+		return fmt.Errorf("delete comment translations: %w", err)
+	}
 	_, err := r.db.Conn(ctx).Exec(ctx, `
 		UPDATE feed_comments
-		SET deleted_at = NOW(), content = NULL, author_id = NULL, likes_count = 0, edited_at = NULL
+		SET deleted_at = NOW(), content = NULL, author_id = NULL, likes_count = 0, edited_at = NULL, language = NULL
 		WHERE id = $1`, commentID)
 	if err != nil {
 		return fmt.Errorf("tombstone comment: %w", err)

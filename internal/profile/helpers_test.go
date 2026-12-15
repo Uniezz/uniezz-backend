@@ -18,6 +18,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -266,7 +267,48 @@ type testEnv struct {
 	chat      *fakeForgetter
 	newcomers *fakeAnnouncer
 	push      *fakePush
+	words     *fakeTranslator
 	module    Module
+}
+
+type translateCall struct {
+	Texts  []string
+	Source string
+	Target translate.Language
+}
+
+// fakeTranslator prefixes each text with its target language, so a test can
+// tell which translation it reads.
+type fakeTranslator struct {
+	mu     sync.Mutex
+	calls  []translateCall
+	failOn translate.Language
+}
+
+func (f *fakeTranslator) Enabled() bool { return true }
+
+func (f *fakeTranslator) Translate(_ context.Context, texts []string, source string, target translate.Language) ([]string, string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, translateCall{Texts: texts, Source: source, Target: target})
+	if target == f.failOn {
+		return nil, "", errors.New("google is down")
+	}
+	out := make([]string, len(texts))
+	for i, s := range texts {
+		out[i] = "[" + string(target) + "] " + s
+	}
+	return out, source, nil
+}
+
+func (f *fakeTranslator) targets() []translate.Language {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]translate.Language, 0, len(f.calls))
+	for _, c := range f.calls {
+		out = append(out, c.Target)
+	}
+	return out
 }
 
 type fakePush struct {
@@ -308,7 +350,8 @@ func newTestEnv(t *testing.T) *testEnv {
 	}
 	newcomers := &fakeAnnouncer{}
 	pushes := &fakePush{}
-	m, err := New(pool, fm, []UserForgetter{feed, study, chat}, rewardsModule, newcomers, pushes, runner)
+	words := &fakeTranslator{}
+	m, err := New(pool, fm, []UserForgetter{feed, study, chat}, rewardsModule, newcomers, pushes, words, runner)
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
@@ -333,7 +376,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	api.UseMiddleware(authModule.Guard(api))
 	m.Register(api)
 
-	return &testEnv{pool: pool, api: api, media: fm, feed: feed, study: study, chat: chat, newcomers: newcomers, push: pushes, module: m}
+	return &testEnv{pool: pool, api: api, media: fm, feed: feed, study: study, chat: chat, newcomers: newcomers, push: pushes, words: words, module: m}
 }
 
 type testUser struct {

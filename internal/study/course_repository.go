@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/database"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -43,6 +44,7 @@ type courseEditFields struct {
 
 type courseFilter struct {
 	ViewerID     *uuid.UUID
+	Language     translate.Language
 	UniversityID string
 	FacultyID    uuid.UUID
 	Words        []string
@@ -52,6 +54,7 @@ type courseFilter struct {
 
 type similarCoursesFilter struct {
 	ViewerID  *uuid.UUID
+	Language  translate.Language
 	FacultyID uuid.UUID
 	Name      string
 	MinScore  float64
@@ -74,7 +77,15 @@ func newCourseRepository(db database.DB) *courseRepository {
 const courseColumns = `c.id, c.author_id, c.name, c.description, c.difficulty, c.university_id, c.faculty_id, f.name,
 	c.rating_count, c.rating_sum, c.created_at`
 
+const translatedCourseColumns = `c.id, c.author_id, COALESCE(tr.name, c.name), COALESCE(tr.description, c.description),
+	c.difficulty, c.university_id, c.faculty_id, f.name, c.rating_count, c.rating_sum, c.created_at`
+
 const courseFaculty = ` JOIN supported_faculties f ON f.id = c.faculty_id`
+
+func courseTranslation(viewer, language string) string {
+	return ` LEFT JOIN course_translations tr ON tr.course_id = c.id AND tr.language = ` + language + `
+		AND (c.author_id IS NULL OR c.author_id IS DISTINCT FROM ` + viewer + `)`
+}
 
 func courseRatingOf(viewer string) string {
 	return `(SELECT rating FROM course_ratings WHERE course_id = c.id AND user_id = ` + viewer + `)`
@@ -114,10 +125,12 @@ func (r *courseRepository) create(ctx context.Context, authorID uuid.UUID, f cou
 	return row, nil
 }
 
-func (r *courseRepository) get(ctx context.Context, viewerID *uuid.UUID, id uuid.UUID) (*courseRow, error) {
+func (r *courseRepository) get(ctx context.Context, viewerID *uuid.UUID, language translate.Language, id uuid.UUID) (*courseRow, error) {
 	var args database.Args
 	arg := args.Add
-	query := `SELECT ` + courseColumns + `, ` + courseRatingOf(arg(viewerID)) + ` FROM courses c` + courseFaculty + ` WHERE c.id = ` + arg(id)
+	viewer := arg(viewerID)
+	query := `SELECT ` + translatedCourseColumns + `, ` + courseRatingOf(viewer) + ` FROM courses c` + courseFaculty +
+		courseTranslation(viewer, arg(language)) + ` WHERE c.id = ` + arg(id)
 	row, err := scanCourse(r.db.Conn(ctx).QueryRow(ctx, query, args...))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -132,7 +145,9 @@ func (r *courseRepository) list(ctx context.Context, f courseFilter) ([]courseRo
 	var args database.Args
 	arg := args.Add
 
-	query := `SELECT ` + courseColumns + `, ` + courseRatingOf(arg(f.ViewerID)) + ` FROM courses c` + courseFaculty
+	viewer := arg(f.ViewerID)
+	query := `SELECT ` + translatedCourseColumns + `, ` + courseRatingOf(viewer) + ` FROM courses c` + courseFaculty +
+		courseTranslation(viewer, arg(f.Language))
 
 	var where []string
 	if f.UniversityID != "" {
@@ -192,7 +207,9 @@ func (r *courseRepository) similar(ctx context.Context, f similarCoursesFilter) 
 	var args database.Args
 	arg := args.Add
 	score := "public.similarity(public.search_text(c.name), public.search_text(" + arg(f.Name) + "))"
-	query := `SELECT ` + courseColumns + `, ` + courseRatingOf(arg(f.ViewerID)) + ` FROM courses c` + courseFaculty + `
+	viewer := arg(f.ViewerID)
+	query := `SELECT ` + translatedCourseColumns + `, ` + courseRatingOf(viewer) + ` FROM courses c` + courseFaculty +
+		courseTranslation(viewer, arg(f.Language)) + `
 		WHERE c.faculty_id = ` + arg(f.FacultyID) + ` AND ` + score + ` >= ` + arg(f.MinScore) + `
 		ORDER BY ` + score + ` DESC, c.name, c.id
 		LIMIT ` + arg(f.Limit)

@@ -12,6 +12,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/Uniezz/uniezz-backend/internal/study"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -166,11 +167,11 @@ func TestCardQueries(t *testing.T) {
 		t.Fatalf("NewPool: %v", err)
 	}
 	t.Cleanup(pool.Close)
-	posts, err := feed.New(pool, cardMedia{}, nil, nil, jobs.NewRunner(pool, 1, 0))
+	posts, err := feed.New(pool, cardMedia{}, nil, nil, translate.Client{}, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("feed.New: %v", err)
 	}
-	courses, err := study.New(pool, cardMedia{}, nil, nil, jobs.NewRunner(pool, 1, 0))
+	courses, err := study.New(pool, cardMedia{}, nil, nil, translate.Client{}, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("study.New: %v", err)
 	}

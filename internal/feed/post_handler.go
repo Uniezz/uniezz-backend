@@ -144,7 +144,7 @@ var listPostsOperation = auth.Authenticated(huma.Operation{
 	Method:        http.MethodGet,
 	Path:          "/feed/posts",
 	Summary:       "List feed posts",
-	Description:   "Newest first by createdAt, then ID descending. All signed-in students can browse posts across universities. Keep the same search and filters when following a cursor; results reflect current data. Pass nextCursor as cursor to load older posts or previousCursor as beforeCursor to load newer posts.",
+	Description:   "Newest first by createdAt, then ID descending. All signed-in students can browse posts across universities. Keep the same search and filters when following a cursor; results reflect current data. Pass nextCursor as cursor to load older posts or previousCursor as beforeCursor to load newer posts. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.",
 	Tags:          []string{"feed"},
 	DefaultStatus: http.StatusOK,
 	Errors:        []int{http.StatusBadRequest},
@@ -176,7 +176,7 @@ var (
 		Method:      http.MethodGet,
 		Path:        "/feed/posts/saved",
 		Summary:     "List posts saved by the signed-in student",
-		Description: "The caller's saves only, newest save first, then post ID descending. Each item is the same post as in the feed, including likedByMe and savedByMe. A deleted post is absent. Keep the same limit when following a cursor.",
+		Description: "The caller's saves only, newest save first, then post ID descending. Each item is the same post as in the feed, including likedByMe and savedByMe. A deleted post is absent. Keep the same limit when following a cursor. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.",
 		Tags:        []string{"feed"},
 		Errors:      []int{http.StatusBadRequest},
 	})
@@ -185,7 +185,7 @@ var (
 		Method:      http.MethodGet,
 		Path:        "/feed/posts/liked",
 		Summary:     "List posts liked by the signed-in student",
-		Description: "The caller's likes only, newest like first, then post ID descending. Each item is the same post as in the feed, including likedByMe and savedByMe. A deleted post, or a like that was removed, is absent. Keep the same limit when following a cursor.",
+		Description: "The caller's likes only, newest like first, then post ID descending. Each item is the same post as in the feed, including likedByMe and savedByMe. A deleted post, or a like that was removed, is absent. Keep the same limit when following a cursor. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.",
 		Tags:        []string{"feed"},
 		Errors:      []int{http.StatusBadRequest},
 	})
@@ -286,7 +286,7 @@ var getPostOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/feed/posts/{id}",
 	Summary:     "Get a feed post",
-	Description: "A post by a banned student or by a student blocked in either direction is not found.",
+	Description: "A post by a banned student or by a student blocked in either direction is not found. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.",
 	Tags:        []string{"feed"},
 	Errors:      []int{http.StatusNotFound},
 })
@@ -384,7 +384,7 @@ var featuredPostsOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/feed/posts/featured",
 	Summary:     "Get featured feed posts",
-	Description: "Up to five posts visible in the regular feed, ranked by likes received during the current calendar week (Monday 00:00 to next Monday 00:00, Europe/Warsaw). Posts of any age and type qualify with at least one remaining like from that week and at least one ready image. Ties use createdAt and ID descending. Rankings update when likes are added or removed; posts leave on deletion, when outranked, when the last image is gone, or when the week changes. Every item has an image. An empty section returns items: [].",
+	Description: "Up to five posts visible in the regular feed, ranked by likes received during the current calendar week (Monday 00:00 to next Monday 00:00, Europe/Warsaw). Posts of any age and type qualify with at least one remaining like from that week and at least one ready image. Ties use createdAt and ID descending. Rankings update when likes are added or removed; posts leave on deletion, when outranked, when the last image is gone, or when the week changes. Every item has an image. An empty section returns items: []. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.",
 	Tags:        []string{"feed"},
 })
 

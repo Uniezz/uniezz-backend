@@ -14,6 +14,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
 	"github.com/Uniezz/uniezz-backend/internal/telegram"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -29,7 +30,13 @@ var (
 	_ announcer    = telegram.Thread{}
 	_ placeReader  = apify.Client{}
 	_ limiter      = (*ratelimit.Limiter)(nil)
+	_ translator   = translate.Client{}
 )
+
+type translator interface {
+	Enabled() bool
+	Translate(ctx context.Context, texts []string, source string, target translate.Language) ([]string, string, error)
+}
 
 type mediaService interface {
 	CheckUpload(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) error
@@ -60,14 +67,16 @@ type Module struct {
 	reviews       *reviewRepository
 	photos        *photoRepository
 	googleReviews *googleReviewRepository
+	translations  *translationRepository
 	media         mediaService
 	places        placeReader
 	moderators    announcer
 	limiter       limiter
+	translator    translator
 	jobs          *jobs.Runner
 }
 
-func New(pool *pgxpool.Pool, mediaModule mediaService, places placeReader, moderators announcer, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, mediaModule mediaService, places placeReader, moderators announcer, translator translator, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:            db,
@@ -75,10 +84,12 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, places placeReader, moder
 		reviews:       newReviewRepository(db),
 		photos:        newPhotoRepository(db),
 		googleReviews: newGoogleReviewRepository(db),
+		translations:  newTranslationRepository(db),
 		media:         mediaModule,
 		places:        places,
 		moderators:    moderators,
 		limiter:       ratelimit.New(pool, "housing-create", createLimit, createWindow),
+		translator:    translator,
 		jobs:          runner,
 	}
 
@@ -86,6 +97,15 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, places placeReader, moder
 		return Module{}, fmt.Errorf("housing: %w", err)
 	}
 	if err := jobs.Register(runner, m.importGooglePlace, jobs.Options{Timeout: importGoogleTimeout, MaxAttempts: importGoogleAttempts}); err != nil {
+		return Module{}, fmt.Errorf("housing: %w", err)
+	}
+	if err := jobs.Register(runner, m.translateDormReview, jobs.Options{Timeout: translateTimeout, MaxAttempts: translateMaxAttempts}); err != nil {
+		return Module{}, fmt.Errorf("housing: %w", err)
+	}
+	if err := jobs.Register(runner, m.translatePending, jobs.Options{Timeout: time.Minute, MaxAttempts: 3}); err != nil {
+		return Module{}, fmt.Errorf("housing: %w", err)
+	}
+	if err := jobs.Schedule(runner, "housing-translate-pending", TranslatePendingArgs{}, translatePendingEvery); err != nil {
 		return Module{}, fmt.Errorf("housing: %w", err)
 	}
 	return m, nil
