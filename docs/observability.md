@@ -54,6 +54,7 @@ All values use the PostHog project token (`phc_…`), the public key from **Proj
 | `OTEL_EXPORTER_OTLP_LOGS_HEADERS` | `Authorization=Bearer phc_…` |
 | `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | `https://eu.i.posthog.com/i/v1/metrics` |
 | `OTEL_EXPORTER_OTLP_METRICS_HEADERS` | `Authorization=Bearer phc_…` |
+| `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` | `delta`: PostHog sums deltas as they come, so a restart or a second API instance never breaks a series |
 | `OTEL_SERVICE_NAME` | `uniezz-api` |
 | `OTEL_TRACES_SAMPLER` | `parentbased_traceidratio` |
 | `OTEL_TRACES_SAMPLER_ARG` | `1.0`, then see [Sampling](#sampling-and-quotas) |
