@@ -32,10 +32,11 @@ func TestBlockStudent(t *testing.T) {
 	if rec := e.api.Put(e.blockPath(a), b.bearer); rec.Code != http.StatusNoContent {
 		t.Fatalf("reverse block: %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := e.api.Delete(e.blockPath(b), a.bearer); rec.Code != http.StatusNoContent {
-		t.Fatalf("unblock: %d %s", rec.Code, rec.Body.String())
+	for range 2 {
+		if rec := e.api.Delete(e.blockPath(b), a.bearer); rec.Code != http.StatusNoContent {
+			t.Fatalf("unblock: %d %s", rec.Code, rec.Body.String())
+		}
 	}
-	expectError(t, e.api.Delete(e.blockPath(b), a.bearer), http.StatusNotFound, "not_found")
 	if cards := e.discover(t, b, "mode=friends"); len(cards) != 0 {
 		t.Errorf("student visible while the reverse block remains: %+v", cards)
 	}
@@ -97,7 +98,9 @@ func TestListBlockedStudents(t *testing.T) {
 		t.Errorf("blocked pages = %v, want b and c", ids)
 	}
 
-	expectError(t, e.api.Delete("/connections/blocks/"+uuid.NewString(), a.bearer), http.StatusNotFound, "not_found")
+	if rec := e.api.Delete("/connections/blocks/"+uuid.NewString(), a.bearer); rec.Code != http.StatusNoContent {
+		t.Errorf("unblock unknown student: %d %s", rec.Code, rec.Body.String())
+	}
 }
 
 func TestBlockRemovesFollowsAndPreventsNewOnes(t *testing.T) {

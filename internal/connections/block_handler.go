@@ -102,10 +102,9 @@ var unblockStudentOperation = auth.Authenticated(huma.Operation{
 	Method:        http.MethodDelete,
 	Path:          "/connections/blocks/{id}",
 	Summary:       "Remove a block",
-	Description:   "Returns not found when the student is not blocked or no longer exists.",
+	Description:   "Succeeds when there is no such block.",
 	Tags:          []string{"connections"},
 	DefaultStatus: http.StatusNoContent,
-	Errors:        []int{http.StatusNotFound},
 })
 
 func (h *blockHandler) unblockStudent(ctx context.Context, in *unblockStudentInput) (*struct{}, error) {

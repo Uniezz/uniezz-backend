@@ -46,12 +46,9 @@ func (r *blockRepository) insert(ctx context.Context, blockerID, blockedID uuid.
 
 func (r *blockRepository) delete(ctx context.Context, blockerID, blockedID uuid.UUID) error {
 	const query = `DELETE FROM blocks WHERE blocker_id = $1 AND blocked_id = $2`
-	result, err := r.db.Conn(ctx).Exec(ctx, query, blockerID, blockedID)
+	_, err := r.db.Conn(ctx).Exec(ctx, query, blockerID, blockedID)
 	if err != nil {
 		return fmt.Errorf("unblock student: %w", err)
-	}
-	if result.RowsAffected() == 0 {
-		return ErrNotFound
 	}
 	return nil
 }
