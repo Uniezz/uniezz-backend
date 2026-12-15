@@ -103,6 +103,9 @@ func (m Module) addFile(ctx context.Context, userID uuid.UUID, change fileChange
 		if id, err = m.files.create(ctx, userID, fields); err != nil {
 			return err
 		}
+		if err := m.jobs.Enqueue(ctx, TranslateCourseFileArgs{FileID: id}); err != nil {
+			return err
+		}
 		_, err = m.rewards.Track(ctx, userID, rewards.ActionFileUploaded)
 		return err
 	})
@@ -113,7 +116,11 @@ func (m Module) addFile(ctx context.Context, userID uuid.UUID, change fileChange
 }
 
 func (m Module) getFile(ctx context.Context, viewerID, id uuid.UUID) (*CourseFile, error) {
-	row, err := m.files.get(ctx, viewerID, id)
+	lang, err := m.readingLanguage(ctx, &viewerID)
+	if err != nil {
+		return nil, err
+	}
+	row, err := m.files.get(ctx, viewerID, lang, id)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +132,7 @@ func (m Module) getFile(ctx context.Context, viewerID, id uuid.UUID) (*CourseFil
 }
 
 func (m Module) listCourseFiles(ctx context.Context, q fileQuery) ([]CourseFileSummary, *string, error) {
-	if _, err := m.courses.get(ctx, q.ViewerID, q.CourseID); err != nil {
+	if _, err := m.courses.get(ctx, q.ViewerID, "", q.CourseID); err != nil {
 		return nil, nil, err
 	}
 	return m.searchFiles(ctx, q)
@@ -138,6 +145,9 @@ func (m Module) searchFiles(ctx context.Context, q fileQuery) ([]CourseFileSumma
 	}
 	if q.Mine && q.ViewerID == nil {
 		return []CourseFileSummary{}, nil, nil
+	}
+	if filter.Language, err = m.readingLanguage(ctx, q.ViewerID); err != nil {
+		return nil, nil, err
 	}
 	rows, err := m.files.list(ctx, filter)
 	if err != nil {

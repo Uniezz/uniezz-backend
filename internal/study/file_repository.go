@@ -10,6 +10,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -42,6 +43,7 @@ type fileFields struct {
 
 type fileFilter struct {
 	ViewerID     *uuid.UUID
+	Language     translate.Language
 	CourseID     uuid.UUID
 	AuthorID     *uuid.UUID
 	Words        []string
@@ -61,6 +63,14 @@ func newFileRepository(db database.DB) *fileRepository {
 
 const fileColumns = `f.id, f.course_id, f.author_id, f.title, f.file_type, f.created_at, m.kind, m.object_key,
 	m.content_type`
+
+const translatedFileColumns = `f.id, f.course_id, f.author_id, COALESCE(tr.title, f.title), f.file_type, f.created_at,
+	m.kind, m.object_key, m.content_type`
+
+func fileTranslation(viewer, language string) string {
+	return ` LEFT JOIN course_file_translations tr ON tr.file_id = f.id AND tr.language = ` + language + `
+		AND f.author_id IS DISTINCT FROM ` + viewer
+}
 
 func scanFile(row pgx.Row, extra ...any) (*fileRow, error) {
 	var f fileRow
@@ -88,13 +98,13 @@ func (r *fileRepository) create(ctx context.Context, authorID uuid.UUID, f fileF
 	return id, nil
 }
 
-func (r *fileRepository) get(ctx context.Context, viewerID, id uuid.UUID) (*fileRow, error) {
+func (r *fileRepository) get(ctx context.Context, viewerID uuid.UUID, language translate.Language, id uuid.UUID) (*fileRow, error) {
 	query := `
-		SELECT ` + fileColumns + `
+		SELECT ` + translatedFileColumns + `
 		FROM course_files f
-		JOIN ready_media m ON m.id = f.media_id
+		JOIN ready_media m ON m.id = f.media_id` + fileTranslation("$2", "$3") + `
 		WHERE f.id = $1 AND ` + auth.NotHidden("$2", "f.author_id")
-	row, err := scanFile(r.db.Conn(ctx).QueryRow(ctx, query, id, viewerID))
+	row, err := scanFile(r.db.Conn(ctx).QueryRow(ctx, query, id, viewerID, language))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -108,7 +118,8 @@ func (r *fileRepository) list(ctx context.Context, f fileFilter) ([]fileRow, err
 	var args database.Args
 	arg := args.Add
 
-	where := []string{auth.NotHidden(arg(f.ViewerID), "f.author_id")}
+	viewer := arg(f.ViewerID)
+	where := []string{auth.NotHidden(viewer, "f.author_id")}
 	if f.CourseID != uuid.Nil {
 		where = append(where, "f.course_id = "+arg(f.CourseID))
 	}
@@ -135,10 +146,10 @@ func (r *fileRepository) list(ctx context.Context, f fileFilter) ([]fileRow, err
 	}
 
 	query := `
-		SELECT ` + fileColumns + `
+		SELECT ` + translatedFileColumns + `
 		FROM course_files f
 		JOIN ready_media m ON m.id = f.media_id
-		JOIN courses c ON c.id = f.course_id
+		JOIN courses c ON c.id = f.course_id` + fileTranslation(viewer, arg(f.Language)) + `
 		WHERE ` + strings.Join(where, " AND ") + `
 		ORDER BY f.created_at DESC, f.id DESC
 		LIMIT ` + arg(f.Limit)

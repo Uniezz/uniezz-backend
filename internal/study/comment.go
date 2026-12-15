@@ -43,6 +43,9 @@ func (m Module) addComment(ctx context.Context, userID uuid.UUID, change comment
 		if err != nil {
 			return err
 		}
+		if err := m.jobs.Enqueue(ctx, TranslateCourseCommentArgs{CommentID: row.ID}); err != nil {
+			return err
+		}
 		authorID, err := m.courses.author(ctx, change.CourseID)
 		if err != nil || authorID == nil || *authorID == userID {
 			return err
@@ -61,7 +64,10 @@ func (m Module) listComments(ctx context.Context, q commentQuery) ([]CourseComme
 	if err != nil {
 		return nil, nil, err
 	}
-	if _, err := m.courses.get(ctx, q.ViewerID, q.CourseID); err != nil {
+	if _, err := m.courses.get(ctx, q.ViewerID, "", q.CourseID); err != nil {
+		return nil, nil, err
+	}
+	if filter.Language, err = m.readingLanguage(ctx, q.ViewerID); err != nil {
 		return nil, nil, err
 	}
 	rows, err := m.comments.list(ctx, filter)

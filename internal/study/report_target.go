@@ -20,7 +20,7 @@ const (
 func (m Module) ReportTarget(ctx context.Context, _ uuid.UUID, targetType string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
 	switch reportTarget(targetType) {
 	case reportTargetCourse:
-		row, err := m.courses.get(ctx, nil, id)
+		row, err := m.courses.get(ctx, nil, "", id)
 		if err != nil {
 			return uuid.Nil, nil, err
 		}
@@ -30,7 +30,7 @@ func (m Module) ReportTarget(ctx context.Context, _ uuid.UUID, targetType string
 		}
 		return authorID, map[string]any{"name": row.Name, "description": row.Description}, nil
 	case reportTargetFile:
-		row, err := m.files.get(ctx, uuid.Nil, id)
+		row, err := m.files.get(ctx, uuid.Nil, "", id)
 		if err != nil {
 			return uuid.Nil, nil, err
 		}

@@ -171,7 +171,7 @@ func TestCardQueries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("feed.New: %v", err)
 	}
-	courses, err := study.New(pool, cardMedia{}, nil, nil, jobs.NewRunner(pool, 1, 0))
+	courses, err := study.New(pool, cardMedia{}, nil, nil, translate.Client{}, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("study.New: %v", err)
 	}

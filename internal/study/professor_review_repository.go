@@ -8,6 +8,7 @@ import (
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -26,6 +27,7 @@ type professorReviewRow struct {
 
 type professorReviewFilter struct {
 	ViewerID    *uuid.UUID
+	Language    translate.Language
 	ProfessorID uuid.UUID
 	After       *pageCursor
 	Limit       int
@@ -41,29 +43,31 @@ func newProfessorReviewRepository(db database.DB) *professorReviewRepository {
 
 const professorReviewColumns = `r.id, r.professor_id, r.author_id, r.content, r.created_at, r.updated_at`
 
-func scanProfessorReview(row pgx.Row) (*professorReviewRow, error) {
+func scanProfessorReview(row pgx.Row, extra ...any) (*professorReviewRow, error) {
 	var r professorReviewRow
-	if err := row.Scan(&r.ID, &r.ProfessorID, &r.AuthorID, &r.Content, &r.CreatedAt, &r.UpdatedAt); err != nil {
+	dest := []any{&r.ID, &r.ProfessorID, &r.AuthorID, &r.Content, &r.CreatedAt, &r.UpdatedAt}
+	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return nil, err
 	}
 	return &r, nil
 }
 
-func (r *professorReviewRepository) save(ctx context.Context, professorID, authorID uuid.UUID, content string) (*professorReviewRow, error) {
+func (r *professorReviewRepository) save(ctx context.Context, professorID, authorID uuid.UUID, content string) (*professorReviewRow, bool, error) {
 	const query = `
 		INSERT INTO professor_reviews AS r (professor_id, author_id, content)
 		VALUES ($1, $2, $3)
 		ON CONFLICT (professor_id, author_id) DO UPDATE SET content = EXCLUDED.content
-		RETURNING ` + professorReviewColumns
-	row, err := scanProfessorReview(r.db.Conn(ctx).QueryRow(ctx, query, professorID, authorID, content))
+		RETURNING ` + professorReviewColumns + `, r.translated_at IS NULL`
+	var untranslated bool
+	row, err := scanProfessorReview(r.db.Conn(ctx).QueryRow(ctx, query, professorID, authorID, content), &untranslated)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation && pgErr.ConstraintName == professorReviewProfessorForeignKey {
-		return nil, ErrNotFound
+		return nil, false, ErrNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("save professor review: %w", err)
+		return nil, false, fmt.Errorf("save professor review: %w", err)
 	}
-	return row, nil
+	return row, untranslated, nil
 }
 
 func (r *professorReviewRepository) get(ctx context.Context, id uuid.UUID) (*professorReviewRow, error) {
@@ -82,8 +86,12 @@ func (r *professorReviewRepository) list(ctx context.Context, f professorReviewF
 	var args database.Args
 	arg := args.Add
 
-	query := `SELECT ` + professorReviewColumns + ` FROM professor_reviews r
-		WHERE r.professor_id = ` + arg(f.ProfessorID) + ` AND ` + auth.NotHidden(arg(f.ViewerID), "r.author_id")
+	viewer := arg(f.ViewerID)
+	query := `SELECT r.id, r.professor_id, r.author_id, COALESCE(tr.content, r.content), r.created_at, r.updated_at
+		FROM professor_reviews r
+		LEFT JOIN professor_review_translations tr ON tr.review_id = r.id AND tr.language = ` + arg(f.Language) + `
+			AND r.author_id IS DISTINCT FROM ` + viewer + `
+		WHERE r.professor_id = ` + arg(f.ProfessorID) + ` AND ` + auth.NotHidden(viewer, "r.author_id")
 	if f.After != nil {
 		query += " AND (r.created_at, r.id) < (" + arg(f.After.CreatedAt) + ", " + arg(f.After.ID) + ")"
 	}

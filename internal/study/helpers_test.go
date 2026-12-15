@@ -3,6 +3,7 @@ package study
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"sync"
@@ -17,6 +18,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -47,6 +49,7 @@ type testEnv struct {
 	module     Module
 	media      *fakeMedia
 	push       *fakePush
+	words      *fakeTranslator
 	university string
 	faculty    uuid.UUID
 }
@@ -67,12 +70,14 @@ func newTestEnv(t *testing.T) *testEnv {
 		t.Fatalf("rewards.New failed: %v", err)
 	}
 	pushes := &fakePush{}
-	module, err := New(pool, fake, rewardsModule, pushes, runner)
+	words := &fakeTranslator{}
+	module, err := New(pool, fake, rewardsModule, pushes, words, runner)
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
 	module.Register(api)
-	e := &testEnv{pool: pool, api: api, module: module, media: fake, push: pushes}
+	e := &testEnv{pool: pool, api: api, module: module, media: fake, push: pushes, words: words}
+	t.Cleanup(e.cleanupTranslationJobs)
 	e.university = "t-" + uuid.NewString()[:8]
 	_, err = pool.Exec(context.Background(),
 		"INSERT INTO universities (id, name, auth_type, position) VALUES ($1, 'Uczelnia Testowa', 'OTP', 1000)", e.university)
@@ -84,6 +89,17 @@ func newTestEnv(t *testing.T) *testEnv {
 	})
 	e.faculty = e.newFaculty(t)
 	return e
+}
+
+// Translation jobs outlive the rows they name, because tests do not run the
+// queue; a job whose row is gone is left over from a finished test.
+func (e *testEnv) cleanupTranslationJobs() {
+	_, _ = e.pool.Exec(context.Background(), `
+		DELETE FROM jobs j WHERE
+			(j.kind = 'study.translate-course.v1' AND NOT EXISTS (SELECT 1 FROM courses WHERE id::text = j.payload->>'courseId'))
+			OR (j.kind = 'study.translate-course-file.v1' AND NOT EXISTS (SELECT 1 FROM course_files WHERE id::text = j.payload->>'fileId'))
+			OR (j.kind = 'study.translate-course-comment.v1' AND NOT EXISTS (SELECT 1 FROM course_comments WHERE id::text = j.payload->>'commentId'))
+			OR (j.kind = 'study.translate-professor-review.v1' AND NOT EXISTS (SELECT 1 FROM professor_reviews WHERE id::text = j.payload->>'reviewId'))`)
 }
 
 func (e *testEnv) newFaculty(t *testing.T) uuid.UUID {
@@ -292,4 +308,48 @@ func (f *fakePush) notices() []push.SendArgs {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]push.SendArgs(nil), f.sent...)
+}
+
+type translateCall struct {
+	Texts  []string
+	Source string
+	Target translate.Language
+}
+
+// fakeTranslator prefixes each text with its target language, so a test can
+// tell which translation it reads.
+type fakeTranslator struct {
+	mu       sync.Mutex
+	calls    []translateCall
+	detected string
+	failOn   translate.Language
+}
+
+func (f *fakeTranslator) Enabled() bool { return true }
+
+func (f *fakeTranslator) Translate(_ context.Context, texts []string, source string, target translate.Language) ([]string, string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, translateCall{Texts: texts, Source: source, Target: target})
+	if target == f.failOn {
+		return nil, "", errors.New("google is down")
+	}
+	out := make([]string, len(texts))
+	for i, s := range texts {
+		out[i] = "[" + string(target) + "] " + s
+	}
+	if source == "" {
+		source = f.detected
+	}
+	return out, source, nil
+}
+
+func (f *fakeTranslator) targets() []translate.Language {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]translate.Language, 0, len(f.calls))
+	for _, c := range f.calls {
+		out = append(out, c.Target)
+	}
+	return out
 }

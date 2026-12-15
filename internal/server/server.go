@@ -61,11 +61,12 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 	if err != nil {
 		return Modules{}, err
 	}
-	feedModule, err := feed.New(db, mediaModule, rewardsModule, pushModule, translate.New(translate.APIURL, cfg.GoogleTranslateAPIKey), runner)
+	translator := translate.New(translate.APIURL, cfg.GoogleTranslateAPIKey)
+	feedModule, err := feed.New(db, mediaModule, rewardsModule, pushModule, translator, runner)
 	if err != nil {
 		return Modules{}, err
 	}
-	studyModule, err := study.New(db, mediaModule, rewardsModule, pushModule, runner)
+	studyModule, err := study.New(db, mediaModule, rewardsModule, pushModule, translator, runner)
 	if err != nil {
 		return Modules{}, err
 	}

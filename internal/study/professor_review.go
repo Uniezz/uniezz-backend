@@ -41,8 +41,14 @@ func (m Module) reviewProfessor(ctx context.Context, userID uuid.UUID, change pr
 		if err := m.professors.lockActive(ctx, change.ProfessorID); err != nil {
 			return err
 		}
-		row, err = m.reviews.save(ctx, change.ProfessorID, userID, content)
-		return err
+		if err := m.translations.resetReview(ctx, change.ProfessorID, userID, content); err != nil {
+			return err
+		}
+		var pending bool
+		if row, pending, err = m.reviews.save(ctx, change.ProfessorID, userID, content); err != nil || !pending {
+			return err
+		}
+		return m.jobs.Enqueue(ctx, TranslateProfessorReviewArgs{ReviewID: row.ID})
 	})
 	if err != nil {
 		return nil, err
@@ -57,6 +63,9 @@ func (m Module) listProfessorReviews(ctx context.Context, q professorReviewQuery
 		return nil, nil, err
 	}
 	if _, err := m.professors.get(ctx, q.ViewerID, q.ProfessorID); err != nil {
+		return nil, nil, err
+	}
+	if filter.Language, err = m.readingLanguage(ctx, q.ViewerID); err != nil {
 		return nil, nil, err
 	}
 	rows, err := m.reviews.list(ctx, filter)

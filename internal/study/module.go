@@ -14,6 +14,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -47,6 +48,13 @@ type notifier interface {
 	Notify(ctx context.Context, args push.SendArgs) error
 }
 
+var _ translator = translate.Client{}
+
+type translator interface {
+	Enabled() bool
+	Translate(ctx context.Context, texts []string, source string, target translate.Language) ([]string, string, error)
+}
+
 var _ limiter = (*ratelimit.Limiter)(nil)
 
 type limiter interface {
@@ -54,37 +62,41 @@ type limiter interface {
 }
 
 type Module struct {
-	tx         database.Transactor
-	courses    *courseRepository
-	files      *fileRepository
-	comments   *commentRepository
-	professors *professorRepository
-	reviews    *professorReviewRepository
-	programmes *programmeRepository
-	media      mediaService
-	rewards    rewardService
-	push       notifier
-	limiter    limiter
-	radon      *radonClient
-	jobs       *jobs.Runner
+	tx           database.Transactor
+	courses      *courseRepository
+	files        *fileRepository
+	comments     *commentRepository
+	professors   *professorRepository
+	reviews      *professorReviewRepository
+	programmes   *programmeRepository
+	translations *translationRepository
+	media        mediaService
+	rewards      rewardService
+	push         notifier
+	translator   translator
+	limiter      limiter
+	radon        *radonClient
+	jobs         *jobs.Runner
 }
 
-func New(pool *pgxpool.Pool, mediaModule mediaService, rewardsModule rewardService, pushModule notifier, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, mediaModule mediaService, rewardsModule rewardService, pushModule notifier, translator translator, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
-		tx:         db,
-		courses:    newCourseRepository(db),
-		files:      newFileRepository(db),
-		comments:   newCommentRepository(db),
-		professors: newProfessorRepository(db),
-		reviews:    newProfessorReviewRepository(db),
-		programmes: newProgrammeRepository(db),
-		media:      mediaModule,
-		rewards:    rewardsModule,
-		push:       pushModule,
-		limiter:    ratelimit.New(pool, "study-create", createLimit, createWindow),
-		radon:      newRadonClient(radonURL),
-		jobs:       runner,
+		tx:           db,
+		courses:      newCourseRepository(db),
+		files:        newFileRepository(db),
+		comments:     newCommentRepository(db),
+		professors:   newProfessorRepository(db),
+		reviews:      newProfessorReviewRepository(db),
+		programmes:   newProgrammeRepository(db),
+		translations: newTranslationRepository(db),
+		media:        mediaModule,
+		rewards:      rewardsModule,
+		push:         pushModule,
+		translator:   translator,
+		limiter:      ratelimit.New(pool, "study-create", createLimit, createWindow),
+		radon:        newRadonClient(radonURL),
+		jobs:         runner,
 	}
 
 	if err := jobs.Register(runner, m.importProfessors, jobs.Options{Timeout: importTimeout, MaxAttempts: importAttempts}); err != nil {
@@ -103,6 +115,24 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, rewardsModule rewardServi
 		return Module{}, fmt.Errorf("study: %w", err)
 	}
 	if err := jobs.Schedule(runner, importProgrammesSchedule, ImportAllProgrammesArgs{}, importProgrammesInterval); err != nil {
+		return Module{}, fmt.Errorf("study: %w", err)
+	}
+	if err := jobs.Register(runner, m.translateCourse, jobs.Options{Timeout: translateTimeout, MaxAttempts: translateMaxAttempts}); err != nil {
+		return Module{}, fmt.Errorf("study: %w", err)
+	}
+	if err := jobs.Register(runner, m.translateCourseFile, jobs.Options{Timeout: translateTimeout, MaxAttempts: translateMaxAttempts}); err != nil {
+		return Module{}, fmt.Errorf("study: %w", err)
+	}
+	if err := jobs.Register(runner, m.translateCourseComment, jobs.Options{Timeout: translateTimeout, MaxAttempts: translateMaxAttempts}); err != nil {
+		return Module{}, fmt.Errorf("study: %w", err)
+	}
+	if err := jobs.Register(runner, m.translateProfessorReview, jobs.Options{Timeout: translateTimeout, MaxAttempts: translateMaxAttempts}); err != nil {
+		return Module{}, fmt.Errorf("study: %w", err)
+	}
+	if err := jobs.Register(runner, m.translatePending, jobs.Options{Timeout: time.Minute, MaxAttempts: 3}); err != nil {
+		return Module{}, fmt.Errorf("study: %w", err)
+	}
+	if err := jobs.Schedule(runner, translatePendingSchedule, TranslatePendingArgs{}, translatePendingEvery); err != nil {
 		return Module{}, fmt.Errorf("study: %w", err)
 	}
 	return m, nil
