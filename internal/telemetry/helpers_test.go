@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/getsentry/sentry-go"
+	"github.com/posthog/posthog-go/v2"
 	"go.opentelemetry.io/contrib/bridges/otelslog"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -126,31 +126,59 @@ func spanText(s tracetest.SpanStub) string {
 	return sb.String()
 }
 
-func eventText(t *testing.T, e *sentry.Event) string {
+type fakeSink struct {
+	mu         sync.Mutex
+	exceptions []posthog.Exception
+	closed     bool
+}
+
+func (f *fakeSink) Enqueue(msg posthog.Message) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if e, ok := msg.(posthog.Exception); ok {
+		f.exceptions = append(f.exceptions, e)
+	}
+	return nil
+}
+
+func (f *fakeSink) CloseWithContext(context.Context) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.closed = true
+	return nil
+}
+
+func (f *fakeSink) all() []posthog.Exception {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]posthog.Exception(nil), f.exceptions...)
+}
+
+func exceptionText(t *testing.T, e posthog.Exception) string {
 	t.Helper()
 
 	b, err := json.Marshal(e)
 	if err != nil {
-		t.Fatalf("marshal sentry event: %v", err)
+		t.Fatalf("marshal exception: %v", err)
 	}
 	return string(b)
 }
 
 type testTelemetry struct {
-	stdout *syncBuffer
-	spans  *tracetest.InMemoryExporter
-	logs   *logRecorder
-	sentry *sentry.MockTransport
+	stdout  *syncBuffer
+	spans   *tracetest.InMemoryExporter
+	logs    *logRecorder
+	posthog *fakeSink
 }
 
 func setupTestTelemetry(t *testing.T) *testTelemetry {
 	t.Helper()
 
 	tt := &testTelemetry{
-		stdout: &syncBuffer{},
-		spans:  tracetest.NewInMemoryExporter(),
-		logs:   &logRecorder{},
-		sentry: &sentry.MockTransport{},
+		stdout:  &syncBuffer{},
+		spans:   tracetest.NewInMemoryExporter(),
+		logs:    &logRecorder{},
+		posthog: &fakeSink{},
 	}
 
 	installPropagator()
@@ -165,14 +193,10 @@ func setupTestTelemetry(t *testing.T) *testTelemetry {
 		otelslog.NewHandler(instrumentationName, otelslog.WithLoggerProvider(lp)),
 	))
 
-	opts := sentryOptions(Options{Resource: testResource, SentryDSN: "https://public@o1.ingest.sentry.io/1"})
-	opts.Transport = tt.sentry
-	if err := sentry.Init(opts); err != nil {
-		t.Fatalf("init sentry: %v", err)
-	}
+	exceptions.Store(&exceptionReporter{sink: tt.posthog, resource: testResource})
 
 	t.Cleanup(func() {
-		sentry.CurrentHub().BindClient(nil)
+		exceptions.Store(nil)
 		slog.SetDefault(prevLogger)
 		otel.SetTracerProvider(prevTP)
 		_ = tp.Shutdown(context.Background())
@@ -190,8 +214,8 @@ func (tt *testTelemetry) expectNoSecrets(t *testing.T) {
 	for _, s := range tt.spans.GetSpans() {
 		outputs["span "+s.Name] = spanText(s)
 	}
-	for _, e := range tt.sentry.Events() {
-		outputs["sentry event "+string(e.EventID)] = eventText(t, e)
+	for i, e := range tt.posthog.all() {
+		outputs[fmt.Sprintf("posthog exception %d", i)] = exceptionText(t, e)
 	}
 
 	for name, text := range outputs {

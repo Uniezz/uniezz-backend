@@ -4,13 +4,13 @@ import (
 	"compress/gzip"
 	"context"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
 
-	"github.com/getsentry/sentry-go"
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
@@ -24,6 +24,8 @@ func clearTelemetryEnv(t *testing.T) {
 		"OTEL_EXPORTER_OTLP_TRACES_HEADERS",
 		"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
 		"OTEL_EXPORTER_OTLP_LOGS_HEADERS",
+		"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_METRICS_HEADERS",
 		"OTEL_TRACES_SAMPLER",
 		"OTEL_TRACES_SAMPLER_ARG",
 	} {
@@ -34,16 +36,17 @@ func clearTelemetryEnv(t *testing.T) {
 func restoreGlobals(t *testing.T) {
 	t.Helper()
 	prevTP := otel.GetTracerProvider()
+	prevMP := otel.GetMeterProvider()
 	t.Cleanup(func() {
 		otel.SetTracerProvider(prevTP)
-		sentry.CurrentHub().BindClient(nil)
+		otel.SetMeterProvider(prevMP)
+		exceptions.Store(nil)
 	})
 }
 
 func TestSetup_OffWithoutConfig(t *testing.T) {
 	clearTelemetryEnv(t)
 	restoreGlobals(t)
-	sentry.CurrentHub().BindClient(nil)
 	prevTP := otel.GetTracerProvider()
 
 	stdout := &syncBuffer{}
@@ -55,8 +58,8 @@ func TestSetup_OffWithoutConfig(t *testing.T) {
 	if otel.GetTracerProvider() != prevTP {
 		t.Error("expected no tracer provider without an OTLP endpoint")
 	}
-	if c := sentry.CurrentHub().Client(); c != nil && c.IsEnabled() {
-		t.Error("expected Sentry to stay off without a DSN")
+	if exceptions.Load() != nil {
+		t.Error("expected PostHog to stay off without a project token")
 	}
 	if len(tel.shutdowns) != 0 {
 		t.Errorf("expected nothing to shut down, got %d exporters", len(tel.shutdowns))
@@ -111,7 +114,7 @@ func (f *fakeOTLP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	b, _ := io.ReadAll(body)
 
 	f.mu.Lock()
-	f.requests = append(f.requests, otlpRequest{path: r.URL.Path, auth: r.Header.Get("X-Sentry-Auth"), body: string(b)})
+	f.requests = append(f.requests, otlpRequest{path: r.URL.Path, auth: r.Header.Get("Authorization"), body: string(b)})
 	f.mu.Unlock()
 	w.WriteHeader(http.StatusOK)
 }
@@ -136,13 +139,16 @@ func TestSetup_ExportsToTheConfiguredEndpoints(t *testing.T) {
 	srv := httptest.NewServer(otlp)
 	t.Cleanup(srv.Close)
 
-	const tracesPath = "/api/1/integration/otlp/v1/traces"
-	const logsPath = "/api/1/integration/otlp/v1/logs"
-	const auth = "sentry sentry_key=public123"
+	const tracesPath = "/i/v1/traces"
+	const logsPath = "/i/v1/logs"
+	const metricsPath = "/i/v1/metrics"
+	const auth = "Bearer phc_public123"
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", srv.URL+tracesPath)
-	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_HEADERS", "x-sentry-auth="+auth)
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_HEADERS", "Authorization="+auth)
 	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", srv.URL+logsPath)
-	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_HEADERS", "x-sentry-auth="+auth)
+	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_HEADERS", "Authorization="+auth)
+	t.Setenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", srv.URL+metricsPath)
+	t.Setenv("OTEL_EXPORTER_OTLP_METRICS_HEADERS", "Authorization="+auth)
 	t.Setenv("OTEL_TRACES_SAMPLER", "always_on")
 
 	stdout := &syncBuffer{}
@@ -157,12 +163,13 @@ func TestSetup_ExportsToTheConfiguredEndpoints(t *testing.T) {
 	ctx, span := otel.Tracer("test").Start(context.Background(), "work")
 	tel.Logger.InfoContext(ctx, "did work", "session_token", secretSessionToken, "error", "oauth_verifier="+secretVerifier)
 	span.End()
+	RecordCount(ctx, "jobs.finished", 1, slog.String("kind", "test.work"))
 
 	if err := tel.Shutdown(context.Background()); err != nil {
 		t.Fatalf("expected a clean shutdown, got: %v", err)
 	}
 
-	for name, path := range map[string]string{"traces": tracesPath, "logs": logsPath} {
+	for name, path := range map[string]string{"traces": tracesPath, "logs": logsPath, "metrics": metricsPath} {
 		reqs := otlp.to(path)
 		if len(reqs) == 0 {
 			t.Errorf("expected %s at %s, got requests to %v", name, path, otlp.requests)
@@ -170,7 +177,7 @@ func TestSetup_ExportsToTheConfiguredEndpoints(t *testing.T) {
 		}
 		for _, r := range reqs {
 			if r.auth != auth {
-				t.Errorf("%s: expected X-Sentry-Auth %q, got %q", name, auth, r.auth)
+				t.Errorf("%s: expected Authorization %q, got %q", name, auth, r.auth)
 			}
 			for _, secret := range allSecrets {
 				if strings.Contains(r.body, secret) {
@@ -186,5 +193,30 @@ func TestSetup_ExportsToTheConfiguredEndpoints(t *testing.T) {
 				t.Errorf("expected the exported log to contain %q", want)
 			}
 		}
+	}
+}
+
+func TestSetup_PostHog(t *testing.T) {
+	clearTelemetryEnv(t)
+	restoreGlobals(t)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+
+	tel, err := Setup(context.Background(), Options{Resource: testResource, Stdout: io.Discard, PostHogToken: "phc_test", PostHogHost: srv.URL})
+	if err != nil {
+		t.Fatalf("expected no error, got: %v", err)
+	}
+	if exceptions.Load() == nil {
+		t.Fatal("expected exceptions to be reported with a project token")
+	}
+
+	if err := tel.Shutdown(context.Background()); err != nil {
+		t.Errorf("expected a clean shutdown, got: %v", err)
+	}
+	if exceptions.Load() != nil {
+		t.Error("expected no exceptions to be reported after shutdown")
 	}
 }

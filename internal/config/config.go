@@ -36,10 +36,9 @@ type Config struct {
 	FAQPublisherEmails []string
 	ExpoAccessToken    string
 
-	ServiceName       string
-	SentryDSN         string
-	SentryEnvironment string
-	SentryRelease     string
+	ServiceName  string
+	PostHogToken string
+	PostHogHost  string
 
 	TelegramBotToken           string
 	TelegramChatID             string
@@ -97,9 +96,8 @@ func Load() (*Config, error) {
 		OTPEmailTemplateID: os.Getenv("OTP_EMAIL_TEMPLATE_ID"),
 		OTPHashKey:         os.Getenv("OTP_HASH_KEY"),
 		ServiceName:        getEnv("OTEL_SERVICE_NAME", DefaultServiceName),
-		SentryDSN:          os.Getenv("SENTRY_DSN"),
-		SentryEnvironment:  os.Getenv("SENTRY_ENVIRONMENT"),
-		SentryRelease:      os.Getenv("SENTRY_RELEASE"),
+		PostHogToken:       os.Getenv("POSTHOG_PROJECT_TOKEN"),
+		PostHogHost:        getEnv("POSTHOG_HOST", "https://eu.i.posthog.com"),
 		TelegramBotToken:   os.Getenv("TELEGRAM_BOT_TOKEN"),
 		TelegramChatID:     os.Getenv("TELEGRAM_CHAT_ID"),
 		ApifyToken:         os.Getenv("APIFY_TOKEN"),

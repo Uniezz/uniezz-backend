@@ -52,11 +52,9 @@ Run a task on a fixed interval by registering it, then scheduling it in the modu
 err := jobs.Schedule(runner, "media-cleanup", CleanupArgs{}, time.Hour)
 ```
 
-Every poll interval the runner computes the current slot (`now` truncated to the interval) and inserts one job with `unique_key = <name>@<slot>`. The unique index makes the insert a no-op when the slot already has a job, so the task runs once per slot however many API instances run, and a restart does not repeat it. The job then goes through the normal queue: retries, leases and Sentry reports apply. A slot can start up to one poll interval late.
+Every poll interval the runner computes the current slot (`now` truncated to the interval) and inserts one job with `unique_key = <name>@<slot>`. The unique index makes the insert a no-op when the slot already has a job, so the task runs once per slot however many API instances run, and a restart does not repeat it. The job then goes through the normal queue: retries, leases and error reports apply. A slot can start up to one poll interval late.
 
 The name is a lowercase slug of at most 50 characters, unique per schedule. One task can have several schedules with different args. A set of targets that changes at runtime gets one schedule whose task enqueues a job per target, as `study-import-professors` does for every university with a POL-on institution.
-
-Every run of a scheduled job is a Sentry Crons check-in under the schedule's name: `in_progress` when it starts, then `ok` or `error`. The first check-in creates the monitor with the interval, a 15-minute margin and the task's timeout as its maximum runtime, so nothing is set up in Sentry by hand. A monitor opens an issue only after `MaxAttempts` failed runs in a row, or when a slot is missed. Jobs enqueued with `Enqueue` send no check-ins.
 
 ## How the runner works
 
@@ -103,7 +101,7 @@ The handler runs with the task's timeout. Then the worker records the result, al
 |---------|-----------|
 | `nil` | `succeeded` |
 | error, attempts left | `pending`, `available_at` = now + backoff: 10 s doubling up to 10 min, randomised to between half and the full delay |
-| `jobs.Permanent(err)`, last attempt, panic, payload that does not decode | `failed`, reported to Sentry |
+| `jobs.Permanent(err)`, last attempt, panic, payload that does not decode | `failed`, reported to Telegram and PostHog |
 | lease expired and no attempts left | `failed` without running |
 
 A retry does not block the worker: it moves on to other due jobs.
@@ -114,9 +112,9 @@ On SIGTERM, `main` stops the HTTP server first, then cancels the runner's contex
 
 ## Observability
 
-Every finished attempt is logged with `job_kind`, `job_id` and `attempt`. Retries are `WARN`; final failures go through `telemetry.ReportError` and create a Sentry issue. Pending jobs of a kind with no registered handler are reported once at startup.
+Every finished attempt is logged with `job_kind`, `job_id` and `attempt`. Retries are `WARN`; final failures go through `telemetry.ReportError`, which posts to the Telegram alerts topic and creates a PostHog exception. Pending jobs of a kind with no registered handler are reported once at startup.
 
-Every finished attempt also sends two Sentry metrics tagged with `kind`: `jobs.finished` (a count, tagged `status` = `succeeded`, `retried` or `failed`) and `jobs.duration` (a distribution in milliseconds).
+Every finished attempt also records two OpenTelemetry metrics tagged with `kind`: `jobs.finished` (a counter, tagged `status` = `succeeded`, `retried` or `failed`) and `jobs.duration` (a histogram in milliseconds).
 
 ## Tasks
 

@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/getsentry/sentry-go"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
@@ -20,13 +19,18 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const RequestIDHeader = "X-Request-ID"
+const (
+	RequestIDHeader = "X-Request-ID"
+	SessionIDHeader = "X-PostHog-Session-Id"
+)
 
 const unmatchedRoute = "unmatched"
 
 const statusClientClosedRequest = 499
 
 type requestUserKey struct{}
+
+type sessionIDKey struct{}
 
 type requestUser struct {
 	id uuid.UUID
@@ -72,11 +76,10 @@ func requests(next http.Handler) http.Handler {
 		id := requestID(r.Header.Get(RequestIDHeader))
 		w.Header().Set(RequestIDHeader, id)
 
-		hub := sentry.CurrentHub().Clone()
-		hub.Scope().SetTag("request_id", id)
-		hub.Scope().SetTag("http.method", r.Method)
-		ctx := sentry.SetHubOnContext(withRequestID(r.Context(), id), hub)
-		ctx = context.WithValue(ctx, requestUserKey{}, &requestUser{})
+		ctx := context.WithValue(withRequestID(r.Context(), id), requestUserKey{}, &requestUser{})
+		if session := r.Header.Get(SessionIDHeader); validRequestID.MatchString(session) {
+			ctx = context.WithValue(ctx, sessionIDKey{}, session)
+		}
 		r = r.WithContext(ctx)
 
 		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
@@ -105,9 +108,11 @@ func SetUserID(ctx context.Context, id uuid.UUID) {
 	if u, ok := ctx.Value(requestUserKey{}).(*requestUser); ok {
 		u.id = id
 	}
-	if hub := sentry.GetHubFromContext(ctx); hub != nil {
-		hub.Scope().SetUser(sentry.User{ID: id.String()})
-	}
+}
+
+func sessionID(ctx context.Context) string {
+	id, _ := ctx.Value(sessionIDKey{}).(string)
+	return id
 }
 
 func userOf(ctx context.Context) (uuid.UUID, bool) {

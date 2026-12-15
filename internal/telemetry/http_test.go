@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/getsentry/sentry-go"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
@@ -38,6 +38,11 @@ func newTestRouter() *chi.Mux {
 	})
 	r.Get("/fail", func(w http.ResponseWriter, r *http.Request) {
 		ReportError(r.Context(), "load profile", fmt.Errorf("query failed: %w", errors.New("Bearer "+secretSessionToken)))
+		w.WriteHeader(http.StatusInternalServerError)
+	})
+	r.Get("/me/fail", func(w http.ResponseWriter, r *http.Request) {
+		SetUserID(r.Context(), testSignedInUser)
+		ReportError(r.Context(), "save profile", errors.New("constraint violated"), slog.String("job_kind", "profile.sync"))
 		w.WriteHeader(http.StatusInternalServerError)
 	})
 	r.Get("/me", func(w http.ResponseWriter, r *http.Request) {
@@ -356,20 +361,24 @@ func TestMiddleware_RecoversPanics(t *testing.T) {
 		t.Errorf("expected one request record with status 500, got %v", requests)
 	}
 
-	events := tt.sentry.Events()
-	if len(events) != 1 {
-		t.Fatalf("expected one Sentry event, got %d", len(events))
+	exceptions := tt.posthog.all()
+	if len(exceptions) != 1 {
+		t.Fatalf("expected one PostHog exception, got %d", len(exceptions))
 	}
-	e := events[0]
+	e := exceptions[0]
 	span := tt.spans.GetSpans()[0]
-	if got := e.Contexts["trace"]["trace_id"]; got != span.SpanContext.TraceID().String() {
-		t.Errorf("expected the event to link to trace %s, got %v", span.SpanContext.TraceID(), got)
+	if got := e.Properties["trace_id"]; got != span.SpanContext.TraceID().String() {
+		t.Errorf("expected the exception to link to trace %s, got %v", span.SpanContext.TraceID(), got)
 	}
-	if e.Tags["request_id"] != rec.Header().Get(RequestIDHeader) || e.Tags["route"] != "/panic" {
-		t.Errorf("expected request_id and route tags, got %v", e.Tags)
+	if e.Properties["request_id"] != rec.Header().Get(RequestIDHeader) || e.Properties["route"] != "/panic" {
+		t.Errorf("expected request_id and route properties, got %v", e.Properties)
 	}
-	if len(e.Exception) == 0 || e.Exception[0].Stacktrace == nil {
-		t.Errorf("expected an exception with a stack trace, got %+v", e.Exception)
+	item := e.ExceptionList[0]
+	if item.Type != "panic" || item.Mechanism == nil || item.Mechanism.Handled == nil || *item.Mechanism.Handled {
+		t.Errorf("expected an unhandled panic, got %+v", item)
+	}
+	if item.Stacktrace == nil || len(item.Stacktrace.Frames) == 0 {
+		t.Errorf("expected a stack trace, got %+v", item.Stacktrace)
 	}
 	tt.expectNoSecrets(t)
 
@@ -385,25 +394,34 @@ func TestReportError(t *testing.T) {
 	first := serve(r, "/fail", nil)
 	second := serve(r, "/fail", nil)
 
-	events := tt.sentry.Events()
-	if len(events) != 2 {
-		t.Fatalf("expected one Sentry event per failure, got %d", len(events))
+	exceptions := tt.posthog.all()
+	if len(exceptions) != 2 {
+		t.Fatalf("expected one PostHog exception per failure, got %d", len(exceptions))
 	}
 
 	spans := tt.spans.GetSpans()
 	for i, rec := range []*httptest.ResponseRecorder{first, second} {
-		e := events[i]
-		if e.Tags["request_id"] != rec.Header().Get(RequestIDHeader) {
-			t.Errorf("event %d: expected request_id %s, got %v", i, rec.Header().Get(RequestIDHeader), e.Tags)
+		e := exceptions[i]
+		if e.Properties["request_id"] != rec.Header().Get(RequestIDHeader) {
+			t.Errorf("exception %d: expected request_id %s, got %v", i, rec.Header().Get(RequestIDHeader), e.Properties)
 		}
-		if e.Tags["route"] != "/fail" || e.Tags["operation"] != "load profile" {
-			t.Errorf("event %d: expected route and operation tags, got %v", i, e.Tags)
+		if e.Properties["route"] != "/fail" || e.Properties["operation"] != "load profile" {
+			t.Errorf("exception %d: expected route and operation properties, got %v", i, e.Properties)
 		}
-		if got := e.Contexts["trace"]["trace_id"]; got != spans[i].SpanContext.TraceID().String() {
-			t.Errorf("event %d: expected trace %s, got %v", i, spans[i].SpanContext.TraceID(), got)
+		if e.Properties["environment"] != testResource.Env || e.Properties["version"] != testResource.Version {
+			t.Errorf("exception %d: expected environment and version, got %v", i, e.Properties)
 		}
-		if e.Request != nil || !e.User.IsEmpty() {
-			t.Errorf("event %d: expected no request or user data, got %+v %+v", i, e.Request, e.User)
+		if got := e.Properties["trace_id"]; got != spans[i].SpanContext.TraceID().String() {
+			t.Errorf("exception %d: expected trace %s, got %v", i, spans[i].SpanContext.TraceID(), got)
+		}
+		if e.DistinctId != anonymousDistinctID || e.Options["process_person_profile"] != false {
+			t.Errorf("exception %d: expected an anonymous event without a person profile, got %q %v", i, e.DistinctId, e.Options)
+		}
+		if item := e.ExceptionList[0]; item.Type != "load profile" || !strings.Contains(item.Value, "query failed") {
+			t.Errorf("exception %d: expected the operation as title and the error as value, got %+v", i, item)
+		}
+		if frames := e.ExceptionList[0].Stacktrace.Frames; len(frames) == 0 || !strings.Contains(frames[len(frames)-1].Function, "newTestRouter") {
+			t.Errorf("exception %d: expected the innermost frame to be the caller of ReportError, got %+v", i, frames)
 		}
 	}
 
@@ -412,10 +430,41 @@ func TestReportError(t *testing.T) {
 		t.Errorf("expected two error records, got %v", errs)
 	}
 	tt.expectNoSecrets(t)
+}
 
-	sentry.CurrentHub().CaptureMessage("probe")
-	events = tt.sentry.Events()
-	if _, ok := events[len(events)-1].Tags["request_id"]; ok {
-		t.Error("expected request tags to stay in the request's scope")
-	}
+func TestReportError_SignedInStudentAndSession(t *testing.T) {
+	t.Run("an error of a signed-in student carries their id and the PostHog session", func(t *testing.T) {
+		tt := setupTestTelemetry(t)
+
+		serve(newTestRouter(), "/me/fail", map[string]string{SessionIDHeader: "0193a6b2-7c1d-7e2f-8a9b-0c1d2e3f4a5b"})
+
+		exceptions := tt.posthog.all()
+		if len(exceptions) != 1 {
+			t.Fatalf("expected one exception, got %d", len(exceptions))
+		}
+		e := exceptions[0]
+		if e.DistinctId != testSignedInUser.String() {
+			t.Errorf("expected distinct id %s, got %q", testSignedInUser, e.DistinctId)
+		}
+		if e.Properties["$session_id"] != "0193a6b2-7c1d-7e2f-8a9b-0c1d2e3f4a5b" {
+			t.Errorf("expected the session id, got %v", e.Properties["$session_id"])
+		}
+		if e.Properties["job_kind"] != "profile.sync" {
+			t.Errorf("expected the extra attributes as properties, got %v", e.Properties)
+		}
+	})
+
+	t.Run("an invalid session header is ignored", func(t *testing.T) {
+		tt := setupTestTelemetry(t)
+
+		serve(newTestRouter(), "/me/fail", map[string]string{SessionIDHeader: "not a session; drop table"})
+
+		exceptions := tt.posthog.all()
+		if len(exceptions) != 1 {
+			t.Fatalf("expected one exception, got %d", len(exceptions))
+		}
+		if _, ok := exceptions[0].Properties["$session_id"]; ok {
+			t.Errorf("expected no session id, got %v", exceptions[0].Properties["$session_id"])
+		}
+	})
 }
