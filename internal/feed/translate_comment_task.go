@@ -25,31 +25,20 @@ func (m Module) translateComment(ctx context.Context, args TranslateCommentArgs)
 	if err != nil {
 		return err
 	}
-	if !translate.Translatable(source) {
-		return m.translations.markComment(ctx, args.CommentID, source, nil)
-	}
 	done, err := m.translations.commentLanguages(ctx, args.CommentID)
 	if err != nil {
 		return err
 	}
 
-	lang, _ := translate.Detect(source)
-	for _, target := range translate.Targets {
-		if lang == string(target) || done[string(target)] {
-			continue
-		}
-		out, detected, err := m.translator.Translate(ctx, []string{source}, lang, target)
-		if err != nil {
-			return translateError(err)
-		}
-		lang = detected
-		if lang == string(target) {
-			continue
-		}
+	res, runErr := translate.Run(ctx, m.translator, []string{source}, done)
+	for target, out := range res.Translations {
 		stored, err := m.translations.saveComment(ctx, args.CommentID, source, string(target), out[0])
 		if err != nil || !stored {
 			return err
 		}
 	}
-	return m.translations.markComment(ctx, args.CommentID, source, languageOrNil(lang))
+	if runErr != nil {
+		return translateError(runErr)
+	}
+	return m.translations.markComment(ctx, args.CommentID, source, translate.LanguageOrNil(res.Language))
 }
