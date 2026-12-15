@@ -19,6 +19,7 @@ type Moderator struct {
 	UserID    uuid.UUID `json:"userId" format:"uuid"`
 	FirstName *string   `json:"firstName" nullable:"true" doc:"Null until the student sets a name" example:"Jan"`
 	LastName  *string   `json:"lastName" nullable:"true" doc:"Null until the student sets a name" example:"Kowalski"`
+	Username  *string   `json:"username" nullable:"true" doc:"Shown when the student has no first or last name"`
 	GrantedAt time.Time `json:"grantedAt"`
 }
 

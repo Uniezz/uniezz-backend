@@ -117,6 +117,8 @@ func (f fakeCandidates) HideCandidate(_ context.Context, viewerID, userID uuid.U
 
 type fakeProfiles struct {
 	users map[uuid.UUID]bool
+	staff map[uuid.UUID]bool
+	reset map[uuid.UUID]bool
 }
 
 func (f fakeProfiles) ReportTarget(_ context.Context, _ uuid.UUID, _ string, id uuid.UUID) (uuid.UUID, map[string]any, error) {
@@ -124,6 +126,17 @@ func (f fakeProfiles) ReportTarget(_ context.Context, _ uuid.UUID, _ string, id 
 		return uuid.Nil, nil, profile.ErrNotFound
 	}
 	return id, map[string]any{"firstName": "Jan"}, nil
+}
+
+func (f fakeProfiles) ResetUsername(_ context.Context, id uuid.UUID) error {
+	if !f.users[id] {
+		return profile.ErrNotFound
+	}
+	if f.staff[id] {
+		return profile.ErrStaff
+	}
+	f.reset[id] = true
+	return nil
 }
 
 type sentMail struct {
@@ -184,7 +197,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	e := &testEnv{
 		pool:       pool,
 		targets:    fakeTargets{authors: map[uuid.UUID]uuid.UUID{}, removed: removed},
-		users:      fakeProfiles{users: map[uuid.UUID]bool{}},
+		users:      fakeProfiles{users: map[uuid.UUID]bool{}, staff: map[uuid.UUID]bool{}, reset: map[uuid.UUID]bool{}},
 		candidates: fakeCandidates{users: map[uuid.UUID]uuid.UUID{}, hidden: map[uuid.UUID][]uuid.UUID{}},
 		messages:   fakeChat{authors: map[uuid.UUID]uuid.UUID{}, groups: map[uuid.UUID]uuid.UUID{}, removed: removed},
 		mail:       fakeMail{sent: &[]sentMail{}},
@@ -248,6 +261,7 @@ func (e *testEnv) staff(t *testing.T, role auth.Role) testUser {
 	if _, err := e.pool.Exec(context.Background(), "INSERT INTO user_roles (user_id, role) VALUES ($1, $2)", u.id, role); err != nil {
 		t.Fatalf("grant %s: %v", role, err)
 	}
+	e.users.staff[u.id] = true
 	return u
 }
 

@@ -58,8 +58,8 @@ const upsertByUsosIDQuery = `
 						ON CONFLICT (university_id, usos_user_id) WHERE usos_user_id IS NOT NULL
 						DO UPDATE SET
 							email         = COALESCE(users.email, EXCLUDED.email),
-							first_name    = COALESCE(users.first_name, EXCLUDED.first_name),
-							last_name     = COALESCE(users.last_name, EXCLUDED.last_name),
+							first_name    = CASE WHEN users.profile_names_customized THEN users.first_name ELSE COALESCE(users.first_name, EXCLUDED.first_name) END,
+							last_name     = CASE WHEN users.profile_names_customized THEN users.last_name ELSE COALESCE(users.last_name, EXCLUDED.last_name) END,
 							last_login_at = NOW(),
 							verified_at   = COALESCE(users.verified_at, EXCLUDED.verified_at),
 							verified_by   = COALESCE(users.verified_by, EXCLUDED.verified_by)
@@ -70,8 +70,8 @@ const upsertByEmailQuery = `
 							VALUES ($1, $2, $3, $4, $5, NOW(), NOW(), $6)
 							ON CONFLICT (university_id, LOWER(email)) WHERE email IS NOT NULL
 							DO UPDATE SET
-								first_name    = COALESCE(users.first_name, EXCLUDED.first_name),
-								last_name     = COALESCE(users.last_name, EXCLUDED.last_name),
+								first_name    = CASE WHEN users.profile_names_customized THEN users.first_name ELSE COALESCE(users.first_name, EXCLUDED.first_name) END,
+								last_name     = CASE WHEN users.profile_names_customized THEN users.last_name ELSE COALESCE(users.last_name, EXCLUDED.last_name) END,
 								last_login_at = NOW(),
 								verified_at   = COALESCE(users.verified_at, EXCLUDED.verified_at),
 								verified_by   = COALESCE(users.verified_by, EXCLUDED.verified_by)
@@ -250,8 +250,8 @@ func (r *UserRepository) attach(ctx context.Context, userID uuid.UUID, id Identi
 			university_id = $2,
 			usos_user_id  = $3,
 			email         = COALESCE($4, email),
-			first_name    = COALESCE(first_name, $5),
-			last_name     = COALESCE(last_name, $6),
+			first_name    = CASE WHEN profile_names_customized THEN first_name ELSE COALESCE(first_name, $5) END,
+			last_name     = CASE WHEN profile_names_customized THEN last_name ELSE COALESCE(last_name, $6) END,
 			verified_at   = NOW(),
 			verified_by   = $7
 		WHERE id = $1 AND verified_at IS NULL AND deleted_at IS NULL`

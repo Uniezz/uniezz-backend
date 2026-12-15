@@ -41,7 +41,7 @@ var (
 	_ removableContent = study.Module{}
 	_ removableContent = chat.Module{}
 	_ removableContent = housing.Module{}
-	_ reportedContent  = profile.Module{}
+	_ profileTargets   = profile.Module{}
 	_ candidateTargets = connections.Module{}
 	_ staffService     = auth.Module{}
 	_ mailer           = (*mail.Sender)(nil)
@@ -57,6 +57,11 @@ type reportedContent interface {
 type removableContent interface {
 	reportedContent
 	RemoveContent(ctx context.Context, targetType string, id uuid.UUID) (uuid.UUID, error)
+}
+
+type profileTargets interface {
+	reportedContent
+	ResetUsername(ctx context.Context, userID uuid.UUID) error
 }
 
 type candidateTargets interface {
@@ -109,6 +114,7 @@ type Module struct {
 	reports    *reportRepository
 	queue      *queueRepository
 	targets    map[string]target
+	profiles   profileTargets
 	candidates candidateTargets
 	staff      staffService
 	moderators *moderatorRepository
@@ -125,7 +131,7 @@ type Module struct {
 	alerts        announcer
 }
 
-func New(pool *pgxpool.Pool, feedModule removableContent, profileModule reportedContent, candidates candidateTargets, studyModule removableContent, chatModule removableContent, housingModule removableContent, staff staffService, mailSender mailer, pushModule notifier, mediaModule mediaService, alerts announcer, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, feedModule removableContent, profileModule profileTargets, candidates candidateTargets, studyModule removableContent, chatModule removableContent, housingModule removableContent, staff staffService, mailSender mailer, pushModule notifier, mediaModule mediaService, alerts announcer, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:      db,
@@ -144,6 +150,7 @@ func New(pool *pgxpool.Pool, feedModule removableContent, profileModule reported
 			targetUser:            {owner: profileModule, notFound: profile.ErrNotFound},
 			targetCandidate:       {owner: candidates, notFound: connections.ErrNotFound},
 		},
+		profiles:   profileModule,
 		candidates: candidates,
 		staff:      staff,
 		moderators: newModeratorRepository(db),
@@ -218,6 +225,9 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, getBanOperation, bans.getBan)
 	huma.Register(api, banUserOperation, bans.banUser)
 	huma.Register(api, unbanUserOperation, bans.unbanUser)
+
+	usernames := &usernameHandler{moderation: m}
+	huma.Register(api, resetUsernameOperation, usernames.resetUsername)
 
 	actions := &actionHandler{moderation: m}
 	huma.Register(api, listActionsOperation, actions.listActions)

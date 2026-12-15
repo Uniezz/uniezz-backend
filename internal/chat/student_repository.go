@@ -14,6 +14,7 @@ type studentRow struct {
 	ID           uuid.UUID
 	FirstName    *string
 	LastName     *string
+	Username     *string
 	UniversityID string
 	Avatar       *media.Ref
 	Roles        []auth.Role
@@ -22,8 +23,9 @@ type studentRow struct {
 
 type profileCardRow struct {
 	ID           uuid.UUID
-	FirstName    string
-	LastName     string
+	FirstName    *string
+	LastName     *string
+	Username     *string
 	UniversityID string
 	Programme    string
 	Avatar       *media.Ref
@@ -39,7 +41,7 @@ func newStudentRepository(db database.DB) *studentRepository {
 
 func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]studentRow, error) {
 	const query = `
-		SELECT u.id, u.first_name, u.last_name, u.university_id, a.kind, a.object_key, u.roles, u.role_name
+		SELECT u.id, u.first_name, u.last_name, u.username, u.university_id, a.kind, a.object_key, u.roles, u.role_name
 		FROM public_profiles u
 		LEFT JOIN ready_media a ON a.id = u.avatar_media_id
 		WHERE u.id = ANY($1)`
@@ -53,7 +55,7 @@ func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]stu
 	for rows.Next() {
 		var s studentRow
 		var kind, key *string
-		if err := rows.Scan(&s.ID, &s.FirstName, &s.LastName, &s.UniversityID, &kind, &key, &s.Roles, &s.RoleName); err != nil {
+		if err := rows.Scan(&s.ID, &s.FirstName, &s.LastName, &s.Username, &s.UniversityID, &kind, &key, &s.Roles, &s.RoleName); err != nil {
 			return nil, fmt.Errorf("scan student: %w", err)
 		}
 		s.Avatar = media.RefOf(kind, key)
@@ -80,7 +82,7 @@ func (r *studentRepository) listHidden(ctx context.Context, viewerID uuid.UUID, 
 
 func (r *studentRepository) cards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]profileCardRow, error) {
 	query := `
-		SELECT p.id, p.first_name, p.last_name, p.university_id, COALESCE(p.programme_name, ''), a.kind, a.object_key
+		SELECT p.id, p.first_name, p.last_name, p.username, p.university_id, COALESCE(p.programme_name, ''), a.kind, a.object_key
 		FROM profile_cards p
 		LEFT JOIN ready_media a ON a.id = p.avatar_media_id
 		WHERE p.id = ANY($2)
@@ -95,7 +97,7 @@ func (r *studentRepository) cards(ctx context.Context, viewerID uuid.UUID, ids [
 	for rows.Next() {
 		var c profileCardRow
 		var kind, key *string
-		if err := rows.Scan(&c.ID, &c.FirstName, &c.LastName, &c.UniversityID, &c.Programme, &kind, &key); err != nil {
+		if err := rows.Scan(&c.ID, &c.FirstName, &c.LastName, &c.Username, &c.UniversityID, &c.Programme, &kind, &key); err != nil {
 			return nil, fmt.Errorf("scan profile card: %w", err)
 		}
 		c.Avatar = media.RefOf(kind, key)

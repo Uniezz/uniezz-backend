@@ -33,7 +33,7 @@ func (m Module) announceNewcomer(ctx context.Context, args AnnounceNewcomerArgs)
 }
 
 func newcomerText(n *newcomerRow) string {
-	return fmt.Sprintf("👋 New student: %s · %s · %s · #%d", studentName(n.FirstName, n.LastName), strings.ToUpper(n.UniversityID), verifiedByText(n.VerifiedBy), n.Number)
+	return fmt.Sprintf("👋 New student: %s · %s · %s · #%d", studentName(n.FirstName, n.LastName, n.Username), strings.ToUpper(n.UniversityID), verifiedByText(n.VerifiedBy), n.Number)
 }
 
 var verifiedByTexts = map[string]string{"usos": "USOS", "email": "email", "document": "document"}
@@ -60,15 +60,18 @@ func (m Module) announceVerified(ctx context.Context, args AnnounceVerifiedArgs)
 	if err != nil {
 		return err
 	}
-	return m.newcomers.Send(ctx, fmt.Sprintf("✅ Verified: %s · %s · %s · #%d", studentName(n.FirstName, n.LastName), strings.ToUpper(n.UniversityID), verifiedByText(n.VerifiedBy), n.Number))
+	return m.newcomers.Send(ctx, fmt.Sprintf("✅ Verified: %s · %s · %s · #%d", studentName(n.FirstName, n.LastName, n.Username), strings.ToUpper(n.UniversityID), verifiedByText(n.VerifiedBy), n.Number))
 }
 
-func studentName(first, last *string) string {
+func studentName(first, last, username *string) string {
 	name := strings.TrimSpace(strings.Join([]string{deref(first), deref(last)}, " "))
-	if name == "" {
-		return "(no name yet)"
+	if name != "" {
+		return name
 	}
-	return name
+	if username != nil {
+		return "@" + *username
+	}
+	return "(no name yet)"
 }
 
 func deref(s *string) string {

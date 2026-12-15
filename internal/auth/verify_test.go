@@ -106,6 +106,25 @@ func TestLogins_Attach(t *testing.T) {
 		}
 	})
 
+	t.Run("verifying does not restore names the student cleared", func(t *testing.T) {
+		e := newVerifyEnv(t)
+		userID := e.googleUser(t, uuid.NewString())
+		if _, err := e.pool.Exec(ctx, "UPDATE users SET first_name = NULL, last_name = NULL, profile_names_customized = TRUE WHERE id = $1", userID); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := e.logins.attach(ctx, userID, Identity{UniversityID: uniUMCS, UsosUserID: testUsosUserID(), FirstName: "Jan", LastName: "Kowalski"}, VerifiedByUsos); err != nil {
+			t.Fatalf("attach failed: %v", err)
+		}
+		var first, last *string
+		if err := e.pool.QueryRow(ctx, "SELECT first_name, last_name FROM users WHERE id = $1", userID).Scan(&first, &last); err != nil {
+			t.Fatal(err)
+		}
+		if first != nil || last != nil {
+			t.Errorf("names = %v %v, want both null", first, last)
+		}
+	})
+
 	t.Run("an email of another student is 409 already_registered", func(t *testing.T) {
 		e := newVerifyEnv(t)
 		email := kulEmail()

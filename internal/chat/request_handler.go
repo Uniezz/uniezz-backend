@@ -16,7 +16,7 @@ type requestHandler struct {
 
 type listChatRequestsInput struct {
 	httpapi.PageQuery
-	Q string `query:"q" maxLength:"200" example:"Jan" doc:"Up to 5 words of at least 3 characters; every word must appear in the sender's name, case and accents ignored; blank means no search"`
+	Q string `query:"q" maxLength:"200" example:"Jan" doc:"Up to 5 words of at least 3 characters; every word must appear in the sender's name or username, case and accents ignored; blank means no search"`
 }
 
 type listChatRequestsOutput struct {

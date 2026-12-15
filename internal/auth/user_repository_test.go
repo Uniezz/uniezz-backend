@@ -122,6 +122,22 @@ func TestUserRepository_Integration(t *testing.T) {
 		}
 	})
 
+	t.Run("Repeated login does not restore names the user cleared", func(t *testing.T) {
+		id := Identity{UniversityID: uniUMCS, UsosUserID: testUsosUserID(), FirstName: "Jan", LastName: "Kowalski"}
+		first := upsertTestUser(t, pool, repo, id)
+		if _, err := pool.Exec(ctx, `
+			UPDATE users
+			SET first_name = NULL, last_name = NULL, profile_names_customized = TRUE
+			WHERE id = $1`, first.ID); err != nil {
+			t.Fatalf("failed to simulate cleared names: %v", err)
+		}
+
+		second := upsertTestUser(t, pool, repo, id)
+		if second.FirstName != nil || second.LastName != nil {
+			t.Errorf("USOS restored cleared names %q %q", strOrNil(second.FirstName), strOrNil(second.LastName))
+		}
+	})
+
 	t.Run("Repeated login fills values that were empty", func(t *testing.T) {
 		usosID := testUsosUserID()
 		first := upsertTestUser(t, pool, repo, Identity{UniversityID: uniUMCS, UsosUserID: usosID})

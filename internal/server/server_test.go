@@ -143,6 +143,7 @@ var unverifiedOperations = map[string]bool{
 	"PUT /connections/blocks/{id}":    true,
 	"PUT /feed/posts/{id}/save":       true,
 	"PUT /profile/onboarding":         true,
+	"POST /profile/onboarding":        true,
 	"PUT /profile/photos":             true,
 	"PUT /profile/programmes/{id}":    true,
 	"PUT /push/tokens/me":             true,
