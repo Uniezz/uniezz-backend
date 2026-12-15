@@ -139,6 +139,9 @@ func (m Module) createPost(ctx context.Context, userID uuid.UUID, in postInput, 
 				return err
 			}
 		}
+		if err := m.jobs.Enqueue(ctx, TranslatePostArgs{PostID: postID}); err != nil {
+			return err
+		}
 		earned, err = m.rewards.Progress(ctx, userID, rewards.QuestPost)
 		return err
 	})
@@ -466,7 +469,17 @@ func (m Module) updatePost(ctx context.Context, userID, postID uuid.UUID, edit p
 		if change.empty() {
 			return nil
 		}
-		return m.posts.update(ctx, postID, change)
+		changed, err := m.translations.resetPost(ctx, postID, change.Title, change.Content)
+		if err != nil {
+			return err
+		}
+		if err := m.posts.update(ctx, postID, change); err != nil {
+			return err
+		}
+		if !changed {
+			return nil
+		}
+		return m.jobs.Enqueue(ctx, TranslatePostArgs{PostID: postID})
 	})
 	if err != nil {
 		return nil, err

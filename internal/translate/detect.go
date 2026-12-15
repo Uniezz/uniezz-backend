@@ -3,11 +3,15 @@ package translate
 import (
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/pemistahl/lingua-go"
 )
 
-const minRelativeDistance = 0.1
+const (
+	minRelativeDistance = 0.1
+	minLetters          = 2
+)
 
 var detector = sync.OnceValue(func() lingua.LanguageDetector {
 	return lingua.NewLanguageDetectorBuilder().
@@ -23,4 +27,17 @@ func Detect(text string) (string, bool) {
 		return "", false
 	}
 	return strings.ToLower(lang.IsoCode639_1().String()), true
+}
+
+func Translatable(text string) bool {
+	letters := 0
+	for _, r := range text {
+		if unicode.IsLetter(r) {
+			letters++
+			if letters >= minLetters {
+				return true
+			}
+		}
+	}
+	return false
 }

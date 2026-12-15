@@ -281,9 +281,12 @@ func (r *commentRepository) tombstone(ctx context.Context, commentID uuid.UUID) 
 	if _, err := r.db.Conn(ctx).Exec(ctx, `DELETE FROM feed_comment_likes WHERE comment_id = $1`, commentID); err != nil {
 		return fmt.Errorf("delete comment likes: %w", err)
 	}
+	if _, err := r.db.Conn(ctx).Exec(ctx, `DELETE FROM feed_comment_translations WHERE comment_id = $1`, commentID); err != nil {
+		return fmt.Errorf("delete comment translations: %w", err)
+	}
 	_, err := r.db.Conn(ctx).Exec(ctx, `
 		UPDATE feed_comments
-		SET deleted_at = NOW(), content = NULL, author_id = NULL, likes_count = 0, edited_at = NULL
+		SET deleted_at = NOW(), content = NULL, author_id = NULL, likes_count = 0, edited_at = NULL, language = NULL
 		WHERE id = $1`, commentID)
 	if err != nil {
 		return fmt.Errorf("tombstone comment: %w", err)

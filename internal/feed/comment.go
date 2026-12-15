@@ -84,6 +84,9 @@ func (m Module) createComment(ctx context.Context, userID uuid.UUID, in commentI
 		if err != nil {
 			return err
 		}
+		if err := m.jobs.Enqueue(ctx, TranslateCommentArgs{CommentID: commentID}); err != nil {
+			return err
+		}
 		if err := m.notifyComment(ctx, userID, postAuthorID, replyToAuthorID, in, commentID); err != nil {
 			return err
 		}
@@ -230,7 +233,17 @@ func (m Module) updateComment(ctx context.Context, userID, commentID uuid.UUID, 
 		if _, err := m.comments.lockForChange(ctx, commentID, &userID, false); err != nil {
 			return err
 		}
-		return m.comments.update(ctx, commentID, content)
+		changed, err := m.translations.resetComment(ctx, commentID, content)
+		if err != nil {
+			return err
+		}
+		if err := m.comments.update(ctx, commentID, content); err != nil {
+			return err
+		}
+		if !changed {
+			return nil
+		}
+		return m.jobs.Enqueue(ctx, TranslateCommentArgs{CommentID: commentID})
 	})
 	if err != nil {
 		return nil, err

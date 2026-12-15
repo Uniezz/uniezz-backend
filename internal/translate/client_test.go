@@ -90,6 +90,17 @@ func TestTranslate(t *testing.T) {
 		}
 	})
 
+	t.Run("an undetermined language is not returned", func(t *testing.T) {
+		c := fakeGoogle(t, http.StatusOK, `{"data":{"translations":[{"translatedText":"?","detectedSourceLanguage":"und"},{"translatedText":"x","detectedSourceLanguage":"Not A Code"}]}}`, nil)
+		_, detected, err := c.Translate(context.Background(), []string{"?", "x"}, "", Polish)
+		if err != nil {
+			t.Fatalf("translate: %v", err)
+		}
+		if detected != "" {
+			t.Errorf("detected = %q, want none", detected)
+		}
+	})
+
 	t.Run("a bad request is rejected for good", func(t *testing.T) {
 		c := fakeGoogle(t, http.StatusBadRequest, `{"error":{"status":"INVALID_ARGUMENT","message":"API key not valid"}}`, nil)
 		_, _, err := c.Translate(context.Background(), []string{"cześć"}, "pl", English)

@@ -15,6 +15,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -36,7 +37,13 @@ var (
 	_ rewardService = rewards.Module{}
 	_ limiter       = (*ratelimit.Limiter)(nil)
 	_ notifier      = push.Module{}
+	_ translator    = translate.Client{}
 )
+
+type translator interface {
+	Enabled() bool
+	Translate(ctx context.Context, texts []string, source string, target translate.Language) ([]string, string, error)
+}
 
 type notifier interface {
 	Notify(ctx context.Context, args push.SendArgs) error
@@ -66,9 +73,11 @@ type Module struct {
 	comments      *commentRepository
 	likes         *likeRepository
 	keys          *requestKeyRepository
+	translations  *translationRepository
 	media         mediaService
 	rewards       rewardService
 	push          notifier
+	translator    translator
 	jobs          *jobs.Runner
 	postBursts    limiter
 	postsHourly   limiter
@@ -76,7 +85,7 @@ type Module struct {
 	commentHourly limiter
 }
 
-func New(pool *pgxpool.Pool, mediaModule mediaService, rewardsModule rewardService, pushModule notifier, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, mediaModule mediaService, rewardsModule rewardService, pushModule notifier, translator translator, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:            db,
@@ -84,9 +93,11 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, rewardsModule rewardServi
 		comments:      newCommentRepository(db),
 		likes:         newLikeRepository(db),
 		keys:          newRequestKeyRepository(db),
+		translations:  newTranslationRepository(db),
 		media:         mediaModule,
 		rewards:       rewardsModule,
 		push:          pushModule,
+		translator:    translator,
 		jobs:          runner,
 		postBursts:    ratelimit.New(pool, "feed-post-burst", postBurstLimit, postBurstWindow),
 		postsHourly:   ratelimit.New(pool, "feed-post", postLimit, postWindow),
@@ -104,6 +115,18 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, rewardsModule rewardServi
 		return Module{}, fmt.Errorf("feed: %w", err)
 	}
 	if err := jobs.Schedule(runner, "feed-prune-weekly-likes", PruneWeeklyLikesArgs{}, 24*time.Hour); err != nil {
+		return Module{}, fmt.Errorf("feed: %w", err)
+	}
+	if err := jobs.Register(runner, m.translatePost, jobs.Options{Timeout: translateTimeout, MaxAttempts: translateMaxAttempts}); err != nil {
+		return Module{}, fmt.Errorf("feed: %w", err)
+	}
+	if err := jobs.Register(runner, m.translateComment, jobs.Options{Timeout: translateTimeout, MaxAttempts: translateMaxAttempts}); err != nil {
+		return Module{}, fmt.Errorf("feed: %w", err)
+	}
+	if err := jobs.Register(runner, m.translatePending, jobs.Options{Timeout: time.Minute, MaxAttempts: 3}); err != nil {
+		return Module{}, fmt.Errorf("feed: %w", err)
+	}
+	if err := jobs.Schedule(runner, "feed-translate-pending", TranslatePendingArgs{}, translatePendingEvery); err != nil {
 		return Module{}, fmt.Errorf("feed: %w", err)
 	}
 	return m, nil

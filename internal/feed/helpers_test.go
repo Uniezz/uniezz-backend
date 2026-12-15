@@ -3,6 +3,7 @@ package feed
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"sync"
@@ -17,6 +18,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -148,7 +150,52 @@ type testEnv struct {
 	media  *fakeMedia
 	module Module
 	push   *fakePush
+	words  *fakeTranslator
 	users  []uuid.UUID
+}
+
+type translateCall struct {
+	Texts  []string
+	Source string
+	Target translate.Language
+}
+
+// fakeTranslator prefixes each text with its target language, so a test can
+// tell which translation it reads.
+type fakeTranslator struct {
+	mu       sync.Mutex
+	calls    []translateCall
+	detected string
+	failOn   translate.Language
+}
+
+func (f *fakeTranslator) Enabled() bool { return true }
+
+func (f *fakeTranslator) Translate(_ context.Context, texts []string, source string, target translate.Language) ([]string, string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, translateCall{Texts: texts, Source: source, Target: target})
+	if target == f.failOn {
+		return nil, "", errors.New("google is down")
+	}
+	out := make([]string, len(texts))
+	for i, s := range texts {
+		out[i] = "[" + string(target) + "] " + s
+	}
+	if source == "" {
+		source = f.detected
+	}
+	return out, source, nil
+}
+
+func (f *fakeTranslator) targets() []translate.Language {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]translate.Language, 0, len(f.calls))
+	for _, c := range f.calls {
+		out = append(out, c.Target)
+	}
+	return out
 }
 
 type fakePush struct {
@@ -200,7 +247,8 @@ func buildTestEnv(t *testing.T, limited bool) *testEnv {
 		t.Fatalf("rewards.New failed: %v", err)
 	}
 	fp := &fakePush{}
-	m, err := New(pool, fm, rewardsModule, fp, runner)
+	words := &fakeTranslator{}
+	m, err := New(pool, fm, rewardsModule, fp, words, runner)
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
@@ -217,7 +265,7 @@ func buildTestEnv(t *testing.T, limited bool) *testEnv {
 	api.UseMiddleware(authModule.Guard(api))
 	m.Register(api)
 
-	e := &testEnv{pool: pool, api: api, media: fm, module: m, push: fp}
+	e := &testEnv{pool: pool, api: api, media: fm, module: m, push: fp, words: words}
 	t.Cleanup(e.cleanup)
 	return e
 }
@@ -225,6 +273,9 @@ func buildTestEnv(t *testing.T, limited bool) *testEnv {
 func (e *testEnv) cleanup() {
 	ctx := context.Background()
 	for _, query := range []string{
+		`DELETE FROM jobs WHERE kind IN ('feed.translate-post.v1', 'feed.translate-comment.v1') AND (
+			payload->>'postId' IN (SELECT id::text FROM feed_posts WHERE author_id = ANY($1))
+			OR payload->>'commentId' IN (SELECT id::text FROM feed_comments WHERE author_id = ANY($1)))`,
 		"DELETE FROM feed_posts WHERE author_id = ANY($1)",
 		"DELETE FROM feed_comment_likes WHERE user_id = ANY($1)",
 		"DELETE FROM feed_comments WHERE author_id = ANY($1) AND parent_id IS NOT NULL",

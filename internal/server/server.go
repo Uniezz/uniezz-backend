@@ -24,6 +24,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/Uniezz/uniezz-backend/internal/telegram"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -60,7 +61,7 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 	if err != nil {
 		return Modules{}, err
 	}
-	feedModule, err := feed.New(db, mediaModule, rewardsModule, pushModule, runner)
+	feedModule, err := feed.New(db, mediaModule, rewardsModule, pushModule, translate.New(translate.APIURL, cfg.GoogleTranslateAPIKey), runner)
 	if err != nil {
 		return Modules{}, err
 	}

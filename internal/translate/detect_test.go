@@ -25,3 +25,23 @@ func TestDetect(t *testing.T) {
 		})
 	}
 }
+
+func TestTranslatable(t *testing.T) {
+	cases := []struct {
+		name string
+		text string
+		want bool
+	}{
+		{"words can be translated", "Привіт всім", true},
+		{"emoji and digits cannot", "👍 123 !!!", false},
+		{"one letter cannot", "a 👍", false},
+		{"empty text cannot", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Translatable(tc.text); got != tc.want {
+				t.Errorf("Translatable(%q) = %v, want %v", tc.text, got, tc.want)
+			}
+		})
+	}
+}

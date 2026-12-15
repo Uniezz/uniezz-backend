@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -21,7 +22,11 @@ const (
 	httpTimeout  = 30 * time.Second
 	maxBody      = 1 << 20
 	maxErrorBody = 4 << 10
+
+	undetermined = "und"
 )
+
+var languageCode = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z]{2,4})?$`)
 
 var (
 	ErrDisabled = errors.New("google translate key not configured")
@@ -126,7 +131,7 @@ func (c Client) Translate(ctx context.Context, texts []string, source string, ta
 	detected := source
 	for i, t := range answer.Data.Translations {
 		out[at[i]] = t.TranslatedText
-		if detected == "" {
+		if detected == "" && t.DetectedSourceLanguage != undetermined && languageCode.MatchString(t.DetectedSourceLanguage) {
 			detected = t.DetectedSourceLanguage
 		}
 	}
