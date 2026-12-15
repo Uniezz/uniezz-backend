@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/google/uuid"
 )
 
 func TestProfileCompleteCoins(t *testing.T) {
@@ -18,6 +19,7 @@ func TestProfileCompleteCoins(t *testing.T) {
 	almostFull := func(t *testing.T, u testUser) map[string]any {
 		t.Helper()
 		return map[string]any{
+			"username":      "student" + uuid.NewString()[:8],
 			"firstName":     "Jan",
 			"lastName":      "Kowalski",
 			"gender":        "male",

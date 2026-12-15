@@ -61,7 +61,7 @@ func (h *memberHandler) listMembers(ctx context.Context, in *listChatMembersInpu
 }
 
 type listChatMemberCandidatesInput struct {
-	Q              string    `query:"q" maxLength:"200" example:"Jan" doc:"Up to 5 words of at least 3 characters; every word must appear in the student's first or last name, case and accents ignored"`
+	Q              string    `query:"q" maxLength:"200" example:"Jan" doc:"Up to 5 words of at least 3 characters; every word must appear in the student's name or username, case and accents ignored"`
 	ConversationID uuid.UUID `query:"conversationId" format:"uuid" doc:"Leave out the members of this group; omitted when picking students for a new group. A conversation the caller is not in answers 404, a direct conversation 400"`
 	httpapi.PageQuery
 }

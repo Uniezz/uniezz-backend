@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/google/uuid"
@@ -104,10 +105,22 @@ func (m Module) resolveCards(ctx context.Context, viewerID uuid.UUID, byType map
 			return nil, err
 		}
 		for _, p := range profiles {
-			resolved[p.ID] = resolvedCard{Title: p.FirstName + " " + p.LastName, Subtitle: p.Programme, Image: p.Avatar, Profile: &p}
+			title := strings.TrimSpace(strings.Join([]string{deref(p.FirstName), deref(p.LastName)}, " "))
+			if title == "" && p.Username != nil {
+				title = "@" + *p.Username
+			}
+			resolved[p.ID] = resolvedCard{Title: title, Subtitle: p.Programme, Image: p.Avatar, Profile: &p}
 		}
 	}
+
 	return resolved, nil
+}
+
+func deref(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
 }
 
 func (m Module) checkCard(ctx context.Context, senderID uuid.UUID, in sendInput) error {

@@ -21,6 +21,11 @@ func TestCompleteOnboarding(t *testing.T) {
 		}
 		return u
 	}
+	setUsername := func(t *testing.T, u testUser) {
+		t.Helper()
+		username := "onb" + uuid.NewString()[:8]
+		decode[Profile](t, e.api.Patch("/profile/me", u.bearer, map[string]any{"username": username}), http.StatusOK)
+	}
 
 	t.Run("sets onboardedAt once and keeps it on a second call", func(t *testing.T) {
 		u := newcomer(t, "Nowak")
@@ -28,7 +33,12 @@ func TestCompleteOnboarding(t *testing.T) {
 			t.Fatalf("onboardedAt = %v before onboarding, want null", p.OnboardedAt)
 		}
 
-		if rec := e.api.Put("/profile/onboarding", u.bearer); rec.Code != http.StatusNoContent {
+		expectError(t, e.api.Post("/profile/onboarding", u.bearer), http.StatusBadRequest, "username_required")
+		if p := decode[Profile](t, e.api.Get("/profile/me", u.bearer), http.StatusOK); p.OnboardedAt != nil {
+			t.Fatalf("onboardedAt = %v after rejected onboarding, want null", p.OnboardedAt)
+		}
+		setUsername(t, u)
+		if rec := e.api.Post("/profile/onboarding", u.bearer); rec.Code != http.StatusNoContent {
 			t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 		}
 		first := decode[Profile](t, e.api.Get("/profile/me", u.bearer), http.StatusOK).OnboardedAt
@@ -42,6 +52,17 @@ func TestCompleteOnboarding(t *testing.T) {
 		second := decode[Profile](t, e.api.Get("/profile/me", u.bearer), http.StatusOK).OnboardedAt
 		if second == nil || !second.Equal(*first) {
 			t.Errorf("onboardedAt changed from %v to %v", first, second)
+		}
+	})
+
+	t.Run("a student onboarded before usernames existed can call it again without one", func(t *testing.T) {
+		u := e.newUser(t, "umcs", "onboarding-"+uuid.NewString()+"@umcs.pl")
+		if _, err := e.pool.Exec(ctx, "UPDATE users SET onboarded_at = NOW(), username = NULL WHERE id = $1", u.id); err != nil {
+			t.Fatal(err)
+		}
+
+		if rec := e.api.Put("/profile/onboarding", u.bearer); rec.Code != http.StatusNoContent {
+			t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
@@ -59,6 +80,7 @@ func TestCompleteOnboarding(t *testing.T) {
 		if listed() {
 			t.Fatal("listed before onboarding")
 		}
+		setUsername(t, u)
 		if rec := e.api.Put("/profile/onboarding", u.bearer); rec.Code != http.StatusNoContent {
 			t.Fatalf("expected 204, got %d", rec.Code)
 		}
@@ -69,6 +91,7 @@ func TestCompleteOnboarding(t *testing.T) {
 
 	t.Run("the first call queues one newcomer announcement and a repeat queues none", func(t *testing.T) {
 		u := newcomer(t, "Wiśniewska")
+		setUsername(t, u)
 		announcements := func() int {
 			var n int
 			err := e.pool.QueryRow(ctx, "SELECT COUNT(*) FROM jobs WHERE kind = $1 AND payload->>'userId' = $2",
@@ -91,5 +114,6 @@ func TestCompleteOnboarding(t *testing.T) {
 
 	t.Run("needs a session", func(t *testing.T) {
 		expectError(t, e.api.Put("/profile/onboarding"), http.StatusUnauthorized, "unauthorized")
+		expectError(t, e.api.Post("/profile/onboarding"), http.StatusUnauthorized, "unauthorized")
 	})
 }

@@ -15,6 +15,7 @@ type moderatorRow struct {
 	UserID    uuid.UUID
 	FirstName *string
 	LastName  *string
+	Username  *string
 	GrantedAt time.Time
 }
 
@@ -46,7 +47,7 @@ func (r *moderatorRepository) list(ctx context.Context, f moderatorFilter) ([]mo
 	}
 
 	query := `
-		SELECT s.user_id, p.first_name, p.last_name, s.created_at
+		SELECT s.user_id, p.first_name, p.last_name, p.username, s.created_at
 		FROM staff_roles s
 		JOIN public_profiles p ON p.id = s.user_id
 		WHERE ` + strings.Join(where, " AND ") + `
@@ -62,7 +63,7 @@ func (r *moderatorRepository) list(ctx context.Context, f moderatorFilter) ([]mo
 	var moderators []moderatorRow
 	for rows.Next() {
 		var row moderatorRow
-		if err := rows.Scan(&row.UserID, &row.FirstName, &row.LastName, &row.GrantedAt); err != nil {
+		if err := rows.Scan(&row.UserID, &row.FirstName, &row.LastName, &row.Username, &row.GrantedAt); err != nil {
 			return nil, fmt.Errorf("scan moderator: %w", err)
 		}
 		moderators = append(moderators, row)

@@ -25,6 +25,7 @@ func (m Module) studentMap(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]
 			ID:           &id,
 			FirstName:    row.FirstName,
 			LastName:     row.LastName,
+			Username:     row.Username,
 			UniversityID: &university,
 			AvatarURL:    m.media.URLOrNil(ctx, row.Avatar),
 			Roles:        text.NonNil(row.Roles),

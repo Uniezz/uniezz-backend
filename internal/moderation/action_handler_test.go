@@ -58,7 +58,7 @@ func TestListActionsHandler(t *testing.T) {
 	}
 
 	t.Run("every staff action is listed newest first with who did it", func(t *testing.T) {
-		admin, moderator, student, candidate := e.staff(t, auth.RoleAdmin), e.staff(t, auth.RoleModerator), e.user(t), e.user(t)
+		admin, moderator, student, candidate, resetTarget := e.staff(t, auth.RoleAdmin), e.staff(t, auth.RoleModerator), e.user(t), e.user(t), e.user(t)
 		post := uuid.New()
 		var report uuid.UUID
 		if err := e.pool.QueryRow(ctx, `
@@ -72,12 +72,17 @@ func TestListActionsHandler(t *testing.T) {
 		noContent(t, http.MethodDelete, "/moderation/posts/"+post.String()+"?reason=spam", moderator)
 		noContent(t, http.MethodPut, "/moderation/users/"+student.id.String()+"/ban?reason=spam", moderator)
 		noContent(t, http.MethodDelete, "/moderation/users/"+student.id.String()+"/ban", admin)
+		noContent(t, http.MethodDelete, "/moderation/users/"+resetTarget.id.String()+"/username", moderator)
+		if !e.users.reset[resetTarget.id] {
+			t.Error("the username was not reset")
+		}
 		noContent(t, http.MethodPut, "/moderation/moderators/"+candidate.id.String(), admin)
 		noContent(t, http.MethodDelete, "/moderation/moderators/"+candidate.id.String(), admin)
 
 		want := []entry{
 			{admin.id, ActionRevokeModerator, candidate.id},
 			{admin.id, ActionGrantModerator, candidate.id},
+			{moderator.id, ActionResetUsername, resetTarget.id},
 			{admin.id, ActionUnban, student.id},
 			{moderator.id, ActionBan, student.id},
 			{moderator.id, ActionRemovePost, post},
@@ -85,6 +90,30 @@ func TestListActionsHandler(t *testing.T) {
 		}
 		if got := listed(t, admin, admin, moderator); !slices.Equal(got, want) {
 			t.Errorf("listed = %v\nwant %v", got, want)
+		}
+	})
+
+	t.Run("only moderators can reset a username", func(t *testing.T) {
+		target := e.user(t)
+		path := "/moderation/users/" + target.id.String() + "/username"
+		expectError(t, e.api.Delete(path), http.StatusUnauthorized, "unauthorized")
+		expectError(t, e.api.Delete(path, e.user(t).bearer), http.StatusForbidden, "forbidden")
+		expectError(t, e.api.Delete("/moderation/users/"+uuid.NewString()+"/username", e.staff(t, auth.RoleModerator).bearer), http.StatusNotFound, "not_found")
+		if e.users.reset[target.id] {
+			t.Error("a student reset a username")
+		}
+	})
+
+	t.Run("a staff member's username cannot be reset and nothing is logged", func(t *testing.T) {
+		moderator, admin := e.staff(t, auth.RoleModerator), e.staff(t, auth.RoleAdmin)
+
+		expectError(t, e.api.Delete("/moderation/users/"+admin.id.String()+"/username", moderator.bearer), http.StatusConflict, "target_is_staff")
+		var n int
+		if err := e.pool.QueryRow(ctx, "SELECT COUNT(*) FROM moderation_actions WHERE target_id = $1", admin.id).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 0 || e.users.reset[admin.id] {
+			t.Errorf("got %d actions and reset %v, want none", n, e.users.reset[admin.id])
 		}
 	})
 

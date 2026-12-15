@@ -40,7 +40,7 @@ func (m Module) listNotifications(ctx context.Context, q notificationQuery) ([]N
 		n := Notification{
 			ID:        row.ID,
 			Event:     row.Event,
-			Actor:     Actor{ID: row.ActorID, FirstName: row.FirstName, LastName: row.LastName},
+			Actor:     Actor{ID: row.ActorID, FirstName: row.FirstName, LastName: row.LastName, Username: row.Username},
 			Others:    row.Others,
 			PostID:    row.PostID,
 			CommentID: row.CommentID,

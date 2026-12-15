@@ -13,7 +13,7 @@ var (
 	ErrSelfReport    = errors.New("users cannot report themselves or their own content")
 	ErrAlreadyReport = errors.New("already reported")
 	ErrRateLimited   = errors.New("too many reports")
-	ErrTargetIsStaff = errors.New("staff cannot be banned")
+	ErrTargetIsStaff = errors.New("target has a staff role")
 
 	ErrAlreadyVerified      = errors.New("student already verified")
 	ErrVerificationPending  = errors.New("verification request already pending")

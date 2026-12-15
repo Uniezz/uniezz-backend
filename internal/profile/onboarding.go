@@ -7,18 +7,21 @@ import (
 )
 
 func (m Module) completeOnboarding(ctx context.Context, userID uuid.UUID) error {
-	var onboarded bool
-	err := m.tx.WithTx(ctx, func(ctx context.Context) error {
-		var err error
-		onboarded, err = m.profiles.markOnboarded(ctx, userID)
-		if err != nil || !onboarded {
+	return m.tx.WithTx(ctx, func(ctx context.Context) error {
+		marked, err := m.profiles.markOnboarded(ctx, userID)
+		if err != nil {
 			return err
 		}
-		return m.jobs.Enqueue(ctx, AnnounceNewcomerArgs{UserID: userID})
+		if marked {
+			return m.jobs.Enqueue(ctx, AnnounceNewcomerArgs{UserID: userID})
+		}
+		onboarded, err := m.profiles.isOnboarded(ctx, userID)
+		if err != nil {
+			return err
+		}
+		if !onboarded {
+			return ErrUsernameRequired
+		}
+		return nil
 	})
-	if err != nil {
-		return err
-	}
-
-	return nil
 }

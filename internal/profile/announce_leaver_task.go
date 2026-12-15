@@ -9,6 +9,7 @@ import (
 type AnnounceLeaverArgs struct {
 	FirstName    *string `json:"firstName"`
 	LastName     *string `json:"lastName"`
+	Username     *string `json:"username"`
 	UniversityID string  `json:"universityId"`
 }
 
@@ -23,5 +24,5 @@ func (m Module) announceLeaver(ctx context.Context, args AnnounceLeaverArgs) err
 }
 
 func leaverText(args AnnounceLeaverArgs, students int) string {
-	return fmt.Sprintf("🚪 Student left: %s · %s · %d students now", studentName(args.FirstName, args.LastName), strings.ToUpper(args.UniversityID), students)
+	return fmt.Sprintf("🚪 Student left: %s · %s · %d students now", studentName(args.FirstName, args.LastName, args.Username), strings.ToUpper(args.UniversityID), students)
 }
