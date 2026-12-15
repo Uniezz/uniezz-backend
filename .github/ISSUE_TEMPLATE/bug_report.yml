@@ -1,0 +1,21 @@
+name: Bug report
+description: Report a bug in the Uniezz API. The team plans its own work in Linear; this form is for reports from outside the team.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The request you sent and the response you got. Leave out tokens, emails and other personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
