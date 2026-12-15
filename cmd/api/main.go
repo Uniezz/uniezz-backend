@@ -40,7 +40,7 @@ func corsMiddleware(allowedOrigins []string) func(http.Handler) http.Handler {
 	return cors.Handler(cors.Options{
 		AllowedOrigins: allowedOrigins,
 		AllowedMethods: []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete},
-		AllowedHeaders: []string{"Authorization", "Content-Type"},
+		AllowedHeaders: []string{"Authorization", "Content-Type", telemetry.SessionIDHeader, "X-PostHog-Distinct-Id"},
 		ExposedHeaders: []string{telemetry.RequestIDHeader},
 		MaxAge:         300,
 	})
@@ -106,12 +106,11 @@ func main() {
 	}
 
 	tel, err := telemetry.Setup(context.Background(), telemetry.Options{
-		Resource:          telemetry.Resource{Service: cfg.ServiceName, Env: cfg.Env, Version: httpapi.Version},
-		SentryDSN:         cfg.SentryDSN,
-		SentryEnvironment: cfg.SentryEnvironment,
-		SentryRelease:     cfg.SentryRelease,
-		Alerts:            telegram.New(telegram.APIURL, cfg.TelegramBotToken, cfg.TelegramChatID).Thread(cfg.TelegramAlertsThreadID),
-		Stdout:            os.Stdout,
+		Resource:     telemetry.Resource{Service: cfg.ServiceName, Env: cfg.Env, Version: httpapi.Version},
+		PostHogToken: cfg.PostHogToken,
+		PostHogHost:  cfg.PostHogHost,
+		Alerts:       telegram.New(telegram.APIURL, cfg.TelegramBotToken, cfg.TelegramChatID).Thread(cfg.TelegramAlertsThreadID),
+		Stdout:       os.Stdout,
 	})
 	if err != nil {
 		slog.Error("set up telemetry", "error", err)

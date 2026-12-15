@@ -11,13 +11,14 @@ import (
 	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/telegram"
-	"github.com/getsentry/sentry-go"
 	"go.opentelemetry.io/contrib/bridges/otelslog"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp"
+	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/propagation"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	semconv "go.opentelemetry.io/otel/semconv/v1.40.0"
@@ -28,9 +29,8 @@ const instrumentationName = "github.com/Uniezz/uniezz-backend"
 type Options struct {
 	Resource
 
-	SentryDSN         string
-	SentryEnvironment string
-	SentryRelease     string
+	PostHogToken string
+	PostHogHost  string
 
 	Alerts telegram.Thread
 
@@ -68,6 +68,20 @@ func Setup(ctx context.Context, opts Options) (*Telemetry, error) {
 		t.shutdowns = append(t.shutdowns, tp.Shutdown)
 	}
 
+	if exportEnabled("METRICS") {
+		exporter, err := otlpmetrichttp.New(ctx)
+		if err != nil {
+			_ = t.Shutdown(ctx)
+			return nil, fmt.Errorf("create OTLP metric exporter: %w", err)
+		}
+		mp := sdkmetric.NewMeterProvider(
+			sdkmetric.WithReader(sdkmetric.NewPeriodicReader(exporter)),
+			sdkmetric.WithResource(res),
+		)
+		otel.SetMeterProvider(mp)
+		t.shutdowns = append(t.shutdowns, mp.Shutdown)
+	}
+
 	var otelLogs slog.Handler
 	if exportEnabled("LOGS") {
 		exporter, err := otlploghttp.New(ctx)
@@ -83,16 +97,17 @@ func Setup(ctx context.Context, opts Options) (*Telemetry, error) {
 		t.shutdowns = append(t.shutdowns, lp.Shutdown)
 	}
 
-	if opts.SentryDSN != "" {
-		if err := sentry.Init(sentryOptions(opts)); err != nil {
+	if opts.PostHogToken != "" {
+		sink, err := newPostHogClient(opts.PostHogToken, opts.PostHogHost)
+		if err != nil {
 			_ = t.Shutdown(ctx)
-			return nil, fmt.Errorf("initialize sentry: %w", err)
+			return nil, err
 		}
+		r := &exceptionReporter{sink: sink, resource: opts.Resource}
+		exceptions.Store(r)
 		t.shutdowns = append(t.shutdowns, func(ctx context.Context) error {
-			if !sentry.FlushWithContext(ctx) {
-				return errors.New("sentry: flush timed out")
-			}
-			return nil
+			exceptions.CompareAndSwap(r, nil)
+			return sink.CloseWithContext(ctx)
 		})
 	}
 

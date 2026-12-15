@@ -15,7 +15,6 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/config"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/humatest"
-	"github.com/getsentry/sentry-go"
 )
 
 func captureLog(t *testing.T) *bytes.Buffer {
@@ -29,16 +28,8 @@ func captureLog(t *testing.T) *bytes.Buffer {
 	return &buf
 }
 
-func captureSentry(t *testing.T) *sentry.MockTransport {
-	t.Helper()
-
-	transport := &sentry.MockTransport{}
-	if err := sentry.Init(sentry.ClientOptions{Dsn: "https://public@o1.ingest.sentry.io/1", Transport: transport}); err != nil {
-		t.Fatalf("init sentry: %v", err)
-	}
-	t.Cleanup(func() { sentry.CurrentHub().BindClient(nil) })
-
-	return transport
+func reports(logs *bytes.Buffer) int {
+	return strings.Count(logs.String(), `"msg":"server error"`)
 }
 
 func expectErrorBody(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int, wantCode string) {
@@ -193,7 +184,6 @@ func TestHandlerError(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			logs := captureLog(t)
-			events := captureSentry(t)
 			api := newTestAPI(t, Error(tc.status, tc.code, errors.New("pq: connection to 10.0.0.5 refused")))
 
 			rec := api.Post("/echo?kind=a", map[string]any{"name": "jan"})
@@ -215,8 +205,8 @@ func TestHandlerError(t *testing.T) {
 			if tc.wantLog {
 				wantEvents = 1
 			}
-			if got := len(events.Events()); got != wantEvents {
-				t.Errorf("expected %d Sentry events, got %d", wantEvents, got)
+			if got := reports(logs); got != wantEvents {
+				t.Errorf("expected %d reported errors, got %d", wantEvents, got)
 			}
 		})
 	}
@@ -224,7 +214,6 @@ func TestHandlerError(t *testing.T) {
 
 func TestUnexpectedHandlerError(t *testing.T) {
 	logs := captureLog(t)
-	events := captureSentry(t)
 	api := newTestAPI(t, errors.New("pq: connection to 10.0.0.5 refused"))
 
 	rec := api.Post("/echo?kind=a", map[string]any{"name": "jan"})
@@ -233,8 +222,8 @@ func TestUnexpectedHandlerError(t *testing.T) {
 	if !strings.Contains(logs.String(), "10.0.0.5") {
 		t.Errorf("expected the error detail to be logged, got %q", logs.String())
 	}
-	if got := len(events.Events()); got != 1 {
-		t.Errorf("expected one Sentry event, got %d", got)
+	if got := reports(logs); got != 1 {
+		t.Errorf("expected one reported error, got %d", got)
 	}
 }
 
@@ -248,8 +237,7 @@ func TestCanceledRequestIsNotReported(t *testing.T) {
 		{"a canceled query on a live request is still reported", false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			captureLog(t)
-			events := captureSentry(t)
+			logs := captureLog(t)
 			api := newTestAPI(t, fmt.Errorf("query active session: %w", context.Canceled))
 			ctx, cancel := context.WithCancel(context.Background())
 			if tc.hangUp {
@@ -261,8 +249,8 @@ func TestCanceledRequestIsNotReported(t *testing.T) {
 			rec := api.DoCtx(ctx, http.MethodPost, "/echo?kind=a", map[string]any{"name": "jan"})
 
 			expectErrorBody(t, rec, http.StatusInternalServerError, "internal_error")
-			if got := len(events.Events()) == 1; got != tc.wantReport {
-				t.Errorf("reported = %v, want %v (%d events)", got, tc.wantReport, len(events.Events()))
+			if got := reports(logs) == 1; got != tc.wantReport {
+				t.Errorf("reported = %v, want %v (%d reports)", got, tc.wantReport, reports(logs))
 			}
 		})
 	}

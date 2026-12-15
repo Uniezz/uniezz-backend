@@ -5,25 +5,37 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/getsentry/sentry-go"
-	"github.com/getsentry/sentry-go/attribute"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 )
 
 func RecordCount(ctx context.Context, name string, value int64, attrs ...slog.Attr) {
-	sentry.NewMeter(ctx).Count(name, value, sentry.WithAttributes(metricAttributes(attrs)...))
+	counter, err := otel.Meter(instrumentationName).Int64Counter(name)
+	if err != nil {
+		return
+	}
+	counter.Add(ctx, value, metric.WithAttributes(metricAttributes(attrs)...))
 }
 
 func RecordGauge(ctx context.Context, name string, value float64, attrs ...slog.Attr) {
-	sentry.NewMeter(ctx).Gauge(name, value, sentry.WithAttributes(metricAttributes(attrs)...))
+	gauge, err := otel.Meter(instrumentationName).Float64Gauge(name)
+	if err != nil {
+		return
+	}
+	gauge.Record(ctx, value, metric.WithAttributes(metricAttributes(attrs)...))
 }
 
 func RecordDuration(ctx context.Context, name string, d time.Duration, attrs ...slog.Attr) {
-	sentry.NewMeter(ctx).Distribution(name, float64(d.Milliseconds()),
-		sentry.WithUnit(sentry.UnitMillisecond), sentry.WithAttributes(metricAttributes(attrs)...))
+	histogram, err := otel.Meter(instrumentationName).Float64Histogram(name, metric.WithUnit("ms"))
+	if err != nil {
+		return
+	}
+	histogram.Record(ctx, float64(d.Milliseconds()), metric.WithAttributes(metricAttributes(attrs)...))
 }
 
-func metricAttributes(attrs []slog.Attr) []attribute.Builder {
-	out := make([]attribute.Builder, 0, len(attrs))
+func metricAttributes(attrs []slog.Attr) []attribute.KeyValue {
+	out := make([]attribute.KeyValue, 0, len(attrs))
 	for _, a := range attrs {
 		v := a.Value.Resolve()
 		switch v.Kind() {
