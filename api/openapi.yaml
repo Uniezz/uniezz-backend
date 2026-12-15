@@ -13437,7 +13437,7 @@ paths:
         - housing
   /housing/dorms/{id}/reviews:
     get:
-      description: Newest first. Reviews of blocked students are left out. Open to guests without a session.
+      description: Newest first, without reviews of blocked students. Open to guests without a session, who read pl. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.
       operationId: listDormReviews
       parameters:
         - in: path

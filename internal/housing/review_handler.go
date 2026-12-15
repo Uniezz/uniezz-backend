@@ -77,7 +77,7 @@ var listDormReviewsOperation = auth.Optional(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/housing/dorms/{id}/reviews",
 	Summary:     "List the student reviews of a dorm",
-	Description: "Newest first. Reviews of blocked students are left out. Open to guests without a session.",
+	Description: "Newest first, without reviews of blocked students. Open to guests without a session, who read pl. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.",
 	Tags:        []string{"housing"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
 })

@@ -9,6 +9,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -31,6 +32,7 @@ type reviewRow struct {
 
 type reviewFilter struct {
 	ViewerID *uuid.UUID
+	Language translate.Language
 	DormID   uuid.UUID
 	After    *pageCursor
 	Limit    int
@@ -61,6 +63,8 @@ func newReviewRepository(db database.DB) *reviewRepository {
 }
 
 const reviewColumns = `r.id, r.dorm_id, r.author_id, r.rating, r.content, r.created_at, r.updated_at`
+
+const translatedReviewColumns = `r.id, r.dorm_id, r.author_id, r.rating, COALESCE(tr.content, r.content), r.created_at, r.updated_at`
 
 func scanReview(row pgx.Row) (*reviewRow, error) {
 	var r reviewRow
@@ -116,8 +120,10 @@ func (r *reviewRepository) list(ctx context.Context, f reviewFilter) ([]reviewRo
 	var args database.Args
 	arg := args.Add
 
-	query := `SELECT ` + reviewColumns + ` FROM dorm_reviews r
-		WHERE r.dorm_id = ` + arg(f.DormID) + ` AND ` + auth.NotHidden(arg(f.ViewerID), "r.author_id")
+	viewer := arg(f.ViewerID)
+	query := `SELECT ` + translatedReviewColumns + ` FROM dorm_reviews r
+		LEFT JOIN dorm_review_translations tr ON tr.review_id = r.id AND tr.language = ` + arg(f.Language) + ` AND r.author_id IS DISTINCT FROM ` + viewer + `
+		WHERE r.dorm_id = ` + arg(f.DormID) + ` AND ` + auth.NotHidden(viewer, "r.author_id")
 	if f.After != nil {
 		query += " AND (r.created_at, r.id) < (" + arg(f.After.CreatedAt) + ", " + arg(f.After.ID) + ")"
 	}
