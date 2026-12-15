@@ -10862,7 +10862,7 @@ paths:
         - connections
   /connections/discover:
     get:
-      description: "A deck of up to limit cards, best match first, with no cursor: liked, hidden, blocked and connected students and those passed in the last 30 days are left out, so the next call shows the next cards. Both students must be open to the mode, and dating shows only adults. A card never contains the user id, name, photos, faculty, programme or year; issuing its candidateId is the only write. likesRemaining and likesResetAt let a client stop a like the limit would refuse."
+      description: "A deck of up to limit cards, best match first, with no cursor: liked, hidden, blocked and connected students and those passed in the last 30 days are left out, so the next call shows the next cards. Both students must be open to the mode, and dating shows only adults. A card never contains the user id, name, photos, faculty, programme or year; issuing its candidateId is the only write. likesRemaining and likesResetAt let a client stop a like the limit would refuse. The bio comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written."
       operationId: discoverConnections
       parameters:
         - explode: false
@@ -16400,7 +16400,7 @@ paths:
         - profile
   /profiles/{id}:
     get:
-      description: Fields the student hides through privacy settings are null. Gender is always included (null until set) and has no privacy toggle.
+      description: Fields the student hides through privacy settings are null. Gender is always included (null until set) and has no privacy toggle. The bio comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; students always get their own original.
       operationId: getProfile
       parameters:
         - in: path

@@ -193,8 +193,19 @@ func (m Module) updateProfile(ctx context.Context, userID uuid.UUID, change prof
 				return err
 			}
 		}
+		bioChanged := false
+		if fields.SetBio {
+			if bioChanged, err = m.translations.resetBio(ctx, userID, fields.Bio); err != nil {
+				return err
+			}
+		}
 		if err := m.profiles.update(ctx, userID, fields); err != nil {
 			return err
+		}
+		if bioChanged && fields.Bio != nil {
+			if err := m.jobs.Enqueue(ctx, TranslateBioArgs{UserID: userID}); err != nil {
+				return err
+			}
 		}
 		if change.BirthDatePresent || change.OpenTo != nil || change.Intent != nil {
 			connectionEarned, err := m.connections.UpdateConnectionPreferences(ctx, userID, ConnectionPreferencesChange{

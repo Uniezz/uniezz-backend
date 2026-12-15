@@ -14,6 +14,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/Uniezz/uniezz-backend/internal/telegram"
+	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -31,7 +32,13 @@ var (
 	_ rewardService = rewards.Module{}
 	_ announcer     = telegram.Thread{}
 	_ notifier      = push.Module{}
+	_ translator    = translate.Client{}
 )
+
+type translator interface {
+	Enabled() bool
+	Translate(ctx context.Context, texts []string, source string, target translate.Language) ([]string, string, error)
+}
 
 type mediaService interface {
 	Claim(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) error
@@ -76,34 +83,38 @@ type connectionService interface {
 }
 
 type Module struct {
-	tx          database.Transactor
-	profiles    *profileRepository
-	follows     *followRepository
-	connections connectionService
-	programmes  *programmeRepository
-	media       mediaService
-	forgetters  []UserForgetter
-	rewards     rewardService
-	newcomers   announcer
-	push        notifier
-	jobs        *jobs.Runner
-	now         func() time.Time
+	tx           database.Transactor
+	profiles     *profileRepository
+	follows      *followRepository
+	connections  connectionService
+	programmes   *programmeRepository
+	translations *translationRepository
+	media        mediaService
+	forgetters   []UserForgetter
+	rewards      rewardService
+	newcomers    announcer
+	push         notifier
+	translator   translator
+	jobs         *jobs.Runner
+	now          func() time.Time
 }
 
-func New(pool *pgxpool.Pool, mediaModule mediaService, forgetters []UserForgetter, rewardsModule rewardService, newcomers announcer, pushModule notifier, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, mediaModule mediaService, forgetters []UserForgetter, rewardsModule rewardService, newcomers announcer, pushModule notifier, translator translator, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
-		tx:         db,
-		profiles:   newProfileRepository(db),
-		follows:    newFollowRepository(db),
-		programmes: newProgrammeRepository(db),
-		media:      mediaModule,
-		forgetters: forgetters,
-		rewards:    rewardsModule,
-		newcomers:  newcomers,
-		push:       pushModule,
-		jobs:       runner,
-		now:        time.Now,
+		tx:           db,
+		profiles:     newProfileRepository(db),
+		follows:      newFollowRepository(db),
+		programmes:   newProgrammeRepository(db),
+		translations: newTranslationRepository(db),
+		media:        mediaModule,
+		forgetters:   forgetters,
+		rewards:      rewardsModule,
+		newcomers:    newcomers,
+		push:         pushModule,
+		translator:   translator,
+		jobs:         runner,
+		now:          time.Now,
 	}
 
 	if err := jobs.Register(runner, m.importAvatar, jobs.Options{Timeout: 30 * time.Second, MaxAttempts: 5}); err != nil {
@@ -125,6 +136,15 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, forgetters []UserForgette
 		return Module{}, fmt.Errorf("profile: %w", err)
 	}
 	if err := jobs.Schedule(runner, "profile-resume-deletions", ResumeDeletionsArgs{}, resumeDeletionsEvery); err != nil {
+		return Module{}, fmt.Errorf("profile: %w", err)
+	}
+	if err := jobs.Register(runner, m.translateBio, jobs.Options{Timeout: translateTimeout, MaxAttempts: translateMaxAttempts}); err != nil {
+		return Module{}, fmt.Errorf("profile: %w", err)
+	}
+	if err := jobs.Register(runner, m.translatePending, jobs.Options{Timeout: time.Minute, MaxAttempts: 3}); err != nil {
+		return Module{}, fmt.Errorf("profile: %w", err)
+	}
+	if err := jobs.Schedule(runner, "profile-translate-pending", TranslatePendingArgs{}, translatePendingEvery); err != nil {
 		return Module{}, fmt.Errorf("profile: %w", err)
 	}
 	return m, nil

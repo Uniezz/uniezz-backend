@@ -118,7 +118,7 @@ var getProfileOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/profiles/{id}",
 	Summary:     "Get a student's public profile",
-	Description: "Fields the student hides through privacy settings are null. Gender is always included (null until set) and has no privacy toggle.",
+	Description: "Fields the student hides through privacy settings are null. Gender is always included (null until set) and has no privacy toggle. The bio comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; students always get their own original.",
 	Tags:        []string{"profile"},
 	Errors:      []int{http.StatusNotFound},
 })

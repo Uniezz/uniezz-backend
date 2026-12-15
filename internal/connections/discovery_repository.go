@@ -32,6 +32,7 @@ type snapshotRow struct {
 
 type discoveryFilter struct {
 	ViewerID        uuid.UUID
+	Language        string
 	Mode            Mode
 	Universities    []string
 	Faculty         string
@@ -96,13 +97,14 @@ func (r *discoveryRepository) find(ctx context.Context, f discoveryFilter) ([]ca
 	}
 
 	query := `
-		SELECT t.user_id, t.intent, p.bio, p.interests,
+		SELECT t.user_id, t.intent, COALESCE(tr.bio, p.bio), p.interests,
 			ARRAY(SELECT i FROM unnest(p.interests) i WHERE i = ANY(vp.interests)),
 			p.university_id, p.level, EXTRACT(YEAR FROM age(CURRENT_DATE, t.birth_date))::int
 		FROM connection_profiles v
 		JOIN discovery_profiles vp ON vp.id = v.user_id
 		JOIN connection_profiles t ON t.user_id <> v.user_id
 		JOIN discovery_profiles p ON p.id = t.user_id
+		LEFT JOIN bio_translations tr ON tr.user_id = t.user_id AND tr.language = ` + arg(f.Language) + `
 		WHERE ` + strings.Join(where, " AND ") + `
 		ORDER BY CASE WHEN p.programme = vp.programme THEN 2 ELSE 0 END
 				+ CASE WHEN p.faculty = vp.faculty THEN 1 ELSE 0 END
@@ -129,6 +131,18 @@ func (r *discoveryRepository) find(ctx context.Context, f discoveryFilter) ([]ca
 		return nil, fmt.Errorf("find candidates: %w", err)
 	}
 	return cards, nil
+}
+
+func (r *discoveryRepository) userLanguage(ctx context.Context, userID uuid.UUID) (string, error) {
+	var lang string
+	err := r.db.Conn(ctx).QueryRow(ctx, `SELECT language FROM user_languages WHERE id = $1`, userID).Scan(&lang)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("get user language: %w", err)
+	}
+	return lang, nil
 }
 
 func (r *discoveryRepository) candidates(ctx context.Context, viewerID uuid.UUID, userIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
