@@ -48,6 +48,8 @@ type Config struct {
 
 	ApifyToken string
 
+	GoogleTranslateAPIKey string
+
 	GoogleClientIDs []string
 	AppleClientID   string
 	AppleTeamID     string
@@ -84,37 +86,38 @@ func Load() (*Config, error) {
 	}
 
 	cfg := &Config{
-		Port:               getEnv("PORT", "8080"),
-		Env:                getEnv("ENV", "development"),
-		DatabaseURL:        os.Getenv("DATABASE_URL"),
-		BackendPublicURL:   getEnv("BACKEND_PUBLIC_URL", "http://localhost:8080"),
-		AppWebURL:          getEnv("APP_WEB_URL", "http://localhost:3000"),
-		AppMobileScheme:    getEnv("APP_MOBILE_SCHEME", "uniezz://auth/callback"),
-		ResendAPIKey:       os.Getenv("RESEND_API_KEY"),
-		ExpoAccessToken:    os.Getenv("EXPO_ACCESS_TOKEN"),
-		MailFrom:           getEnv("MAIL_FROM", "Uniezz <no-reply@mail.uniezz.pl>"),
-		OTPEmailTemplateID: os.Getenv("OTP_EMAIL_TEMPLATE_ID"),
-		OTPHashKey:         os.Getenv("OTP_HASH_KEY"),
-		ServiceName:        getEnv("OTEL_SERVICE_NAME", DefaultServiceName),
-		PostHogToken:       os.Getenv("POSTHOG_PROJECT_TOKEN"),
-		PostHogHost:        getEnv("POSTHOG_HOST", "https://eu.i.posthog.com"),
-		TelegramBotToken:   os.Getenv("TELEGRAM_BOT_TOKEN"),
-		TelegramChatID:     os.Getenv("TELEGRAM_CHAT_ID"),
-		ApifyToken:         os.Getenv("APIFY_TOKEN"),
-		AppleClientID:      os.Getenv("APPLE_CLIENT_ID"),
-		AppleTeamID:        os.Getenv("APPLE_TEAM_ID"),
-		AppleKeyID:         os.Getenv("APPLE_KEY_ID"),
-		ApplePrivateKey:    os.Getenv("APPLE_PRIVATE_KEY"),
-		S3Region:           getEnv("S3_REGION", "us-east-1"),
-		S3Bucket:           getEnv("S3_BUCKET", "uniezz-media"),
-		S3AccessKeyID:      os.Getenv("S3_ACCESS_KEY_ID"),
-		S3SecretAccessKey:  os.Getenv("S3_SECRET_ACCESS_KEY"),
-		S3Endpoint:         os.Getenv("S3_ENDPOINT"),
-		S3PublicEndpoint:   os.Getenv("S3_PUBLIC_ENDPOINT"),
-		S3ForcePathStyle:   s3ForcePathStyle,
-		MediaPublicURL:     os.Getenv("MEDIA_PUBLIC_URL"),
-		JobWorkers:         jobWorkers,
-		JobPollInterval:    jobPollInterval,
+		Port:                  getEnv("PORT", "8080"),
+		Env:                   getEnv("ENV", "development"),
+		DatabaseURL:           os.Getenv("DATABASE_URL"),
+		BackendPublicURL:      getEnv("BACKEND_PUBLIC_URL", "http://localhost:8080"),
+		AppWebURL:             getEnv("APP_WEB_URL", "http://localhost:3000"),
+		AppMobileScheme:       getEnv("APP_MOBILE_SCHEME", "uniezz://auth/callback"),
+		ResendAPIKey:          os.Getenv("RESEND_API_KEY"),
+		ExpoAccessToken:       os.Getenv("EXPO_ACCESS_TOKEN"),
+		MailFrom:              getEnv("MAIL_FROM", "Uniezz <no-reply@mail.uniezz.pl>"),
+		OTPEmailTemplateID:    os.Getenv("OTP_EMAIL_TEMPLATE_ID"),
+		OTPHashKey:            os.Getenv("OTP_HASH_KEY"),
+		ServiceName:           getEnv("OTEL_SERVICE_NAME", DefaultServiceName),
+		PostHogToken:          os.Getenv("POSTHOG_PROJECT_TOKEN"),
+		PostHogHost:           getEnv("POSTHOG_HOST", "https://eu.i.posthog.com"),
+		TelegramBotToken:      os.Getenv("TELEGRAM_BOT_TOKEN"),
+		TelegramChatID:        os.Getenv("TELEGRAM_CHAT_ID"),
+		ApifyToken:            os.Getenv("APIFY_TOKEN"),
+		GoogleTranslateAPIKey: os.Getenv("GOOGLE_TRANSLATE_API_KEY"),
+		AppleClientID:         os.Getenv("APPLE_CLIENT_ID"),
+		AppleTeamID:           os.Getenv("APPLE_TEAM_ID"),
+		AppleKeyID:            os.Getenv("APPLE_KEY_ID"),
+		ApplePrivateKey:       os.Getenv("APPLE_PRIVATE_KEY"),
+		S3Region:              getEnv("S3_REGION", "us-east-1"),
+		S3Bucket:              getEnv("S3_BUCKET", "uniezz-media"),
+		S3AccessKeyID:         os.Getenv("S3_ACCESS_KEY_ID"),
+		S3SecretAccessKey:     os.Getenv("S3_SECRET_ACCESS_KEY"),
+		S3Endpoint:            os.Getenv("S3_ENDPOINT"),
+		S3PublicEndpoint:      os.Getenv("S3_PUBLIC_ENDPOINT"),
+		S3ForcePathStyle:      s3ForcePathStyle,
+		MediaPublicURL:        os.Getenv("MEDIA_PUBLIC_URL"),
+		JobWorkers:            jobWorkers,
+		JobPollInterval:       jobPollInterval,
 		UsosConfigs: map[string]UsosCredentials{
 			"umcs": {
 				BaseURL:        "https://apps.umcs.pl",
