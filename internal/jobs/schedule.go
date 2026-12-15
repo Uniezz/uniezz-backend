@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/telemetry"
@@ -23,9 +22,8 @@ type schedule struct {
 	every   time.Duration
 }
 
-// Schedule runs the task every interval. The name is unique per schedule: it
-// keys one job per slot and names the Sentry Crons monitor, so it is a slug of
-// at most 50 characters.
+// Schedule runs the task every interval. The name is unique per schedule and
+// keys one job per slot, so it is a slug of at most 50 characters.
 func Schedule(r *Runner, name string, args Args, every time.Duration) error {
 	kind := args.Kind()
 	if !scheduleNamePattern.MatchString(name) {
@@ -56,17 +54,6 @@ func (r *Runner) scheduleNamed(name string) (schedule, bool) {
 		}
 	}
 	return schedule{}, false
-}
-
-func (r *Runner) scheduleOf(uniqueKey *string) (schedule, bool) {
-	if uniqueKey == nil {
-		return schedule{}, false
-	}
-	name, _, ok := strings.Cut(*uniqueKey, slotSeparator)
-	if !ok {
-		return schedule{}, false
-	}
-	return r.scheduleNamed(name)
 }
 
 func (r *Runner) runSchedules(ctx context.Context) {

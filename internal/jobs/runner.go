@@ -180,21 +180,8 @@ func (r *Runner) runNext(ctx context.Context) (bool, error) {
 		return true, r.fail(job, errors.New("attempts exhausted after an interrupted run"), attrs)
 	}
 
-	var checkIn *telemetry.CheckIn
-	if s, ok := r.scheduleOf(job.uniqueKey); ok {
-		c := telemetry.StartCheckIn(ctx, s.name, telemetry.MonitorSchedule{
-			Every:       s.every,
-			MaxRuntime:  reg.opts.Timeout,
-			MaxAttempts: reg.opts.MaxAttempts,
-		})
-		checkIn = &c
-	}
-
 	started := time.Now()
 	err = runHandler(ctx, reg, job.payload)
-	if checkIn != nil {
-		checkIn.Finish(err)
-	}
 
 	status := jobSucceeded
 	switch {
