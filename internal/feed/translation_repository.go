@@ -24,6 +24,18 @@ func newTranslationRepository(db database.DB) *translationRepository {
 	return &translationRepository{db: db}
 }
 
+func (r *translationRepository) userLanguage(ctx context.Context, userID uuid.UUID) (string, error) {
+	var lang string
+	err := r.db.Conn(ctx).QueryRow(ctx, `SELECT language FROM user_languages WHERE id = $1`, userID).Scan(&lang)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("get user language: %w", err)
+	}
+	return lang, nil
+}
+
 func (r *translationRepository) postSource(ctx context.Context, postID uuid.UUID) (postText, error) {
 	var t postText
 	err := r.db.Conn(ctx).QueryRow(ctx, `SELECT title, content FROM feed_posts WHERE id = $1`, postID).Scan(&t.Title, &t.Content)

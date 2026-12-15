@@ -198,7 +198,11 @@ func mediaError(err error) error {
 }
 
 func (m Module) post(ctx context.Context, viewerID, postID uuid.UUID) (*Post, error) {
-	row, err := m.posts.get(ctx, viewerID, postID)
+	lang, err := m.readingLanguage(ctx, viewerID)
+	if err != nil {
+		return nil, err
+	}
+	row, err := m.posts.get(ctx, viewerID, lang, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -257,6 +261,9 @@ func (m Module) listPosts(ctx context.Context, q postQuery) ([]Post, *string, *s
 		filter.Before = &before
 	}
 
+	if filter.Language, err = m.readingLanguage(ctx, q.ViewerID); err != nil {
+		return nil, nil, nil, err
+	}
 	rows, err := m.posts.list(ctx, filter)
 	if err != nil {
 		return nil, nil, nil, err
@@ -322,7 +329,11 @@ func (m Module) listByActivity(ctx context.Context, table string, viewerID uuid.
 			return nil, nil, err
 		}
 	}
-	rows, err := m.posts.listByActivity(ctx, table, viewerID, after, limit+1)
+	lang, err := m.readingLanguage(ctx, viewerID)
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err := m.posts.listByActivity(ctx, table, viewerID, lang, after, limit+1)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -526,7 +537,11 @@ func (m Module) removePost(ctx context.Context, postID uuid.UUID, authorID *uuid
 }
 
 func (m Module) featuredPosts(ctx context.Context, viewerID uuid.UUID) ([]FeaturedPost, error) {
-	rows, err := m.posts.featured(ctx, viewerID, 5)
+	lang, err := m.readingLanguage(ctx, viewerID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := m.posts.featured(ctx, viewerID, lang, 5)
 	if err != nil {
 		return nil, err
 	}

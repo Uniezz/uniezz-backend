@@ -142,7 +142,11 @@ func (m Module) replayComment(ctx context.Context, userID uuid.UUID, key string,
 }
 
 func (m Module) comment(ctx context.Context, viewerID, commentID uuid.UUID) (*Comment, error) {
-	row, err := m.comments.get(ctx, viewerID, commentID)
+	lang, err := m.readingLanguage(ctx, viewerID)
+	if err != nil {
+		return nil, err
+	}
+	row, err := m.comments.get(ctx, viewerID, lang, commentID)
 	if err != nil {
 		return nil, err
 	}
@@ -154,8 +158,12 @@ func (m Module) listComments(ctx context.Context, viewerID, postID uuid.UUID, cu
 	if err := m.posts.visible(ctx, viewerID, postID); err != nil {
 		return nil, nil, err
 	}
+	lang, err := m.readingLanguage(ctx, viewerID)
+	if err != nil {
+		return nil, nil, err
+	}
 	return m.commentPage(ctx, cursor, limit, func(after *pageCursor) ([]commentRow, error) {
-		return m.comments.listRoots(ctx, viewerID, postID, after, limit+1)
+		return m.comments.listRoots(ctx, viewerID, lang, postID, after, limit+1)
 	})
 }
 
@@ -166,8 +174,12 @@ func (m Module) listReplies(ctx context.Context, viewerID, rootID uuid.UUID, cur
 	if err := m.comments.visible(ctx, viewerID, rootID); err != nil {
 		return nil, nil, err
 	}
+	lang, err := m.readingLanguage(ctx, viewerID)
+	if err != nil {
+		return nil, nil, err
+	}
 	return m.commentPage(ctx, cursor, limit, func(after *pageCursor) ([]commentRow, error) {
-		return m.comments.listReplies(ctx, viewerID, rootID, after, limit+1)
+		return m.comments.listReplies(ctx, viewerID, lang, rootID, after, limit+1)
 	})
 }
 
