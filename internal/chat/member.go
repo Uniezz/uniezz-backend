@@ -294,11 +294,36 @@ func (m Module) leaveGroup(ctx context.Context, userID, conversationID uuid.UUID
 		return nil, nil, err
 	}
 
+	removed := notification{Event: eventConversationRemoved, Recipients: []uuid.UUID{userID}, ConversationID: conversationID}
+	scope, err := m.autoGroups.scope(ctx, conversationID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if scope != nil {
+		if err := m.members.delete(ctx, conversationID, userID); err != nil {
+			return nil, nil, err
+		}
+		if err := m.autoGroups.recordExit(ctx, conversationID, userID); err != nil {
+			return nil, nil, err
+		}
+		if *scope != scopeProgramme {
+			return nil, []notification{removed}, nil
+		}
+		left, err := m.writeSystemMessage(ctx, conversationID, userID, systemMemberLeft, map[string]any{"userId": userID.String()}, nil)
+		if err != nil {
+			return nil, nil, err
+		}
+		notes, err := m.membershipNotifications(ctx, conversationID, userID, left)
+		if err != nil {
+			return nil, nil, err
+		}
+		return nil, append(notes, removed), nil
+	}
+
 	count, err := m.members.count(ctx, conversationID)
 	if err != nil {
 		return nil, nil, err
 	}
-	removed := notification{Event: eventConversationRemoved, Recipients: []uuid.UUID{userID}, ConversationID: conversationID}
 	if count == 1 {
 		return m.deleteConversation(ctx, conversationID, removed)
 	}

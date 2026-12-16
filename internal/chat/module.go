@@ -47,6 +47,8 @@ const (
 	liveFinishTime     = time.Minute
 	liveFinishEvery    = 5 * time.Minute
 	liveFinishTrials   = 3
+	autoJoinTime       = time.Minute
+	autoJoinAttempts   = 5
 )
 
 var _ mediaService = media.Module{}
@@ -109,6 +111,7 @@ type Module struct {
 	lives         *liveLocationRepository
 	presence      *presenceRepository
 	reactions     *reactionRepository
+	autoGroups    *autoGroupRepository
 	media         mediaService
 	posts         postCards
 	study         studyCards
@@ -145,6 +148,7 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule postCards, stu
 		lives:         newLiveLocationRepository(db),
 		presence:      newPresenceRepository(db),
 		reactions:     newReactionRepository(db),
+		autoGroups:    newAutoGroupRepository(db),
 		media:         mediaModule,
 		posts:         feedModule,
 		study:         studyModule,
@@ -177,6 +181,9 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule postCards, stu
 		return Module{}, fmt.Errorf("chat: %w", err)
 	}
 	if err := jobs.Schedule(runner, "chat-finish-live-locations", FinishLiveLocationsArgs{}, liveFinishEvery); err != nil {
+		return Module{}, fmt.Errorf("chat: %w", err)
+	}
+	if err := jobs.Register(runner, m.joinAutoGroups, jobs.Options{Timeout: autoJoinTime, MaxAttempts: autoJoinAttempts}); err != nil {
 		return Module{}, fmt.Errorf("chat: %w", err)
 	}
 	return m, nil

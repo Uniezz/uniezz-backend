@@ -268,7 +268,37 @@ type testEnv struct {
 	newcomers *fakeAnnouncer
 	push      *fakePush
 	words     *fakeTranslator
+	groups    *fakeGroups
 	module    Module
+}
+
+type groupJoin struct {
+	UserID      uuid.UUID
+	ProgrammeID *uuid.UUID
+}
+
+type fakeGroups struct {
+	mu    sync.Mutex
+	joins []groupJoin
+}
+
+func (f *fakeGroups) JoinAutoGroups(_ context.Context, userID uuid.UUID, programmeID *uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.joins = append(f.joins, groupJoin{UserID: userID, ProgrammeID: programmeID})
+	return nil
+}
+
+func (f *fakeGroups) of(userID uuid.UUID) []groupJoin {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []groupJoin
+	for _, j := range f.joins {
+		if j.UserID == userID {
+			out = append(out, j)
+		}
+	}
+	return out
 }
 
 type translateCall struct {
@@ -351,7 +381,8 @@ func newTestEnv(t *testing.T) *testEnv {
 	newcomers := &fakeAnnouncer{}
 	pushes := &fakePush{}
 	words := &fakeTranslator{}
-	m, err := New(pool, fm, []UserForgetter{feed, study, chat}, rewardsModule, newcomers, pushes, words, runner)
+	groups := &fakeGroups{}
+	m, err := New(pool, fm, []UserForgetter{feed, study, chat}, rewardsModule, newcomers, groups, pushes, words, runner)
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
@@ -376,7 +407,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	api.UseMiddleware(authModule.Guard(api))
 	m.Register(api)
 
-	return &testEnv{pool: pool, api: api, media: fm, feed: feed, study: study, chat: chat, newcomers: newcomers, push: pushes, words: words, module: m}
+	return &testEnv{pool: pool, api: api, media: fm, feed: feed, study: study, chat: chat, newcomers: newcomers, push: pushes, words: words, groups: groups, module: m}
 }
 
 type testUser struct {

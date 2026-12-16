@@ -228,6 +228,18 @@ func (r *programmeRepository) insertInitial(ctx context.Context, userID uuid.UUI
 	return nil
 }
 
+func (r *programmeRepository) catalogueID(ctx context.Context, userID, id uuid.UUID) (*uuid.UUID, error) {
+	var programmeID *uuid.UUID
+	err := r.db.Conn(ctx).QueryRow(ctx, `SELECT programme_id FROM student_programmes WHERE id = $1 AND user_id = $2`, id, userID).Scan(&programmeID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get catalogue programme: %w", err)
+	}
+	return programmeID, nil
+}
+
 func (r *programmeRepository) clearPrimary(ctx context.Context, userID, except uuid.UUID) error {
 	_, err := r.db.Conn(ctx).Exec(ctx, `UPDATE student_programmes SET is_primary = FALSE WHERE user_id = $1 AND is_primary AND id <> $2`, userID, except)
 	if err != nil {

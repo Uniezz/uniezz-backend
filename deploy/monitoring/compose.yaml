@@ -2,7 +2,9 @@
 # served by the Traefik in deploy/edge behind basic auth.
 #
 # Reads .env next to this file: MONITOR_HOST and NETDATA_BASIC_AUTH
-# (an htpasswd line, single-quoted so Compose leaves its $ alone).
+# (an htpasswd line, single-quoted so Compose leaves its $ alone), and
+# NETDATA_TELEGRAM_BOT_TOKEN and NETDATA_TELEGRAM_RECIPIENT (chatID:topicID)
+# for alerts; without them alerts reach no one.
 #
 # Netdata runs in the host network to see the server's own interfaces, and
 # listens on the docker0 address only, which Traefik reaches as
@@ -53,8 +55,12 @@ services:
     environment:
       DOCKER_HOST: tcp://127.0.0.1:2376
       DO_NOT_TRACK: "1"
+      NETDATA_TELEGRAM_BOT_TOKEN: ${NETDATA_TELEGRAM_BOT_TOKEN:-}
+      NETDATA_TELEGRAM_RECIPIENT: ${NETDATA_TELEGRAM_RECIPIENT:-}
     volumes:
       - ./netdata.conf:/etc/netdata/netdata.conf:ro
+      - ./health_alarm_notify.conf:/etc/netdata/health_alarm_notify.conf:ro
+      - ./health.d/uniezz.conf:/etc/netdata/health.d/uniezz.conf:ro
       - netdata-config:/etc/netdata
       - netdata-lib:/var/lib/netdata
       - netdata-cache:/var/cache/netdata

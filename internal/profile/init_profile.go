@@ -33,6 +33,11 @@ func (m Module) InitProfile(ctx context.Context, userID uuid.UUID, initial auth.
 	if err := m.programmes.insertInitial(ctx, userID, initial.Programmes); err != nil {
 		return err
 	}
+	if onboarded {
+		if err := m.groups.JoinAutoGroups(ctx, userID, nil); err != nil {
+			return err
+		}
+	}
 	if initial.PhotoURL == "" {
 		return nil
 	}

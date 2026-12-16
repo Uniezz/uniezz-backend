@@ -65,3 +65,11 @@ func allowedText(field, s string) error {
 	}
 	return nil
 }
+
+func autoGroupName(name, suffix string) string {
+	room := maxNameLength - utf8.RuneCountInString(suffix)
+	if runes := []rune(name); len(runes) > room {
+		name = string(runes[:room-1]) + "…"
+	}
+	return name + suffix
+}

@@ -21,6 +21,7 @@ const (
 	eventLocationUpdated     eventName = "location.updated"
 	eventTyping              eventName = "typing"
 	eventPresenceUpdated     eventName = "presence.updated"
+	eventGroupJoined         eventName = "group.joined"
 	eventReconnect           eventName = "reconnect"
 	eventAuthExpired         eventName = "auth_expired"
 )
@@ -38,6 +39,12 @@ type conversationEvent struct {
 
 type conversationRemovedEvent struct {
 	ConversationID uuid.UUID `json:"conversationId"`
+}
+
+type groupJoinedEvent struct {
+	ConversationID uuid.UUID `json:"conversationId"`
+	Name           string    `json:"name"`
+	Scope          autoScope `json:"scope"`
 }
 
 type readEvent struct {
@@ -102,4 +109,6 @@ type notification struct {
 	LastReadSeq    int64
 	UnreadCount    *int
 	Hydrated       *Message
+	GroupName      string
+	Scope          autoScope
 }

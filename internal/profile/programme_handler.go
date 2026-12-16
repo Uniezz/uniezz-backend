@@ -11,7 +11,7 @@ import (
 )
 
 type programmeHandler struct {
-	programmes *programmeRepository
+	profile Module
 }
 
 type Programme struct {
@@ -69,7 +69,7 @@ func (h *programmeHandler) listProgrammes(ctx context.Context, _ *struct{}) (*li
 		return nil, httpapi.Unauthorized()
 	}
 
-	rows, err := h.programmes.list(ctx, userID)
+	rows, err := h.profile.listProgrammes(ctx, userID)
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}
@@ -95,7 +95,7 @@ var createProgrammeOperation = auth.Authenticated(auth.AllowUnverified(huma.Oper
 	Method:        http.MethodPost,
 	Path:          "/profile/programmes",
 	Summary:       "Add a study programme",
-	Description:   "The programme must be one of the student's university in listProgrammes; any other id is invalid input.",
+	Description:   "The programme must be one of the student's university in listProgrammes; any other id is invalid input. An onboarded student joins the programme's group chat, even one they left before.",
 	Tags:          []string{"profile"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest},
@@ -111,7 +111,7 @@ func (h *programmeHandler) createProgramme(ctx context.Context, in *createProgra
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}
-	row, err := h.programmes.create(ctx, userID, f)
+	row, err := h.profile.createProgramme(ctx, userID, f)
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}
@@ -147,7 +147,7 @@ func (h *programmeHandler) replaceProgramme(ctx context.Context, in *replaceProg
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}
-	row, err := h.programmes.replace(ctx, userID, in.ID, f)
+	row, err := h.profile.replaceProgramme(ctx, userID, in.ID, f)
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}
@@ -175,7 +175,7 @@ func (h *programmeHandler) deleteProgramme(ctx context.Context, in *deleteProgra
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.programmes.delete(ctx, userID, in.ID); err != nil {
+	if err := h.profile.deleteProgramme(ctx, userID, in.ID); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
