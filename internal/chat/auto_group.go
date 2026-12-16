@@ -95,7 +95,7 @@ func (m Module) joinAutoGroup(ctx context.Context, userID uuid.UUID, t autoTarge
 			return nil, nil, err
 		}
 	}
-	joined, err := m.autoGroups.join(ctx, id, userID, t.Scope != scopeProgramme)
+	joined, err := m.autoGroups.join(ctx, id, userID)
 	if err != nil || !joined {
 		return nil, nil, err
 	}
