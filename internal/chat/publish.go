@@ -72,6 +72,8 @@ func frameOf(n notification, views map[uuid.UUID]Message) ([]byte, bool) {
 		return encodeEvent(n.Event, conversationEvent{ConversationID: n.ConversationID, ChangeSeq: n.ChangeSeq}), true
 	case eventConversationRemoved:
 		return encodeEvent(n.Event, conversationRemovedEvent{ConversationID: n.ConversationID}), true
+	case eventGroupJoined:
+		return encodeEvent(n.Event, groupJoinedEvent{ConversationID: n.ConversationID, Name: n.GroupName, Scope: n.Scope}), true
 	case eventReadUpdated:
 		return encodeEvent(n.Event, readEvent{ConversationID: n.ConversationID, UserID: n.UserID, LastReadSeq: n.LastReadSeq, UnreadCount: n.UnreadCount}), true
 	}

@@ -31,7 +31,7 @@ var openChatStreamOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/chat/stream",
 	Summary:     "Open the live event stream of the logged-in student",
-	Description: "Server-Sent Events for every conversation of the student, without subscribing: ready, message.created, message.updated, conversation.updated, conversation.removed, read.updated, typing, presence.updated, reconnect and auth_expired, plus a ping comment every 20 seconds. The stream is not a delivery guarantee: after every (re)connect, catch up through listChatConversations and listChatMessages with changedAfter. A student has at most 5 streams; opening another closes the oldest.",
+	Description: "Server-Sent Events for every conversation of the student, without subscribing: ready, message.created, message.updated, conversation.updated, conversation.removed, read.updated, group.joined (only to the student who was put into a group chat automatically), typing, presence.updated, reconnect and auth_expired, plus a ping comment every 20 seconds. The stream is not a delivery guarantee: after every (re)connect, catch up through listChatConversations and listChatMessages with changedAfter. A student has at most 5 streams; opening another closes the oldest.",
 	Tags:        []string{"chat"},
 	Responses: map[string]*huma.Response{
 		"200": {

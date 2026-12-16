@@ -15,6 +15,7 @@ const (
 	systemMemberAdded  systemEvent = "member_added"
 	systemMemberRemove systemEvent = "member_removed"
 	systemMemberLeft   systemEvent = "member_left"
+	systemMemberJoined systemEvent = "member_joined"
 	systemOwnerChanged systemEvent = "owner_changed"
 	systemConnected    systemEvent = "connected"
 

@@ -482,6 +482,13 @@ func (f *fakePush) NotifyRead(_ context.Context, userID, conversationID uuid.UUI
 	return nil
 }
 
+func (f *fakePush) NotifyJoined(_ context.Context, userID, conversationID uuid.UUID, groupName string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sent = append(f.sent, push.SendArgs{Event: push.EventGroupJoined, RecipientIDs: []uuid.UUID{userID}, ActorID: userID, ConversationID: &conversationID, GroupName: &groupName})
+	return nil
+}
+
 func (f *fakePush) notices() []push.SendArgs {
 	f.mu.Lock()
 	defer f.mu.Unlock()
