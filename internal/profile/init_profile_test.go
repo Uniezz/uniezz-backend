@@ -70,3 +70,28 @@ func TestInitProfileAwardsReferralCoins(t *testing.T) {
 		}
 	}
 }
+
+func TestInitProfileJoinsGroupsOnlyWhenOnboarded(t *testing.T) {
+	e := newTestEnv(t)
+	ctx := context.Background()
+	fresh, onboarded := e.otpUser(t), e.otpUser(t)
+	if _, err := e.pool.Exec(ctx, "UPDATE users SET onboarded_at = NULL WHERE id = $1", fresh.id); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, u := range []testUser{fresh, onboarded} {
+		err := database.New(e.pool).WithTx(ctx, func(ctx context.Context) error {
+			return e.module.InitProfile(ctx, u.id, auth.InitialProfile{})
+		})
+		if err != nil {
+			t.Fatalf("InitProfile: %v", err)
+		}
+	}
+
+	if joins := e.groups.of(fresh.id); len(joins) != 0 {
+		t.Errorf("a student who has not onboarded joined %+v", joins)
+	}
+	if joins := e.groups.of(onboarded.id); len(joins) != 1 || joins[0].ProgrammeID != nil {
+		t.Errorf("joins = %+v, want one for every group", joins)
+	}
+}

@@ -13,7 +13,10 @@ func (m Module) completeOnboarding(ctx context.Context, userID uuid.UUID) error 
 			return err
 		}
 		if marked {
-			return m.jobs.Enqueue(ctx, AnnounceNewcomerArgs{UserID: userID})
+			if err := m.jobs.Enqueue(ctx, AnnounceNewcomerArgs{UserID: userID}); err != nil {
+				return err
+			}
+			return m.groups.JoinAutoGroups(ctx, userID, nil)
 		}
 		onboarded, err := m.profiles.isOnboarded(ctx, userID)
 		if err != nil {

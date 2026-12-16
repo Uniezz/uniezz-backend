@@ -77,6 +77,25 @@ func TestProgrammes(t *testing.T) {
 		}
 	})
 
+	t.Run("adding a catalogue programme joins its group chat, and replacing it with the same one does not again", func(t *testing.T) {
+		u := e.otpUser(t)
+		body := pick(t, "Geografia", "first_cycle", nil)
+		p := create(t, u, body)
+
+		if rec := e.api.Put("/profile/programmes/"+p.ID.String(), u.bearer, map[string]any{"programmeId": body["programmeId"], "yearOfStudy": 2}); rec.Code != http.StatusOK {
+			t.Fatalf("replace: %d %s", rec.Code, rec.Body.String())
+		}
+		other := pick(t, "Geologia", "first_cycle", nil)
+		if rec := e.api.Put("/profile/programmes/"+p.ID.String(), u.bearer, other); rec.Code != http.StatusOK {
+			t.Fatalf("replace: %d %s", rec.Code, rec.Body.String())
+		}
+
+		joins := e.groups.of(u.id)
+		if len(joins) != 2 || *joins[0].ProgrammeID != body["programmeId"] || *joins[1].ProgrammeID != other["programmeId"] {
+			t.Errorf("joins = %+v, want the first programme, then the second", joins)
+		}
+	})
+
 	t.Run("validates input", func(t *testing.T) {
 		u := e.otpUser(t)
 

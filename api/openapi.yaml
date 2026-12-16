@@ -16131,7 +16131,7 @@ paths:
       tags:
         - profile
     post:
-      description: The programme must be one of the student's university in listProgrammes; any other id is invalid input.
+      description: The programme must be one of the student's university in listProgrammes; any other id is invalid input. An onboarded student joins the programme's group chat, even one they left before.
       operationId: createMyProgramme
       requestBody:
         content:

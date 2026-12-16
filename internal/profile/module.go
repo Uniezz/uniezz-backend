@@ -71,6 +71,12 @@ type UserForgetter interface {
 	ForgetUser(ctx context.Context, userID uuid.UUID) error
 }
 
+// GroupJoiner puts an onboarded student into the group chats that fit them; with a programme
+// id, only into that programme's group, even one they left before.
+type GroupJoiner interface {
+	JoinAutoGroups(ctx context.Context, userID uuid.UUID, programmeID *uuid.UUID) error
+}
+
 type ConnectionPreferencesChange struct {
 	BirthDate        *string
 	BirthDatePresent bool
@@ -93,13 +99,14 @@ type Module struct {
 	forgetters   []UserForgetter
 	rewards      rewardService
 	newcomers    announcer
+	groups       GroupJoiner
 	push         notifier
 	translator   translator
 	jobs         *jobs.Runner
 	now          func() time.Time
 }
 
-func New(pool *pgxpool.Pool, mediaModule mediaService, forgetters []UserForgetter, rewardsModule rewardService, newcomers announcer, pushModule notifier, translator translator, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, mediaModule mediaService, forgetters []UserForgetter, rewardsModule rewardService, newcomers announcer, groups GroupJoiner, pushModule notifier, translator translator, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:           db,
@@ -111,6 +118,7 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, forgetters []UserForgette
 		forgetters:   forgetters,
 		rewards:      rewardsModule,
 		newcomers:    newcomers,
+		groups:       groups,
 		push:         pushModule,
 		translator:   translator,
 		jobs:         runner,
@@ -160,7 +168,7 @@ func (m Module) ResetUsername(ctx context.Context, userID uuid.UUID) error {
 
 func (m Module) Register(api huma.API) {
 	profiles := &profileHandler{profile: m}
-	programmes := &programmeHandler{programmes: m.programmes}
+	programmes := &programmeHandler{profile: m}
 	public := &publicProfileHandler{profile: m}
 	follows := &followHandler{profile: m}
 

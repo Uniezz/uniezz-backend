@@ -112,6 +112,20 @@ func TestCompleteOnboarding(t *testing.T) {
 		}
 	})
 
+	t.Run("the first call puts the student into their group chats and a repeat does not", func(t *testing.T) {
+		u := newcomer(t, "Zielińska")
+		setUsername(t, u)
+
+		for range 2 {
+			if rec := e.api.Put("/profile/onboarding", u.bearer); rec.Code != http.StatusNoContent {
+				t.Fatalf("expected 204, got %d", rec.Code)
+			}
+		}
+		if joins := e.groups.of(u.id); len(joins) != 1 || joins[0].ProgrammeID != nil {
+			t.Errorf("joins = %+v, want one for every group", joins)
+		}
+	})
+
 	t.Run("needs a session", func(t *testing.T) {
 		expectError(t, e.api.Put("/profile/onboarding"), http.StatusUnauthorized, "unauthorized")
 		expectError(t, e.api.Post("/profile/onboarding"), http.StatusUnauthorized, "unauthorized")
