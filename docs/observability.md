@@ -88,6 +88,13 @@ Production posts unexpected errors to the alerts topic of the team Telegram chat
   - alerts that do not fit in the queue are counted and dropped, so a request never waits for Telegram.
 - **Configuration:** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and `TELEGRAM_THREAD_ID` in Doppler. `TELEGRAM_THREAD_ID` lists topics as `name:id` pairs, e.g. `alerts:825,deploys:825,newcomers:825,moderation:825`. The API posts only to the `alerts`, `newcomers` and `moderation` topics that are listed, so staging lists only `deploys` and its API posts nothing.
 
+## Server load alerts
+
+Netdata on the production server (`deploy/monitoring`) sends its alerts to the same alerts topic. Besides the stock alerts, which already warn at 90% RAM and 90% disk space, `health.d/uniezz.conf` warns when the CPU averages more than 90% over 5 minutes and turns critical above 97%. That is the signal that the API, and the chat streams of the big automatic groups above all, are more than the server can handle.
+
+- **Configuration:** `NETDATA_TELEGRAM_BOT_TOKEN` and `NETDATA_TELEGRAM_RECIPIENT` in `deploy/monitoring/.env` on the server. The recipient is `chatID:topicID`, e.g. `-1001234567890:825`. Without them Netdata sends nothing.
+- **Testing:** `docker compose exec netdata /usr/libexec/netdata/plugins.d/alarm-notify.sh test` posts a test alert in each state.
+
 ## Newcomers
 
 - **On onboarding:** the first `PUT /profile/onboarding` of a student queues the `profile.announce-newcomer.v1` job, which posts `👋 New student: Anna Kowalska · UMCS · #142` to the newcomers topic. The number is the student's place among onboarded students who are not deleted or banned. A student deleted before the job runs is not announced; delivery is at least once, so a rare duplicate is possible.
