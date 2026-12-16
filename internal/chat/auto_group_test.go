@@ -307,4 +307,77 @@ func TestJoinAutoGroups(t *testing.T) {
 		rec := e.api.Patch("/chat/conversations/"+m.ConversationID.String(), s.bearer, map[string]any{"name": "Mine"})
 		expectError(t, rec, http.StatusForbidden, "forbidden")
 	})
+
+	t.Run("a student who left a group is not put back", func(t *testing.T) {
+		u := e.university(t)
+		s := e.student(t, u)
+		e.join(t, s, nil)
+		m := e.autoGroupOf(t, s, scopeUniversity, u.id)
+
+		rec := e.api.Delete("/chat/conversations/"+m.ConversationID.String()+"/members/me", s.bearer)
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("leave: %d %s", rec.Code, rec.Body.String())
+		}
+		e.join(t, s, nil)
+
+		if e.autoGroupOf(t, s, scopeUniversity, u.id) != nil {
+			t.Error("put back into the university group")
+		}
+		if e.countRows(t, "SELECT COUNT(*) FROM chat_conversations WHERE id = $1", m.ConversationID) != 1 {
+			t.Error("the last member leaving deleted the automatic group")
+		}
+		if events := e.systemEvents(t, m.ConversationID); len(events) != 0 {
+			t.Errorf("system messages = %v, want none", events)
+		}
+	})
+
+	t.Run("adding the programme again puts a student back into its group", func(t *testing.T) {
+		u := e.university(t)
+		programmeID := e.programme(t, u, "Fizyka")
+		s := e.student(t, u)
+		e.study(t, s, programmeID)
+		e.join(t, s, nil)
+		m := e.autoGroupOf(t, s, scopeProgramme, programmeID.String())
+		if rec := e.api.Delete("/chat/conversations/"+m.ConversationID.String()+"/members/me", s.bearer); rec.Code != http.StatusNoContent {
+			t.Fatalf("leave: %d", rec.Code)
+		}
+		e.join(t, s, nil)
+		if e.autoGroupOf(t, s, scopeProgramme, programmeID.String()) != nil {
+			t.Fatal("put back without adding the programme")
+		}
+
+		e.join(t, s, &programmeID)
+
+		if e.autoGroupOf(t, s, scopeProgramme, programmeID.String()) == nil {
+			t.Error("not back in the programme group")
+		}
+		want := []string{string(systemMemberJoined), string(systemMemberLeft), string(systemMemberJoined)}
+		if got := e.systemEvents(t, m.ConversationID); strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Errorf("system messages = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("a student who has not verified can mute, read and leave a group they were put into", func(t *testing.T) {
+		u := e.university(t)
+		s := e.student(t, u)
+		if _, err := e.pool.Exec(ctx, "UPDATE users SET verified_at = NULL, verified_by = NULL WHERE id = $1", s.id); err != nil {
+			t.Fatal(err)
+		}
+		e.join(t, s, nil)
+		m := e.autoGroupOf(t, s, scopeUniversity, u.id)
+		path := "/chat/conversations/" + m.ConversationID.String()
+
+		if rec := e.api.Post(path+"/messages", s.bearer, keyHeader(uuid.New()), map[string]any{"body": "hej"}); rec.Code != http.StatusForbidden {
+			t.Errorf("send: %d, want 403", rec.Code)
+		}
+		if rec := e.api.Patch(path+"/me", s.bearer, map[string]any{"muted": false}); rec.Code != http.StatusOK {
+			t.Errorf("unmute: %d %s", rec.Code, rec.Body.String())
+		}
+		if rec := e.api.Put(path+"/read", s.bearer, map[string]any{"seq": 0}); rec.Code >= 300 {
+			t.Errorf("read: %d %s", rec.Code, rec.Body.String())
+		}
+		if rec := e.api.Delete(path+"/members/me", s.bearer); rec.Code != http.StatusNoContent {
+			t.Errorf("leave: %d %s", rec.Code, rec.Body.String())
+		}
+	})
 }

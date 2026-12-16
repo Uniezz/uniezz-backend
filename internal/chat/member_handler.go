@@ -172,16 +172,16 @@ type leaveChatConversationInput struct {
 	ID uuid.UUID `path:"id" format:"uuid"`
 }
 
-var leaveChatConversationOperation = auth.Authenticated(huma.Operation{
+var leaveChatConversationOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID:   "leaveChatConversation",
 	Method:        http.MethodDelete,
 	Path:          "/chat/conversations/{id}/members/me",
 	Summary:       "Leave a group conversation",
-	Description:   "When the owner leaves, the longest-standing member becomes owner. The last member leaving deletes the group.",
+	Description:   "When the owner leaves, the longest-standing member becomes owner. The last member leaving deletes the group, except a group students are put into automatically: whoever leaves it is not put back unless they add its programme again.",
 	Tags:          []string{"chat"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest, http.StatusNotFound},
-})
+}))
 
 func (h *memberHandler) leaveConversation(ctx context.Context, in *leaveChatConversationInput) (*struct{}, error) {
 	userID, ok := auth.UserIDFrom(ctx)
@@ -209,7 +209,7 @@ type markChatReadOutput struct {
 	}
 }
 
-var markChatReadOperation = auth.Authenticated(huma.Operation{
+var markChatReadOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID: "markChatRead",
 	Method:      http.MethodPut,
 	Path:        "/chat/conversations/{id}/read",
@@ -217,7 +217,7 @@ var markChatReadOperation = auth.Authenticated(huma.Operation{
 	Description: "The position only moves forward. The other participant of a direct conversation is told through the stream.",
 	Tags:        []string{"chat"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
-})
+}))
 
 func (h *memberHandler) markRead(ctx context.Context, in *markChatReadInput) (*markChatReadOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)

@@ -121,3 +121,26 @@ func (r *autoGroupRepository) clearExit(ctx context.Context, conversationID, use
 	}
 	return nil
 }
+
+func (r *autoGroupRepository) scope(ctx context.Context, conversationID uuid.UUID) (*autoScope, error) {
+	const query = `SELECT scope FROM chat_auto_groups WHERE conversation_id = $1`
+	var s autoScope
+	err := r.db.Conn(ctx).QueryRow(ctx, query, conversationID).Scan(&s)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get auto group scope: %w", err)
+	}
+	return &s, nil
+}
+
+func (r *autoGroupRepository) recordExit(ctx context.Context, conversationID, userID uuid.UUID) error {
+	const query = `
+		INSERT INTO chat_auto_group_exits (conversation_id, user_id) VALUES ($1, $2)
+		ON CONFLICT (conversation_id, user_id) DO NOTHING`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, conversationID, userID); err != nil {
+		return fmt.Errorf("record auto group exit: %w", err)
+	}
+	return nil
+}

@@ -326,7 +326,7 @@ type updateMyChatConversationOutput struct {
 	Body Conversation
 }
 
-var updateMyChatConversationOperation = auth.Authenticated(huma.Operation{
+var updateMyChatConversationOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID: "updateMyChatConversation",
 	Method:      http.MethodPatch,
 	Path:        "/chat/conversations/{id}/me",
@@ -334,7 +334,7 @@ var updateMyChatConversationOperation = auth.Authenticated(huma.Operation{
 	Description: "Changes only the caller's own view: other members see nothing. Pinning a 4th conversation answers 409 pin_limit_reached; sending the current value again changes nothing.",
 	Tags:        []string{"chat"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict},
-})
+}))
 
 func (h *conversationHandler) updateMyConversation(ctx context.Context, in *updateMyChatConversationInput) (*updateMyChatConversationOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)
