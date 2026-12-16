@@ -12,7 +12,6 @@ type autoScope string
 
 const (
 	scopeEveryone   autoScope = "everyone"
-	scopeCity       autoScope = "city"
 	scopeUniversity autoScope = "university"
 	scopeProgramme  autoScope = "programme"
 
@@ -49,7 +48,6 @@ func (m Module) autoTargets(ctx context.Context, userID uuid.UUID, only *uuid.UU
 	if only == nil {
 		targets = append(targets,
 			autoTarget{Scope: scopeEveryone, Key: "", Name: everyoneGroupName},
-			autoTarget{Scope: scopeCity, Key: a.City, Name: autoGroupName(a.City, "")},
 			autoTarget{Scope: scopeUniversity, Key: a.UniversityID, Name: autoGroupName(a.UniversityName, "")},
 		)
 	}
