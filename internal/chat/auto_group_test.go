@@ -12,15 +12,14 @@ import (
 )
 
 type testUniversity struct {
-	id   string
-	city string
+	id string
 }
 
 func (e *testEnv) university(t *testing.T) testUniversity {
 	t.Helper()
-	u := testUniversity{id: "t-" + uuid.NewString()[:8], city: "City " + uuid.NewString()[:8]}
+	u := testUniversity{id: "t-" + uuid.NewString()[:8]}
 	_, err := e.pool.Exec(context.Background(),
-		"INSERT INTO universities (id, name, auth_type, position, city) VALUES ($1, 'Test University', 'OTP', 999, $2)", u.id, u.city)
+		"INSERT INTO universities (id, name, auth_type, position) VALUES ($1, 'Test University', 'OTP', 999)", u.id)
 	if err != nil {
 		t.Fatalf("create university: %v", err)
 	}
@@ -29,9 +28,9 @@ func (e *testEnv) university(t *testing.T) testUniversity {
 		_, _ = e.pool.Exec(ctx, `
 			DELETE FROM chat_conversations WHERE id IN (
 				SELECT conversation_id FROM chat_auto_groups
-				WHERE (scope = $1 AND key = $2) OR (scope = $3 AND key = $4)
-				   OR (scope = $5 AND key IN (SELECT id::text FROM programmes WHERE university_id = $2)))`,
-			scopeUniversity, u.id, scopeCity, u.city, scopeProgramme)
+				WHERE (scope = $1 AND key = $2)
+				   OR (scope = $3 AND key IN (SELECT id::text FROM programmes WHERE university_id = $2)))`,
+			scopeUniversity, u.id, scopeProgramme)
 		_, _ = e.pool.Exec(ctx, "DELETE FROM universities WHERE id = $1", u.id)
 	})
 	return u
@@ -150,7 +149,7 @@ func TestJoinAutoGroups(t *testing.T) {
 	e := newTestEnv(t)
 	ctx := context.Background()
 
-	t.Run("a new student is in the uniezz, city and university groups, muted", func(t *testing.T) {
+	t.Run("a new student is in the uniezz and university groups, muted", func(t *testing.T) {
 		u := e.university(t)
 		s := e.student(t, u)
 
@@ -159,7 +158,7 @@ func TestJoinAutoGroups(t *testing.T) {
 		for _, tc := range []struct {
 			scope autoScope
 			key   string
-		}{{scopeEveryone, ""}, {scopeCity, u.city}, {scopeUniversity, u.id}} {
+		}{{scopeEveryone, ""}, {scopeUniversity, u.id}} {
 			m := e.autoGroupOf(t, s, tc.scope, tc.key)
 			if m == nil {
 				t.Fatalf("not in the %s group", tc.scope)
@@ -260,7 +259,7 @@ func TestJoinAutoGroups(t *testing.T) {
 		for _, ev := range joinedEvents(t, sub) {
 			scopes[ev.Scope] = ev.Name
 		}
-		if len(scopes) != 3 || scopes[scopeEveryone] != everyoneGroupName || scopes[scopeCity] != u.city || scopes[scopeUniversity] != "Test University" {
+		if len(scopes) != 2 || scopes[scopeEveryone] != everyoneGroupName || scopes[scopeUniversity] != "Test University" {
 			t.Errorf("group.joined = %v", scopes)
 		}
 		if events := joinedEvents(t, otherSub); len(events) != 0 {

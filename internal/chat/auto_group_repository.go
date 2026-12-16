@@ -21,7 +21,6 @@ func newAutoGroupRepository(db database.DB) *autoGroupRepository {
 type affiliationRow struct {
 	UniversityID   string
 	UniversityName string
-	City           string
 }
 
 type autoProgrammeRow struct {
@@ -33,12 +32,12 @@ type autoProgrammeRow struct {
 
 func (r *autoGroupRepository) affiliation(ctx context.Context, userID uuid.UUID) (*affiliationRow, error) {
 	const query = `
-		SELECT u.id, u.name, u.city
+		SELECT u.id, u.name
 		FROM student_affiliations a
 		JOIN supported_universities u ON u.id = a.university_id
 		WHERE a.user_id = $1`
 	var a affiliationRow
-	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&a.UniversityID, &a.UniversityName, &a.City)
+	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&a.UniversityID, &a.UniversityName)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
