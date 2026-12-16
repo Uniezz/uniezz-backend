@@ -1,7 +1,6 @@
 package faq
 
 import (
-	"strings"
 	"testing"
 	"time"
 )
@@ -15,8 +14,7 @@ func TestFAQ(t *testing.T) {
 	e := newTestEnv(t)
 	author := e.user(t)
 	other := e.user(t)
-	staff := e.userEmail(t, strings.ToLower(e.publisher))
-
+	staff := e.moderator(t)
 	t.Run("published list is empty", func(t *testing.T) {
 		body := decode[entryPage](t, e.api.Get("/faq", author.bearer), 200)
 		if len(body.Items) != 0 || body.NextCursor != nil {
@@ -84,10 +82,12 @@ func TestFAQ(t *testing.T) {
 		}
 	})
 
-	t.Run("only a configured publisher can publish, in every language", func(t *testing.T) {
+	t.Run("only moderators and admins can publish, in every language", func(t *testing.T) {
 		body := map[string]any{"texts": allTexts("Where is the dean?")}
 		expectError(t, e.api.Post("/faq", author.bearer, body), 403, "forbidden")
-
+		if rec := e.api.Post("/faq", body); rec.Code != 401 {
+			t.Fatalf("expected 401, got %d", rec.Code)
+		}
 		partial := allTexts("Where is the dean?")
 		delete(partial, "es")
 		expectError(t, e.api.Post("/faq", staff.bearer, map[string]any{"texts": partial}), 400, "invalid_input")

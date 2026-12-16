@@ -42,10 +42,9 @@ func setupTestDB(t *testing.T) *pgxpool.Pool {
 }
 
 type testEnv struct {
-	pool      *pgxpool.Pool
-	api       humatest.TestAPI
-	users     []uuid.UUID
-	publisher string
+	pool  *pgxpool.Pool
+	api   humatest.TestAPI
+	users []uuid.UUID
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -59,14 +58,13 @@ func newTestEnv(t *testing.T) *testEnv {
 
 	_, api := humatest.New(t, httpapi.NewConfig(&config.Config{}))
 	api.UseMiddleware(authModule.Guard(api))
-	publisher := "Staff-" + uuid.NewString() + "@example.test"
 	rewardsModule, err := rewards.New(pool, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("rewards.New failed: %v", err)
 	}
-	New(pool, []string{publisher}, rewardsModule).Register(api)
+	New(pool, rewardsModule).Register(api)
 
-	e := &testEnv{pool: pool, api: api, publisher: publisher}
+	e := &testEnv{pool: pool, api: api}
 	t.Cleanup(e.cleanup)
 	return e
 }
@@ -91,6 +89,15 @@ type testUser struct {
 func (e *testEnv) user(t *testing.T) testUser {
 	t.Helper()
 	return e.userEmail(t, "faq-"+uuid.NewString()+"@example.test")
+}
+
+func (e *testEnv) moderator(t *testing.T) testUser {
+	t.Helper()
+	u := e.user(t)
+	if _, err := e.pool.Exec(context.Background(), "INSERT INTO user_roles (user_id, role) VALUES ($1, $2)", u.id, auth.RoleModerator); err != nil {
+		t.Fatalf("grant moderator: %v", err)
+	}
+	return u
 }
 
 func (e *testEnv) userEmail(t *testing.T, email string) testUser {
