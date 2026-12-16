@@ -2,8 +2,6 @@ package faq
 
 import (
 	"context"
-	"errors"
-	"strings"
 	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
@@ -14,6 +12,7 @@ import (
 const (
 	statusProposed  = "proposed"
 	statusPublished = "published"
+	statusRejected  = "rejected"
 )
 
 const guestLanguage = "pl"
@@ -120,9 +119,6 @@ func (m Module) publish(ctx context.Context, authorID uuid.UUID, texts map[strin
 	if err != nil {
 		return nil, err
 	}
-	if err := m.checkPublisher(ctx, authorID); err != nil {
-		return nil, err
-	}
 	row, err := m.entries.insert(ctx, entryFields{
 		AuthorID: authorID,
 		Language: languages[0],
@@ -134,20 +130,6 @@ func (m Module) publish(ctx context.Context, authorID uuid.UUID, texts map[strin
 	}
 	entry := toEntry(*row)
 	return &entry, nil
-}
-
-func (m Module) checkPublisher(ctx context.Context, userID uuid.UUID) error {
-	email, err := m.entries.userEmail(ctx, userID)
-	if errors.Is(err, ErrNotFound) {
-		return ErrForbidden
-	}
-	if err != nil {
-		return err
-	}
-	if !m.publishers[strings.ToLower(email)] {
-		return ErrForbidden
-	}
-	return nil
 }
 
 type listQuery struct {

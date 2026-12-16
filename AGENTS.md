@@ -155,7 +155,7 @@ Every list endpoint paginates by cursor:
 - Clean all user-written text with `text.Plain(s, keepNewlines)` and count length with `utf8.RuneCountInString` after cleaning. Use `text.Tags` for tag lists and `text.SearchWords` for search input, and translate their errors into `ErrInvalidInput`. A helper two modules need goes into `internal/text`, not into a second copy.
 - A field where an empty string clears the value is a `*string` stored with a set flag: `CASE WHEN $set THEN $value ELSE col END`.
 - A set-once field rejects any new value with its own error code, and an omitted field leaves it unchanged.
-- No personal data, secrets or hardcoded identities in source. Privileged users are granted a role in `user_roles` (student is implicit and has no row); a new role widens its `CHECK` and adds an `auth.Role` const. `FAQ_PUBLISHER_EMAILS` is legacy configuration, not to be copied.
+- No personal data, secrets or hardcoded identities in source. Privileged users are granted a role in `user_roles` (student is implicit and has no row); a new role widens its `CHECK` and adds an `auth.Role` const. 
 
 ## Migrations
 

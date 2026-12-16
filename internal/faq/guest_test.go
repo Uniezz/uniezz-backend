@@ -3,7 +3,6 @@ package faq
 import (
 	"net/http"
 	"net/url"
-	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -29,8 +28,7 @@ func (e *testEnv) findEntry(t *testing.T, query string, id uuid.UUID, headers ..
 
 func TestFAQForGuests(t *testing.T) {
 	e := newTestEnv(t)
-	staff := e.userEmail(t, strings.ToLower(e.publisher))
-
+	staff := e.moderator(t)
 	t.Run("a guest reads published entries in Polish by default", func(t *testing.T) {
 		published := decode[Entry](t, e.api.Post("/faq", staff.bearer, map[string]any{"texts": allTexts("Where is the library?")}), http.StatusCreated)
 

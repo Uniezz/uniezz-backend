@@ -12,6 +12,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/chat"
 	"github.com/Uniezz/uniezz-backend/internal/connections"
 	"github.com/Uniezz/uniezz-backend/internal/database"
+	"github.com/Uniezz/uniezz-backend/internal/faq"
 	"github.com/Uniezz/uniezz-backend/internal/feed"
 	"github.com/Uniezz/uniezz-backend/internal/housing"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
@@ -48,6 +49,7 @@ var (
 	_ notifier         = push.Module{}
 	_ mediaService     = media.Module{}
 	_ announcer        = telegram.Thread{}
+	_ faqService       = faq.Module{}
 )
 
 type reportedContent interface {
@@ -93,6 +95,11 @@ type mediaService interface {
 	Delete(ctx context.Context, mediaID uuid.UUID) error
 }
 
+type faqService interface {
+	RejectProposal(ctx context.Context, id uuid.UUID) error
+	RemoveEntry(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+}
+
 type announcer interface {
 	Send(ctx context.Context, text string) error
 }
@@ -129,9 +136,10 @@ type Module struct {
 	verifyLimiter limiter
 	media         mediaService
 	alerts        announcer
+	faq           faqService
 }
 
-func New(pool *pgxpool.Pool, feedModule removableContent, profileModule profileTargets, candidates candidateTargets, studyModule removableContent, chatModule removableContent, housingModule removableContent, staff staffService, mailSender mailer, pushModule notifier, mediaModule mediaService, alerts announcer, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, feedModule removableContent, profileModule profileTargets, candidates candidateTargets, studyModule removableContent, chatModule removableContent, housingModule removableContent, faqModule faqService, staff staffService, mailSender mailer, pushModule notifier, mediaModule mediaService, alerts announcer, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:      db,
@@ -160,6 +168,7 @@ func New(pool *pgxpool.Pool, feedModule removableContent, profileModule profileT
 		mail:       mailSender,
 		push:       pushModule,
 		runner:     runner,
+		faq:        faqModule,
 
 		verifications: newVerificationRepository(db),
 		verifyLimiter: ratelimit.New(pool, "verification", verificationLimit, verificationWindow),
@@ -238,4 +247,8 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, listVerificationsOperation, verifications.listVerifications)
 	huma.Register(api, decideVerificationOperation, verifications.decideVerification)
 	huma.Register(api, revokeVerificationOperation, verifications.revokeVerification)
+
+	faqs := &faqHandler{moderation: m}
+	huma.Register(api, rejectFaqProposalOperation, faqs.rejectFaqProposal)
+	huma.Register(api, removeFaqEntryOperation, faqs.removeFaqEntry)
 }

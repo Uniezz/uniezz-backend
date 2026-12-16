@@ -29,6 +29,9 @@ const (
 	ActionRevokeVerification  ActionType = "revoke_verification"
 
 	ActionResetUsername ActionType = "reset_username"
+
+	ActionRejectFaqProposal ActionType = "reject_faq_proposal"
+	ActionRemoveFaqEntry    ActionType = "remove_faq_entry"
 )
 
 type actionQuery struct {

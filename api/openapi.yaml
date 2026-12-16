@@ -57,7 +57,7 @@ components:
           format: uuid
           type: string
         type:
-          description: Reports are the target of review_report and dismiss_report, students of grant_moderator, revoke_moderator, ban, unban, reset_username and the verification actions, and the named content of the remove actions
+          description: Reports are the target of review_report and dismiss_report, students of grant_moderator, revoke_moderator, ban, unban, reset_username and the verification actions, FAQ entries of reject_faq_proposal, and the named content of the remove actions
           type: string
           x-extensible-enum:
             - review_report
@@ -78,6 +78,8 @@ components:
             - decline_verification
             - revoke_verification
             - reset_username
+            - reject_faq_proposal
+            - remove_faq_entry
       required:
         - id
         - actorId
@@ -11188,7 +11190,7 @@ paths:
       tags:
         - faq
     post:
-      description: Stores the question and answer in every interface language as published; a missing language is 400. Only one hardcoded address may call this. Everyone else gets 403.
+      description: Stores the question and answer in every interface language as published; a missing language is 400. Moderators and admins only.
       operationId: publishFaqEntry
       requestBody:
         content:
@@ -11237,6 +11239,8 @@ paths:
         - bearer: []
       summary: Publish an FAQ entry
       tags:
+        - faq
+      x-permissions:
         - faq
   /faq/proposals:
     get:
@@ -14416,6 +14420,136 @@ paths:
         - moderation
       x-permissions:
         - reports
+  /moderation/faq/{id}:
+    delete:
+      description: Deletes the entry and tells its author why; coins paid for it stay. Removing an entry that is already gone succeeds. Moderators and admins only.
+      operationId: removeFaqEntry
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Remove any student's FAQ entry or proposal
+      tags:
+        - moderation
+      x-permissions:
+        - faq
+  /moderation/faq/{id}/approval:
+    delete:
+      description: The proposal leaves the pending queue and its author sees it as rejected. Rejecting it again succeeds. A published or unknown entry is 404.
+      operationId: rejectFaqProposal
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Reject an FAQ proposal
+      tags:
+        - moderation
+      x-permissions:
+        - faq
   /moderation/files/{id}:
     delete:
       description: Deletes the file and marks its pending reports reviewed. Removing a file that is already gone succeeds. Moderators and admins only.
