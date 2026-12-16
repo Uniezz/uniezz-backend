@@ -20,7 +20,6 @@ func (m Module) joinAutoGroups(ctx context.Context, args JoinAutoGroupsArgs) err
 		if err != nil {
 			return err
 		}
-		var last *joinedGroup
 		for _, t := range targets {
 			group, joinNotes, err := m.joinAutoGroup(ctx, args.UserID, t, args.ProgrammeID != nil)
 			if err != nil {
@@ -31,12 +30,8 @@ func (m Module) joinAutoGroups(ctx context.Context, args JoinAutoGroupsArgs) err
 			}
 			notes = append(notes, joinNotes...)
 			notes = append(notes, notification{Event: eventGroupJoined, Recipients: []uuid.UUID{args.UserID}, ConversationID: group.ConversationID, GroupName: group.Name, Scope: group.Scope})
-			last = group
 		}
-		if last == nil {
-			return nil
-		}
-		return m.push.NotifyJoined(ctx, args.UserID, last.ConversationID, last.Name)
+		return nil
 	})
 	if err != nil {
 		return err

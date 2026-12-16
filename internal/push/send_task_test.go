@@ -70,22 +70,6 @@ func TestSend(t *testing.T) {
 		}
 	})
 
-	t.Run("joining a group names the group and asks to say hi in the student's language", func(t *testing.T) {
-		student := e.user(t, "en")
-		token := newToken()
-		e.register(t, student, token)
-		conversationID := uuid.New()
-		group := "UMCS"
-
-		if err := e.module.send(ctx, SendArgs{Event: EventGroupJoined, RecipientIDs: []uuid.UUID{student.id}, ActorID: student.id, ConversationID: &conversationID, GroupName: &group}); err != nil {
-			t.Fatal(err)
-		}
-		got := e.expo.to(token)
-		if len(got) != 1 || got[0].Title != group || got[0].Body != phrases[EventGroupJoined]["en"] || got[0].Data["conversationId"] != conversationID.String() {
-			t.Errorf("messages = %+v", got)
-		}
-	})
-
 	t.Run("a match speaks the recipient's language and points at the other student", func(t *testing.T) {
 		liker, recipient := e.user(t, "pl"), e.user(t, "en")
 		token := newToken()

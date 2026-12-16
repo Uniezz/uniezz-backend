@@ -18,7 +18,7 @@ const (
 
 func categoryOf(event Event) category {
 	switch event {
-	case EventMessage, EventRequest, EventReaction, EventGroupAdded, EventGroupJoined:
+	case EventMessage, EventRequest, EventReaction, EventGroupAdded:
 		return categoryMessages
 	case EventMatch:
 		return categoryMatches

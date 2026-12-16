@@ -8,7 +8,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/google/uuid"
 )
 
@@ -101,12 +100,29 @@ func (e *testEnv) autoGroupOf(t *testing.T, s testUser, scope autoScope, key str
 	return &m
 }
 
-func (e *testEnv) joinedPushes(s testUser) []push.SendArgs {
-	var out []push.SendArgs
-	for _, n := range e.push.notices() {
-		if n.Event == push.EventGroupJoined && n.RecipientIDs[0] == s.id {
-			out = append(out, n)
+func (e *testEnv) watch(t *testing.T, s testUser) *subscriber {
+	t.Helper()
+	sub, err := e.module.hub.subscribe(s.id, s.sessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { e.module.hub.unsubscribe(sub) })
+	return sub
+}
+
+func joinedEvents(t *testing.T, sub *subscriber) []groupJoinedEvent {
+	t.Helper()
+	var out []groupJoinedEvent
+	for len(sub.events) > 0 {
+		frame := string(<-sub.events)
+		if !strings.HasPrefix(frame, "event: group.joined\n") {
+			continue
 		}
+		var got groupJoinedEvent
+		if err := json.Unmarshal([]byte(strings.TrimSpace(strings.SplitN(frame, "data: ", 2)[1])), &got); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, got)
 	}
 	return out
 }
@@ -156,10 +172,6 @@ func TestJoinAutoGroups(t *testing.T) {
 		if events := e.systemEvents(t, university.ConversationID); len(events) != 0 {
 			t.Errorf("system messages in a big group = %v, want none", events)
 		}
-		pushes := e.joinedPushes(s)
-		if len(pushes) != 1 || *pushes[0].ConversationID != university.ConversationID || *pushes[0].GroupName != "Test University" {
-			t.Errorf("pushes = %+v, want one for the university group", pushes)
-		}
 	})
 
 	t.Run("a programme nobody has yet gets a group with the student as its first member", func(t *testing.T) {
@@ -185,10 +197,6 @@ func TestJoinAutoGroups(t *testing.T) {
 		if events := e.systemEvents(t, m.ConversationID); len(events) != 1 || events[0] != string(systemMemberJoined) {
 			t.Errorf("system messages = %v, want one member_joined", events)
 		}
-		pushes := e.joinedPushes(s)
-		if len(pushes) != 1 || *pushes[0].ConversationID != m.ConversationID {
-			t.Errorf("pushes = %+v, want one for the programme group", pushes)
-		}
 	})
 
 	t.Run("a second student joins the group the first one started", func(t *testing.T) {
@@ -213,15 +221,16 @@ func TestJoinAutoGroups(t *testing.T) {
 		}
 	})
 
-	t.Run("joining again changes nothing and pushes nothing", func(t *testing.T) {
+	t.Run("joining again changes nothing and tells the student nothing", func(t *testing.T) {
 		u := e.university(t)
 		s := e.student(t, u)
 		e.join(t, s, nil)
+		sub := e.watch(t, s)
 
 		e.join(t, s, nil)
 
-		if pushes := e.joinedPushes(s); len(pushes) != 1 {
-			t.Errorf("pushes = %d, want 1", len(pushes))
+		if events := joinedEvents(t, sub); len(events) != 0 {
+			t.Errorf("group.joined events = %+v, want none", events)
 		}
 	})
 
@@ -234,36 +243,28 @@ func TestJoinAutoGroups(t *testing.T) {
 
 		e.join(t, s, nil)
 
-		if e.autoGroupOf(t, s, scopeUniversity, u.id) != nil || len(e.joinedPushes(s)) != 0 {
+		if e.autoGroupOf(t, s, scopeUniversity, u.id) != nil {
 			t.Error("a student who has not onboarded joined a group")
 		}
 	})
 
-	t.Run("the student is told on the stream which groups they joined", func(t *testing.T) {
+	t.Run("the student is told on the stream which groups they joined, and nobody else is", func(t *testing.T) {
 		u := e.university(t)
-		s := e.student(t, u)
-		sub, err := e.module.hub.subscribe(s.id, s.sessionID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { e.module.hub.unsubscribe(sub) })
+		s, other := e.student(t, u), e.student(t, u)
+		e.join(t, other, nil)
+		sub, otherSub := e.watch(t, s), e.watch(t, other)
 
 		e.join(t, s, nil)
 
-		scopes := map[autoScope]bool{}
-		for len(sub.events) > 0 {
-			frame := string(<-sub.events)
-			if !strings.HasPrefix(frame, "event: group.joined\n") {
-				continue
-			}
-			var got groupJoinedEvent
-			if err := json.Unmarshal([]byte(strings.TrimSpace(strings.SplitN(frame, "data: ", 2)[1])), &got); err != nil {
-				t.Fatal(err)
-			}
-			scopes[got.Scope] = true
+		scopes := map[autoScope]string{}
+		for _, ev := range joinedEvents(t, sub) {
+			scopes[ev.Scope] = ev.Name
 		}
-		if !scopes[scopeEveryone] || !scopes[scopeCity] || !scopes[scopeUniversity] {
-			t.Errorf("group.joined scopes = %v", scopes)
+		if len(scopes) != 3 || scopes[scopeEveryone] != everyoneGroupName || scopes[scopeCity] != u.city || scopes[scopeUniversity] != "Test University" {
+			t.Errorf("group.joined = %v", scopes)
+		}
+		if events := joinedEvents(t, otherSub); len(events) != 0 {
+			t.Errorf("another member got group.joined %+v", events)
 		}
 	})
 

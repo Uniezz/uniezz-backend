@@ -84,13 +84,3 @@ func collapseKey(args SendArgs) (*uuid.UUID, time.Duration) {
 	}
 	return nil, 0
 }
-
-func (m Module) NotifyJoined(ctx context.Context, userID, conversationID uuid.UUID, groupName string) error {
-	return m.runner.Enqueue(ctx, SendArgs{
-		Event:          EventGroupJoined,
-		RecipientIDs:   []uuid.UUID{userID},
-		ActorID:        userID,
-		ConversationID: &conversationID,
-		GroupName:      &groupName,
-	})
-}

@@ -70,15 +70,6 @@ var phrases = map[Event]map[string]string{
 		"de": "%s hat dich zur Gruppe hinzugefügt",
 		"es": "%s te añadió al grupo",
 	},
-	EventGroupJoined: {
-		"pl": "Jesteś w grupie. Przywitaj się 👋",
-		"en": "You're in the group. Say hi 👋",
-		"uk": "Ви в групі. Привітайся 👋",
-		"ru": "Вы в группе. Поздоровайся 👋",
-		"be": "Вы ў групе. Прывітайся 👋",
-		"de": "Du bist in der Gruppe. Sag Hallo 👋",
-		"es": "Estás en el grupo. Saluda 👋",
-	},
 	EventComment: {
 		"pl": "Komentarz do Twojego posta",
 		"en": "Commented on your post",
