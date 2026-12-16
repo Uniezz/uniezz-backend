@@ -49,39 +49,6 @@ func (r programmeRequest) fields() (programmeFields, error) {
 	return f, nil
 }
 
-type listProgrammesOutput struct {
-	Body struct {
-		Programmes []Programme `json:"programmes"`
-	}
-}
-
-var listProgrammesOperation = auth.Authenticated(huma.Operation{
-	OperationID: "listMyProgrammes",
-	Method:      http.MethodGet,
-	Path:        "/profile/programmes",
-	Summary:     "List the logged-in student's study programmes",
-	Tags:        []string{"profile"},
-})
-
-func (h *programmeHandler) listProgrammes(ctx context.Context, _ *struct{}) (*listProgrammesOutput, error) {
-	userID, ok := auth.UserIDFrom(ctx)
-	if !ok {
-		return nil, httpapi.Unauthorized()
-	}
-
-	rows, err := h.programmes.list(ctx, userID)
-	if err != nil {
-		return nil, errorResponses.Error(err)
-	}
-
-	out := &listProgrammesOutput{}
-	out.Body.Programmes = make([]Programme, 0, len(rows))
-	for _, row := range rows {
-		out.Body.Programmes = append(out.Body.Programmes, toProgramme(row))
-	}
-	return out, nil
-}
-
 type createProgrammeInput struct {
 	Body programmeRequest
 }
@@ -163,7 +130,7 @@ var deleteProgrammeOperation = auth.Authenticated(auth.AllowUnverified(huma.Oper
 	Method:        http.MethodDelete,
 	Path:          "/profile/programmes/{id}",
 	Summary:       "Delete a study programme",
-	Description:   "Deleting the last programme is allowed. When deleting the primary programme, the oldest remaining programme becomes primary. The response has no body; clients should fetch the programme list again.",
+	Description:   "Deleting the last programme is allowed. When deleting the primary programme, the oldest remaining programme becomes primary. The response has no body; the updated list is available from GET /profile/me.",
 	Tags:          []string{"profile"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusNotFound},

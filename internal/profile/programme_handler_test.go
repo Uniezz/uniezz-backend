@@ -41,9 +41,9 @@ func TestProgrammes(t *testing.T) {
 		}
 		return body
 	}
-	list := func(t *testing.T, u testUser) []Programme {
+	programmes := func(t *testing.T, u testUser) []Programme {
 		t.Helper()
-		return decode[struct{ Programmes []Programme }](t, e.api.Get("/profile/programmes", u.bearer), http.StatusOK).Programmes
+		return decode[Profile](t, e.api.Get("/profile/me", u.bearer), http.StatusOK).Programmes
 	}
 
 	t.Run("creates with defaults and keeps a single primary", func(t *testing.T) {
@@ -57,7 +57,7 @@ func TestProgrammes(t *testing.T) {
 
 		second := create(t, u, pick(t, "Informatyka", "first_cycle", map[string]any{"modeOfStudies": "full_time", "yearOfStudy": 2, "isPrimary": true}))
 
-		got := list(t, u)
+		got := programmes(t, u)
 		if len(got) != 2 || got[0].ID != second.ID || !got[0].IsPrimary || got[1].IsPrimary {
 			t.Errorf("expected only the second programme primary, got %+v", got)
 		}
@@ -102,7 +102,7 @@ func TestProgrammes(t *testing.T) {
 			http.StatusNotFound, "not_found")
 		expectError(t, e.api.Delete("/profile/programmes/"+p.ID.String(), intruder.bearer), http.StatusNotFound, "not_found")
 
-		if got := list(t, owner); len(got) != 1 || got[0].Programme != p.Programme {
+		if got := programmes(t, owner); len(got) != 1 || got[0].Programme != p.Programme {
 			t.Errorf("owner's programme must be untouched, got %+v", got)
 		}
 	})
@@ -114,7 +114,7 @@ func TestProgrammes(t *testing.T) {
 		if rec := e.api.Delete("/profile/programmes/"+p.ID.String(), u.bearer); rec.Code != http.StatusNoContent {
 			t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 		}
-		if got := list(t, u); len(got) != 0 {
+		if got := programmes(t, u); len(got) != 0 {
 			t.Errorf("expected no programmes, got %+v", got)
 		}
 	})
@@ -141,7 +141,7 @@ func TestProgrammes(t *testing.T) {
 			t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 		}
 
-		got := list(t, u)
+		got := programmes(t, u)
 		if len(got) != 2 || got[0].ID != oldest.ID || !got[0].IsPrimary || got[1].IsPrimary {
 			t.Errorf("expected oldest remaining programme to be the only primary, got %+v", got)
 		}
@@ -156,7 +156,7 @@ func TestProgrammes(t *testing.T) {
 			t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 		}
 
-		got := list(t, u)
+		got := programmes(t, u)
 		if len(got) != 1 || got[0].ID != primary.ID || !got[0].IsPrimary {
 			t.Errorf("expected original primary to remain, got %+v", got)
 		}
@@ -170,7 +170,7 @@ func TestProgrammes(t *testing.T) {
 			t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 		}
 
-		if got := list(t, u); len(got) != 0 {
+		if got := programmes(t, u); len(got) != 0 {
 			t.Errorf("expected no programmes, got %+v", got)
 		}
 	})
@@ -194,9 +194,9 @@ func TestProgrammes(t *testing.T) {
 			t.Errorf("expected demoted programme to stay non-primary, got %+v", got)
 		}
 
-		programmes := list(t, u)
-		if len(programmes) != 2 || programmes[0].ID != other.ID || !programmes[0].IsPrimary || programmes[1].IsPrimary {
-			t.Errorf("expected the other programme to be the only primary, got %+v", programmes)
+		gotProgrammes := programmes(t, u)
+		if len(gotProgrammes) != 2 || gotProgrammes[0].ID != other.ID || !gotProgrammes[0].IsPrimary || gotProgrammes[1].IsPrimary {
+			t.Errorf("expected the other programme to be the only primary, got %+v", gotProgrammes)
 		}
 	})
 
@@ -229,7 +229,7 @@ func TestProgrammes(t *testing.T) {
 			t.Fatalf("InitProfile failed: %v", err)
 		}
 
-		got := list(t, u)
+		got := programmes(t, u)
 		if len(got) != 2 || got[0].ProgrammeID == nil || *got[0].ProgrammeID != first || got[1].ProgrammeID != nil {
 			t.Errorf("programmes = %+v, want the first linked to %s and the second unlinked", got, first)
 		}
