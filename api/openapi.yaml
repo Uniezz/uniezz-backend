@@ -3181,18 +3181,6 @@ components:
     ListProgrammesOutputBody:
       additionalProperties: false
       properties:
-        programmes:
-          items:
-            $ref: "#/components/schemas/Programme"
-          type:
-            - array
-            - "null"
-      required:
-        - programmes
-      type: object
-    ListProgrammesOutputBody1:
-      additionalProperties: false
-      properties:
         items:
           items:
             $ref: "#/components/schemas/CatalogueProgramme"
@@ -16122,32 +16110,6 @@ paths:
       tags:
         - profile
   /profile/programmes:
-    get:
-      operationId: listMyProgrammes
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ListProgrammesOutputBody"
-          description: OK
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Unauthorized
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Internal Server Error
-      security:
-        - bearer: []
-      summary: List the logged-in student's study programmes
-      tags:
-        - profile
     post:
       description: The programme must be one of the student's university in listProgrammes; any other id is invalid input.
       operationId: createMyProgramme
@@ -16195,7 +16157,7 @@ paths:
         - profile
   /profile/programmes/{id}:
     delete:
-      description: Deleting the last programme is allowed. When deleting the primary programme, the oldest remaining programme becomes primary. The response has no body; clients should fetch the programme list again.
+      description: Deleting the last programme is allowed. When deleting the primary programme, the oldest remaining programme becomes primary. The response has no body; the updated list is available from GET /profile/me.
       operationId: deleteMyProgramme
       parameters:
         - in: path
@@ -18919,7 +18881,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ListProgrammesOutputBody1"
+                $ref: "#/components/schemas/ListProgrammesOutputBody"
           description: OK
         "400":
           content:

@@ -59,6 +59,24 @@ func TestModules_ZeroValueRegistersEveryOperation(t *testing.T) {
 			t.Errorf("%s is missing from the spec", path)
 		}
 	}
+
+	item := api.OpenAPI().Paths["/profile/programmes"]
+	if item == nil {
+		t.Fatal("/profile/programmes is missing from the spec")
+	}
+	if item.Get != nil {
+		t.Error("GET /profile/programmes should not be registered")
+	}
+	if item.Post == nil {
+		t.Error("POST /profile/programmes should remain registered")
+	}
+	item = api.OpenAPI().Paths["/profile/programmes/{id}"]
+	if item == nil {
+		t.Fatal("/profile/programmes/{id} is missing from the spec")
+	}
+	if item.Put == nil || item.Delete == nil {
+		t.Error("PUT and DELETE /profile/programmes/{id} should remain registered")
+	}
 }
 
 var publicOutsideAuth = map[string]bool{
