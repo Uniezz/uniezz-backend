@@ -98,15 +98,15 @@ func (r *autoGroupRepository) create(ctx context.Context, conversationID uuid.UU
 	return result.RowsAffected() == 1, nil
 }
 
-func (r *autoGroupRepository) join(ctx context.Context, conversationID, userID uuid.UUID, muted bool) (bool, error) {
+func (r *autoGroupRepository) join(ctx context.Context, conversationID, userID uuid.UUID) (bool, error) {
 	const query = `
-		INSERT INTO chat_members (conversation_id, user_id, role, last_read_seq, muted)
-		SELECT c.id, $2, $3, c.last_seq, $4
+		INSERT INTO chat_members (conversation_id, user_id, role, last_read_seq)
+		SELECT c.id, $2, $3, c.last_seq
 		FROM chat_conversations c
 		WHERE c.id = $1
 		  AND NOT EXISTS (SELECT 1 FROM chat_auto_group_exits e WHERE e.conversation_id = $1 AND e.user_id = $2)
 		ON CONFLICT (conversation_id, user_id) DO NOTHING`
-	result, err := r.db.Conn(ctx).Exec(ctx, query, conversationID, userID, RoleMember, muted)
+	result, err := r.db.Conn(ctx).Exec(ctx, query, conversationID, userID, RoleMember)
 	if err != nil {
 		return false, fmt.Errorf("join auto group: %w", err)
 	}

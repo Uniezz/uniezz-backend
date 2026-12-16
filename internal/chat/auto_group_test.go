@@ -149,7 +149,7 @@ func TestJoinAutoGroups(t *testing.T) {
 	e := newTestEnv(t)
 	ctx := context.Background()
 
-	t.Run("a new student is in the uniezz and university groups, muted", func(t *testing.T) {
+	t.Run("a new student is in the uniezz and university groups, not muted", func(t *testing.T) {
 		u := e.university(t)
 		s := e.student(t, u)
 
@@ -163,8 +163,8 @@ func TestJoinAutoGroups(t *testing.T) {
 			if m == nil {
 				t.Fatalf("not in the %s group", tc.scope)
 			}
-			if !m.Muted || m.Role != RoleMember {
-				t.Errorf("%s membership = %+v, want muted member", tc.scope, m)
+			if m.Muted || m.Role != RoleMember {
+				t.Errorf("%s membership = %+v, want an unmuted member", tc.scope, m)
 			}
 		}
 		university := e.autoGroupOf(t, s, scopeUniversity, u.id)
