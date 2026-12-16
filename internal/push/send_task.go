@@ -19,6 +19,7 @@ const (
 	EventMatch         Event = "match"
 	EventReaction      Event = "reaction"
 	EventGroupAdded    Event = "group_added"
+	EventGroupJoined   Event = "group_joined"
 	EventComment       Event = "comment"
 	EventReply         Event = "reply"
 	EventFollow        Event = "follow"
@@ -118,6 +119,8 @@ func message(args SendArgs, name *string, t targetRow) expoMessage {
 		body = fmt.Sprintf(phrase(args.Event, t.Language), args.Emoji, orPhoto(args.Preview))
 	case EventGroupAdded:
 		body = fmt.Sprintf(phrase(args.Event, t.Language), actor)
+	case EventGroupJoined:
+		body = phrase(args.Event, t.Language)
 	case EventModeration, EventVerificationApproved, EventVerificationDeclined:
 		title, body = fallbackTitle, phrase(args.Event, t.Language)
 	default:
@@ -131,7 +134,7 @@ func message(args SendArgs, name *string, t targetRow) expoMessage {
 		}
 	}
 	switch {
-	case args.GroupName != nil && args.Event == EventGroupAdded:
+	case args.GroupName != nil && (args.Event == EventGroupAdded || args.Event == EventGroupJoined):
 		title = *args.GroupName
 	case args.GroupName != nil:
 		body = title + ": " + body
