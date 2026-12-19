@@ -34,6 +34,11 @@ type Poll struct {
 	MyVote         []int        `json:"myVote" doc:"Option ids the viewer chose; empty before voting and in stream events, so keep the value from your own vote"`
 }
 
+type PollOptionVoters struct {
+	OptionID int       `json:"optionId" minimum:"1" maximum:"10"`
+	Voters   []Student `json:"voters" doc:"Up to 3 latest students who chose this option"`
+}
+
 type PollVote struct {
 	Student Student   `json:"student"`
 	VotedAt time.Time `json:"votedAt"`
@@ -162,5 +167,41 @@ func (h *pollHandler) listVotes(ctx context.Context, in *listChatPollVotesInput)
 	out := &listChatPollVotesOutput{}
 	out.Body.Items = items
 	out.Body.NextCursor = next
+	return out, nil
+}
+
+type getChatPollVotersInput struct {
+	ID uuid.UUID `path:"id" format:"uuid"`
+}
+
+type getChatPollVotersOutput struct {
+	Body struct {
+		Options []PollOptionVoters `json:"options" doc:"One entry per option, in the poll's order"`
+	}
+}
+
+var getChatPollVotersOperation = auth.Authenticated(huma.Operation{
+	OperationID: "getChatPollVoters",
+	Method:      http.MethodGet,
+	Path:        "/chat/messages/{id}/poll/voters",
+	Summary:     "Get each option's latest voters of a poll message",
+	Description: "Up to 3 latest voters per option, so all options show in one request; list one option's voters with listChatPollVotes. An anonymous poll refuses with 403 poll_anonymous. Students blocked either way or banned are left out.",
+	Tags:        []string{"chat"},
+	Errors:      []int{http.StatusForbidden, http.StatusNotFound},
+})
+
+func (h *pollHandler) voters(ctx context.Context, in *getChatPollVotersInput) (*getChatPollVotersOutput, error) {
+	viewerID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	options, err := h.chat.listPollOptionVoters(ctx, viewerID, in.ID)
+	if err != nil {
+		return nil, errorResponses.Error(err)
+	}
+
+	out := &getChatPollVotersOutput{}
+	out.Body.Options = options
 	return out, nil
 }

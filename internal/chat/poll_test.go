@@ -386,3 +386,74 @@ func TestListPollVotes(t *testing.T) {
 		}
 	})
 }
+
+type pollVotersBody struct {
+	Options []PollOptionVoters `json:"options"`
+}
+
+func TestGetPollVoters(t *testing.T) {
+	e := newTestEnv(t)
+
+	t.Run("gives each option its latest voters, at most 3, in the poll's order", func(t *testing.T) {
+		owner, a, b, c, d := e.user(t), e.user(t), e.user(t), e.user(t), e.user(t)
+		for _, u := range []testUser{a, b, c, d} {
+			e.connect(t, owner, u)
+		}
+		group := e.group(t, owner, "Maths", a, b, c, d)
+		poll := e.sendPoll(t, owner, group.ID, pollBody("library", "cafe", "park"))
+		e.vote(t, a, poll.ID, 1)
+		e.vote(t, b, poll.ID, 1)
+		e.vote(t, c, poll.ID, 1)
+		e.vote(t, d, poll.ID, 1)
+		e.vote(t, owner, poll.ID, 2)
+
+		got := decode[pollVotersBody](t, e.api.Get("/chat/messages/"+poll.ID.String()+"/poll/voters", owner.bearer), http.StatusOK)
+		if len(got.Options) != 3 {
+			t.Fatalf("options = %+v", got.Options)
+		}
+		first := got.Options[0]
+		if first.OptionID != 1 || len(first.Voters) != 3 || *first.Voters[0].ID != d.id || *first.Voters[2].ID != b.id {
+			t.Errorf("option 1 = %+v", first)
+		}
+		if got.Options[1].OptionID != 2 || len(got.Options[1].Voters) != 1 || *got.Options[1].Voters[0].ID != owner.id {
+			t.Errorf("option 2 = %+v", got.Options[1])
+		}
+		if got.Options[2].OptionID != 3 || got.Options[2].Voters == nil || len(got.Options[2].Voters) != 0 {
+			t.Errorf("option 3 = %+v", got.Options[2])
+		}
+	})
+
+	t.Run("blocked students are left out", func(t *testing.T) {
+		owner, a, b := e.user(t), e.user(t), e.user(t)
+		e.connect(t, owner, a)
+		e.connect(t, owner, b)
+		group := e.group(t, owner, "Maths", a, b)
+		poll := e.sendPoll(t, owner, group.ID, pollBody("library", "cafe"))
+		e.vote(t, a, poll.ID, 1)
+		e.vote(t, b, poll.ID, 1)
+		e.block(t, owner, b)
+
+		got := decode[pollVotersBody](t, e.api.Get("/chat/messages/"+poll.ID.String()+"/poll/voters", owner.bearer), http.StatusOK)
+		if voters := got.Options[0].Voters; len(voters) != 1 || *voters[0].ID != a.id {
+			t.Errorf("voters = %+v", voters)
+		}
+	})
+
+	t.Run("anonymous polls, strangers and other messages are refused", func(t *testing.T) {
+		a, b := e.friends(t)
+		outsider := e.user(t)
+		conversation := e.direct(t, a, b)
+		fields := pollFields("library", "cafe")
+		fields["anonymous"] = true
+		anonymous := e.sendPoll(t, a, conversation.ID, map[string]any{"poll": fields})
+		poll := e.sendPoll(t, a, conversation.ID, pollBody("library", "cafe"))
+		text := e.send(t, a, conversation.ID, "hi")
+
+		expectError(t, e.api.Get("/chat/messages/"+anonymous.ID.String()+"/poll/voters", a.bearer), http.StatusForbidden, "poll_anonymous")
+		expectError(t, e.api.Get("/chat/messages/"+poll.ID.String()+"/poll/voters", outsider.bearer), http.StatusNotFound, "not_found")
+		expectError(t, e.api.Get("/chat/messages/"+text.ID.String()+"/poll/voters", a.bearer), http.StatusNotFound, "not_found")
+		if rec := e.api.Get("/chat/messages/" + poll.ID.String() + "/poll/voters"); rec.Code != http.StatusUnauthorized {
+			t.Errorf("no session = %d, want 401", rec.Code)
+		}
+	})
+}

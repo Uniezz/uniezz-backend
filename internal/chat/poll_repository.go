@@ -197,6 +197,40 @@ func (r *pollRepository) recentVoters(ctx context.Context, messageIDs []uuid.UUI
 	return scanVoters(ctx, r.db, "list poll voters", query, messageIDs, viewerID, limit)
 }
 
+// optionVoters is each option's latest voters, by option id, at most limit each
+func (r *pollRepository) optionVoters(ctx context.Context, messageID, viewerID uuid.UUID, limit int) (map[int][]uuid.UUID, error) {
+	query := `
+		SELECT option_id, user_id
+		FROM (
+			SELECT v.option_id, v.user_id,
+				ROW_NUMBER() OVER (PARTITION BY v.option_id ORDER BY v.created_at DESC, v.id DESC) AS n
+			FROM chat_poll_votes v
+			WHERE v.message_id = $1
+			  AND ` + auth.NotHidden("$2", "v.user_id") + `
+		) ranked
+		WHERE n <= $3
+		ORDER BY option_id, n`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, messageID, viewerID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list poll option voters: %w", err)
+	}
+	defer rows.Close()
+
+	voters := map[int][]uuid.UUID{}
+	for rows.Next() {
+		var option int
+		var userID uuid.UUID
+		if err := rows.Scan(&option, &userID); err != nil {
+			return nil, fmt.Errorf("scan poll option voter: %w", err)
+		}
+		voters[option] = append(voters[option], userID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list poll option voters: %w", err)
+	}
+	return voters, nil
+}
+
 func (r *pollRepository) listVotes(ctx context.Context, f pollVoteFilter) ([]pollVoteRow, error) {
 	var args database.Args
 	arg := args.Add
