@@ -34,6 +34,11 @@ type Poll struct {
 	MyVote         []int        `json:"myVote" doc:"Option ids the viewer chose; empty before voting and in stream events, so keep the value from your own vote"`
 }
 
+type PollVote struct {
+	Student Student   `json:"student"`
+	VotedAt time.Time `json:"votedAt"`
+}
+
 type pollRequest struct {
 	Question string `json:"question" minLength:"1" maxLength:"1200" example:"Where do we study on Friday?" doc:"Up to 300 characters after HTML is stripped"`
 	Options  []struct {
@@ -118,4 +123,44 @@ func (h *pollHandler) close(ctx context.Context, in *closeChatPollInput) (*close
 		return nil, errorResponses.Error(err)
 	}
 	return &closeChatPollOutput{Body: *message}, nil
+}
+
+type listChatPollVotesInput struct {
+	ID       uuid.UUID `path:"id" format:"uuid"`
+	OptionID int       `query:"optionId" required:"true" minimum:"1" maximum:"10" doc:"Only students who chose this option"`
+	httpapi.PageQuery
+}
+
+type listChatPollVotesOutput struct {
+	Body struct {
+		Items      []PollVote `json:"items"`
+		NextCursor *string    `json:"nextCursor" nullable:"true" doc:"Pass as cursor to get earlier votes; null on the last page"`
+	}
+}
+
+var listChatPollVotesOperation = auth.Authenticated(huma.Operation{
+	OperationID: "listChatPollVotes",
+	Method:      http.MethodGet,
+	Path:        "/chat/messages/{id}/poll/votes",
+	Summary:     "List who chose an option of a poll message",
+	Description: "Latest vote first. An anonymous poll refuses with 403 poll_anonymous. Students blocked either way or banned are left out here but still counted in the option's votes.",
+	Tags:        []string{"chat"},
+	Errors:      []int{http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound},
+})
+
+func (h *pollHandler) listVotes(ctx context.Context, in *listChatPollVotesInput) (*listChatPollVotesOutput, error) {
+	viewerID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	items, next, err := h.chat.listPollVotes(ctx, pollVoteQuery{ViewerID: viewerID, MessageID: in.ID, OptionID: in.OptionID, Cursor: in.Cursor, Limit: in.Limit})
+	if err != nil {
+		return nil, errorResponses.Error(err)
+	}
+
+	out := &listChatPollVotesOutput{}
+	out.Body.Items = items
+	out.Body.NextCursor = next
+	return out, nil
 }

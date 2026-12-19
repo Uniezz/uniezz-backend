@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/text"
 	"github.com/google/uuid"
 )
@@ -78,6 +79,14 @@ func (c pollChange) payload(now time.Time) (pollPayload, error) {
 type voteChange struct {
 	MessageID uuid.UUID
 	OptionIDs []int
+}
+
+type pollVoteQuery struct {
+	ViewerID  uuid.UUID
+	MessageID uuid.UUID
+	OptionID  int
+	Cursor    string
+	Limit     int
 }
 
 func (p pollPayload) closed(now time.Time) bool {
@@ -160,6 +169,67 @@ func (m Module) closePoll(ctx context.Context, viewerID, messageID uuid.UUID) (*
 	}
 	m.publish(ctx, notes)
 	return m.getMessage(ctx, viewerID, messageID)
+}
+
+func (m Module) listPollVotes(ctx context.Context, q pollVoteQuery) ([]PollVote, *string, error) {
+	filter := pollVoteFilter{ViewerID: q.ViewerID, MessageID: q.MessageID, OptionID: q.OptionID, Limit: q.Limit + 1}
+	if q.Cursor != "" {
+		var after pollVoteCursor
+		if err := httpapi.DecodeCursor(q.Cursor, &after); err != nil {
+			return nil, nil, err
+		}
+		filter.After = &after
+	}
+
+	row, err := m.messages.getVisible(ctx, q.ViewerID, q.MessageID)
+	if err != nil {
+		return nil, nil, err
+	}
+	a, err := m.conversations.access(ctx, q.ViewerID, row.ConversationID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := a.viewable(); err != nil {
+		return nil, nil, err
+	}
+	if row.DeletedAt != nil || row.Kind != MessagePoll {
+		return nil, nil, ErrNotFound
+	}
+	var poll pollPayload
+	if err := json.Unmarshal(row.Payload, &poll); err != nil {
+		return nil, nil, fmt.Errorf("decode poll: %w", err)
+	}
+	if poll.Anonymous {
+		return nil, nil, ErrPollAnonymous
+	}
+	if q.OptionID < 1 || q.OptionID > len(poll.Options) {
+		return nil, nil, ErrInvalidInput
+	}
+
+	rows, err := m.polls.listVotes(ctx, filter)
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, next, err := httpapi.Page(rows, q.Limit, func(last pollVoteRow) any {
+		return pollVoteCursor{CreatedAt: last.CreatedAt, ID: last.ID}
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	userIDs := make([]uuid.UUID, 0, len(rows))
+	for _, r := range rows {
+		userIDs = append(userIDs, r.UserID)
+	}
+	students, err := m.studentMap(ctx, userIDs)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	items := make([]PollVote, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, PollVote{Student: studentOf(students, &r.UserID), VotedAt: r.CreatedAt})
+	}
+	return items, next, nil
 }
 
 func (m Module) pollViews(ctx context.Context, viewerID uuid.UUID, rows []messageRow, now time.Time) (map[uuid.UUID]*Poll, error) {

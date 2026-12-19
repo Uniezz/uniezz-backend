@@ -2734,6 +2734,24 @@ components:
         - nextCursor
         - newerCursor
       type: object
+    ListChatPollVotesOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/PollVote"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Pass as cursor to get earlier votes; null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
     ListChatReactionsOutputBody:
       additionalProperties: false
       properties:
@@ -3962,6 +3980,18 @@ components:
       required:
         - question
         - options
+      type: object
+    PollVote:
+      additionalProperties: false
+      properties:
+        student:
+          $ref: "#/components/schemas/Student"
+        votedAt:
+          format: date-time
+          type: string
+      required:
+        - student
+        - votedAt
       type: object
     Post:
       additionalProperties: false
@@ -9808,6 +9838,95 @@ paths:
       security:
         - bearer: []
       summary: Vote in a poll message, change the vote or take it back
+      tags:
+        - chat
+  /chat/messages/{id}/poll/votes:
+    get:
+      description: Latest vote first. An anonymous poll refuses with 403 poll_anonymous. Students blocked either way or banned are left out here but still counted in the option's votes.
+      operationId: listChatPollVotes
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: Only students who chose this option
+          explode: false
+          in: query
+          name: optionId
+          required: true
+          schema:
+            description: Only students who chose this option
+            format: int64
+            maximum: 10
+            minimum: 1
+            type: integer
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListChatPollVotesOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: List who chose an option of a poll message
       tags:
         - chat
   /chat/messages/{id}/reaction:
