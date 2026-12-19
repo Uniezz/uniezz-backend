@@ -229,6 +229,7 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, voteChatPollOperation, polls.vote)
 	huma.Register(api, closeChatPollOperation, polls.close)
 	huma.Register(api, listChatPollVotesOperation, polls.listVotes)
+	huma.Register(api, getChatPollVotersOperation, polls.voters)
 	huma.Register(api, answerChatEventOperation, events.answer)
 	huma.Register(api, deleteMyChatEventAnswerOperation, events.deleteAnswer)
 	huma.Register(api, cancelChatEventOperation, events.cancel)

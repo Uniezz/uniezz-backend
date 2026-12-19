@@ -2336,6 +2336,19 @@ components:
         - latitude
         - longitude
       type: object
+    GetChatPollVotersOutputBody:
+      additionalProperties: false
+      properties:
+        options:
+          description: One entry per option, in the poll's order
+          items:
+            $ref: "#/components/schemas/PollOptionVoters"
+          type:
+            - array
+            - "null"
+      required:
+        - options
+      type: object
     GetChatUnreadOutputBody:
       additionalProperties: false
       properties:
@@ -3948,6 +3961,25 @@ components:
         - id
         - text
         - votes
+      type: object
+    PollOptionVoters:
+      additionalProperties: false
+      properties:
+        optionId:
+          format: int64
+          maximum: 10
+          minimum: 1
+          type: integer
+        voters:
+          description: Up to 3 latest students who chose this option
+          items:
+            $ref: "#/components/schemas/Student"
+          type:
+            - array
+            - "null"
+      required:
+        - optionId
+        - voters
       type: object
     PollRequest:
       additionalProperties: false
@@ -9838,6 +9870,59 @@ paths:
       security:
         - bearer: []
       summary: Vote in a poll message, change the vote or take it back
+      tags:
+        - chat
+  /chat/messages/{id}/poll/voters:
+    get:
+      description: Up to 3 latest voters per option, so all options show in one request; list one option's voters with listChatPollVotes. An anonymous poll refuses with 403 poll_anonymous. Students blocked either way or banned are left out.
+      operationId: getChatPollVoters
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetChatPollVotersOutputBody"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Get each option's latest voters of a poll message
       tags:
         - chat
   /chat/messages/{id}/poll/votes:

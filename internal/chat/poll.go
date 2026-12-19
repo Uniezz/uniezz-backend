@@ -20,6 +20,8 @@ const (
 	maxPollOptions  = 10
 	maxPollDuration = 30 * 24 * time.Hour
 	shownVoters     = 5
+	// latest voters each option shows in the poll's voters summary
+	shownOptionVoters = 3
 )
 
 type pollChange struct {
@@ -171,6 +173,63 @@ func (m Module) closePoll(ctx context.Context, viewerID, messageID uuid.UUID) (*
 	return m.getMessage(ctx, viewerID, messageID)
 }
 
+// publicPoll is a poll the viewer may see whose voters may be listed
+func (m Module) publicPoll(ctx context.Context, viewerID, messageID uuid.UUID) (pollPayload, error) {
+	row, err := m.messages.getVisible(ctx, viewerID, messageID)
+	if err != nil {
+		return pollPayload{}, err
+	}
+	a, err := m.conversations.access(ctx, viewerID, row.ConversationID)
+	if err != nil {
+		return pollPayload{}, err
+	}
+	if err := a.viewable(); err != nil {
+		return pollPayload{}, err
+	}
+	if row.DeletedAt != nil || row.Kind != MessagePoll {
+		return pollPayload{}, ErrNotFound
+	}
+	var poll pollPayload
+	if err := json.Unmarshal(row.Payload, &poll); err != nil {
+		return pollPayload{}, fmt.Errorf("decode poll: %w", err)
+	}
+	if poll.Anonymous {
+		return pollPayload{}, ErrPollAnonymous
+	}
+	return poll, nil
+}
+
+// listPollOptionVoters gives each option's latest voters, in the poll's order, so a client shows them all
+// in one request before listing one option's voters page by page
+func (m Module) listPollOptionVoters(ctx context.Context, viewerID, messageID uuid.UUID) ([]PollOptionVoters, error) {
+	poll, err := m.publicPoll(ctx, viewerID, messageID)
+	if err != nil {
+		return nil, err
+	}
+	voterIDs, err := m.polls.optionVoters(ctx, messageID, viewerID, shownOptionVoters)
+	if err != nil {
+		return nil, err
+	}
+	var everyone []uuid.UUID
+	for _, list := range voterIDs {
+		everyone = append(everyone, list...)
+	}
+	students, err := m.studentMap(ctx, everyone)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]PollOptionVoters, 0, len(poll.Options))
+	for _, o := range poll.Options {
+		voters := make([]Student, 0, len(voterIDs[o.ID]))
+		for _, voter := range voterIDs[o.ID] {
+			voters = append(voters, studentOf(students, &voter))
+		}
+		out = append(out, PollOptionVoters{OptionID: o.ID, Voters: voters})
+	}
+	return out, nil
+}
+
 func (m Module) listPollVotes(ctx context.Context, q pollVoteQuery) ([]PollVote, *string, error) {
 	filter := pollVoteFilter{ViewerID: q.ViewerID, MessageID: q.MessageID, OptionID: q.OptionID, Limit: q.Limit + 1}
 	if q.Cursor != "" {
@@ -181,26 +240,9 @@ func (m Module) listPollVotes(ctx context.Context, q pollVoteQuery) ([]PollVote,
 		filter.After = &after
 	}
 
-	row, err := m.messages.getVisible(ctx, q.ViewerID, q.MessageID)
+	poll, err := m.publicPoll(ctx, q.ViewerID, q.MessageID)
 	if err != nil {
 		return nil, nil, err
-	}
-	a, err := m.conversations.access(ctx, q.ViewerID, row.ConversationID)
-	if err != nil {
-		return nil, nil, err
-	}
-	if err := a.viewable(); err != nil {
-		return nil, nil, err
-	}
-	if row.DeletedAt != nil || row.Kind != MessagePoll {
-		return nil, nil, ErrNotFound
-	}
-	var poll pollPayload
-	if err := json.Unmarshal(row.Payload, &poll); err != nil {
-		return nil, nil, fmt.Errorf("decode poll: %w", err)
-	}
-	if poll.Anonymous {
-		return nil, nil, ErrPollAnonymous
 	}
 	if q.OptionID < 1 || q.OptionID > len(poll.Options) {
 		return nil, nil, ErrInvalidInput
