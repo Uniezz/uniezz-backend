@@ -25,6 +25,7 @@ var (
 	ErrTooManyStreams    = errors.New("too many open streams")
 	ErrDraining          = errors.New("the server is shutting down")
 	ErrPollClosed        = errors.New("the poll is closed")
+	ErrPollAnonymous     = errors.New("the poll is anonymous")
 	ErrEventCanceled     = errors.New("the event was canceled")
 	ErrEventEnded        = errors.New("the event has ended")
 	ErrLocationNotLive   = errors.New("the location is not shared live any more")
@@ -50,6 +51,7 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrTooManyStreams, Status: http.StatusServiceUnavailable, Code: "too_many_streams"},
 	{Err: ErrDraining, Status: http.StatusTooManyRequests, Code: "shutting_down"},
 	{Err: ErrPollClosed, Status: http.StatusConflict, Code: "poll_closed"},
+	{Err: ErrPollAnonymous, Status: http.StatusForbidden, Code: "poll_anonymous"},
 	{Err: ErrEventCanceled, Status: http.StatusConflict, Code: "event_canceled"},
 	{Err: ErrEventEnded, Status: http.StatusConflict, Code: "event_ended"},
 	{Err: ErrLocationNotLive, Status: http.StatusConflict, Code: "location_not_live"},

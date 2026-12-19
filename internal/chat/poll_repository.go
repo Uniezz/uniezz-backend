@@ -3,11 +3,32 @@ package chat
 import (
 	"context"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/google/uuid"
 )
+
+type pollVoteRow struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	CreatedAt time.Time
+}
+
+type pollVoteFilter struct {
+	ViewerID  uuid.UUID
+	MessageID uuid.UUID
+	OptionID  int
+	After     *pollVoteCursor
+	Limit     int
+}
+
+type pollVoteCursor struct {
+	CreatedAt time.Time `json:"c"`
+	ID        uuid.UUID `json:"i"`
+}
 
 type pollRepository struct {
 	db database.DB
@@ -174,6 +195,43 @@ func (r *pollRepository) recentVoters(ctx context.Context, messageIDs []uuid.UUI
 		WHERE n <= $3
 		ORDER BY message_id, n`
 	return scanVoters(ctx, r.db, "list poll voters", query, messageIDs, viewerID, limit)
+}
+
+func (r *pollRepository) listVotes(ctx context.Context, f pollVoteFilter) ([]pollVoteRow, error) {
+	var args database.Args
+	arg := args.Add
+	where := []string{
+		"v.message_id = " + arg(f.MessageID),
+		"v.option_id = " + arg(f.OptionID),
+		auth.NotHidden(arg(f.ViewerID), "v.user_id"),
+	}
+	if f.After != nil {
+		where = append(where, "(v.created_at, v.id) < ("+arg(f.After.CreatedAt)+", "+arg(f.After.ID)+")")
+	}
+	query := `
+		SELECT v.id, v.user_id, v.created_at
+		FROM chat_poll_votes v
+		WHERE ` + strings.Join(where, " AND ") + `
+		ORDER BY v.created_at DESC, v.id DESC
+		LIMIT ` + arg(f.Limit)
+	rows, err := r.db.Conn(ctx).Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list poll votes: %w", err)
+	}
+	defer rows.Close()
+
+	var out []pollVoteRow
+	for rows.Next() {
+		var row pollVoteRow
+		if err := rows.Scan(&row.ID, &row.UserID, &row.CreatedAt); err != nil {
+			return nil, fmt.Errorf("scan poll vote: %w", err)
+		}
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list poll votes: %w", err)
+	}
+	return out, nil
 }
 
 func scanVoters(ctx context.Context, db database.DB, what, query string, args ...any) (map[uuid.UUID][]uuid.UUID, error) {

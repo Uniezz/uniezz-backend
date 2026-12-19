@@ -301,3 +301,88 @@ func TestVotePoll(t *testing.T) {
 		}
 	})
 }
+
+type pollVotePage struct {
+	Items      []PollVote `json:"items"`
+	NextCursor *string    `json:"nextCursor"`
+}
+
+func TestListPollVotes(t *testing.T) {
+	e := newTestEnv(t)
+
+	t.Run("lists who chose an option, latest first, and pages", func(t *testing.T) {
+		owner, a, b, c := e.user(t), e.user(t), e.user(t), e.user(t)
+		for _, u := range []testUser{a, b, c} {
+			e.connect(t, owner, u)
+		}
+		group := e.group(t, owner, "Maths", a, b, c)
+		poll := e.sendPoll(t, owner, group.ID, pollBody("library", "cafe"))
+		e.vote(t, a, poll.ID, 1)
+		e.vote(t, b, poll.ID, 2)
+		e.vote(t, c, poll.ID, 1)
+		path := "/chat/messages/" + poll.ID.String() + "/poll/votes?optionId=1"
+
+		first := decode[pollVotePage](t, e.api.Get(path+"&limit=1", owner.bearer), http.StatusOK)
+		if len(first.Items) != 1 || *first.Items[0].Student.ID != c.id || first.NextCursor == nil {
+			t.Fatalf("first page = %+v", first)
+		}
+		next := decode[pollVotePage](t, e.api.Get(path+"&limit=1&cursor="+*first.NextCursor, owner.bearer), http.StatusOK)
+		if len(next.Items) != 1 || *next.Items[0].Student.ID != a.id || next.NextCursor != nil {
+			t.Errorf("second page = %+v", next)
+		}
+	})
+
+	t.Run("blocked students are left out of the list but stay in the count", func(t *testing.T) {
+		owner, a, b := e.user(t), e.user(t), e.user(t)
+		e.connect(t, owner, a)
+		e.connect(t, owner, b)
+		group := e.group(t, owner, "Maths", a, b)
+		poll := e.sendPoll(t, owner, group.ID, pollBody("library", "cafe"))
+		e.vote(t, a, poll.ID, 1)
+		e.vote(t, b, poll.ID, 1)
+		e.block(t, owner, b)
+
+		page := decode[pollVotePage](t, e.api.Get("/chat/messages/"+poll.ID.String()+"/poll/votes?optionId=1", owner.bearer), http.StatusOK)
+		if len(page.Items) != 1 || *page.Items[0].Student.ID != a.id {
+			t.Errorf("items = %+v", page.Items)
+		}
+		got := decode[Message](t, e.api.Get("/chat/messages/"+poll.ID.String(), owner.bearer), http.StatusOK)
+		if got.Poll.Options[0].Votes != 2 {
+			t.Errorf("votes = %d, want 2", got.Poll.Options[0].Votes)
+		}
+	})
+
+	t.Run("an anonymous poll does not list its voters", func(t *testing.T) {
+		a, b := e.friends(t)
+		fields := pollFields("library", "cafe")
+		fields["anonymous"] = true
+		poll := e.sendPoll(t, a, e.direct(t, a, b).ID, map[string]any{"poll": fields})
+		e.vote(t, b, poll.ID, 1)
+
+		expectError(t, e.api.Get("/chat/messages/"+poll.ID.String()+"/poll/votes?optionId=1", a.bearer), http.StatusForbidden, "poll_anonymous")
+	})
+
+	t.Run("strangers, other messages and bad input are refused", func(t *testing.T) {
+		a, b := e.friends(t)
+		outsider := e.user(t)
+		conversation := e.direct(t, a, b)
+		poll := e.sendPoll(t, a, conversation.ID, pollBody("library", "cafe"))
+		text := e.send(t, a, conversation.ID, "hi")
+		path := "/chat/messages/" + poll.ID.String() + "/poll/votes"
+
+		expectError(t, e.api.Get(path+"?optionId=1", outsider.bearer), http.StatusNotFound, "not_found")
+		expectError(t, e.api.Get("/chat/messages/"+text.ID.String()+"/poll/votes?optionId=1", a.bearer), http.StatusNotFound, "not_found")
+		expectError(t, e.api.Get(path+"?optionId=3", a.bearer), http.StatusBadRequest, "invalid_input")
+		expectError(t, e.api.Get(path+"?optionId=1&cursor=broken", a.bearer), http.StatusBadRequest, "invalid_cursor")
+		if rec := e.api.Get(path, a.bearer); rec.Code != http.StatusUnprocessableEntity && rec.Code != http.StatusBadRequest {
+			t.Errorf("missing optionId = %d", rec.Code)
+		}
+	})
+
+	t.Run("listing poll votes needs a session", func(t *testing.T) {
+		rec := e.api.Get("/chat/messages/" + uuid.NewString() + "/poll/votes?optionId=1")
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("status = %d, want 401", rec.Code)
+		}
+	})
+}
