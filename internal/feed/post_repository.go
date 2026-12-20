@@ -524,7 +524,7 @@ func (r *postRepository) chatCards(ctx context.Context, viewerID uuid.UUID, ids 
 			LIMIT 1
 		) img ON TRUE
 		WHERE p.id = ANY($3) AND ` + auth.NotHidden("$1", "p.author_id")
-	rows, err := r.db.Conn(ctx).Query(ctx, query, viewerID, translate.Language(""), ids)
+	rows, err := r.db.Conn(ctx).Query(ctx, query, viewerID, translate.Original, ids)
 	if err != nil {
 		return nil, fmt.Errorf("list post cards: %w", err)
 	}

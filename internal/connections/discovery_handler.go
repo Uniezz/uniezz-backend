@@ -57,7 +57,7 @@ var discoverOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/connections/discover",
 	Summary:     "Discover anonymous students",
-	Description: "A deck of up to limit cards, best match first, with no cursor: liked, hidden, blocked and connected students and those passed in the last 30 days are left out, so the next call shows the next cards. Both students must be open to the mode, and dating shows only adults. A card never contains the user id, name, photos, faculty, programme or year; issuing its candidateId is the only write. likesRemaining and likesResetAt let a client stop a like the limit would refuse. The bio comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written.",
+	Description: "A deck of up to limit cards, best match first, with no cursor: liked, hidden, blocked and connected students and those passed in the last 30 days are left out, so the next call shows the next cards. Both students must be open to the mode, and dating shows only adults. A card never contains the user id, name, photos, faculty, programme or year; issuing its candidateId is the only write. likesRemaining and likesResetAt let a client stop a like the limit would refuse. The bio comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready and translateContent is on, otherwise as written.",
 	Tags:        []string{"connections"},
 	Errors:      []int{http.StatusBadRequest},
 })

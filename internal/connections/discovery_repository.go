@@ -133,16 +133,18 @@ func (r *discoveryRepository) find(ctx context.Context, f discoveryFilter) ([]ca
 	return cards, nil
 }
 
-func (r *discoveryRepository) userLanguage(ctx context.Context, userID uuid.UUID) (string, error) {
+// readingSettings is the student's interface language and whether they read other students' text translated
+func (r *discoveryRepository) readingSettings(ctx context.Context, userID uuid.UUID) (string, bool, error) {
 	var lang string
-	err := r.db.Conn(ctx).QueryRow(ctx, `SELECT language FROM user_languages WHERE id = $1`, userID).Scan(&lang)
+	var translateContent bool
+	err := r.db.Conn(ctx).QueryRow(ctx, `SELECT language, translate_content FROM user_languages WHERE id = $1`, userID).Scan(&lang, &translateContent)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
+		return "", true, nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("get user language: %w", err)
+		return "", false, fmt.Errorf("get reading settings: %w", err)
 	}
-	return lang, nil
+	return lang, translateContent, nil
 }
 
 func (r *discoveryRepository) candidates(ctx context.Context, viewerID uuid.UUID, userIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {

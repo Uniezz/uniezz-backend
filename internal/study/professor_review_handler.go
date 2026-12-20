@@ -75,7 +75,7 @@ var listProfessorReviewsOperation = auth.Optional(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/study/professors/{id}/reviews",
 	Summary:     "List the reviews of a professor",
-	Description: "Newest first. Reviews of blocked students are left out. Open to guests without a session. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready, otherwise as written; authors always get their own original.",
+	Description: "Newest first. Reviews of blocked students are left out. Open to guests without a session. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready and translateContent is on, otherwise as written; authors always get their own original.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
 })
