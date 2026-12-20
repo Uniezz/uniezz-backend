@@ -8,9 +8,9 @@ import (
 )
 
 func (m Module) readingLanguage(ctx context.Context, viewerID uuid.UUID) (translate.Language, error) {
-	lang, err := m.discovery.userLanguage(ctx, viewerID)
+	lang, translateContent, err := m.discovery.readingSettings(ctx, viewerID)
 	if err != nil {
 		return "", err
 	}
-	return translate.ReadingLanguage(lang), nil
+	return translate.ReadingLanguage(lang, translateContent), nil
 }

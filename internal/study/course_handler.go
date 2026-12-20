@@ -91,7 +91,7 @@ var listCoursesOperation = auth.Optional(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/study/courses",
 	Summary:     "List courses",
-	Description: "Newest first. Filters combine: a course must match every filter that is set. Open to guests without a session. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready, otherwise as written; authors always get their own original.",
+	Description: "Newest first. Filters combine: a course must match every filter that is set. Open to guests without a session. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready and translateContent is on, otherwise as written; authors always get their own original.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusBadRequest},
 })
@@ -132,7 +132,7 @@ var listSimilarCoursesOperation = auth.Optional(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/study/courses/similar",
 	Summary:     "List courses of a faculty whose names are similar to a given name",
-	Description: "Up to 5 courses, most similar first, ignoring case, accents and small typos. Not paginated by design: it suggests existing courses before a student creates a new one. Open to guests without a session. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready, otherwise as written; authors always get their own original.",
+	Description: "Up to 5 courses, most similar first, ignoring case, accents and small typos. Not paginated by design: it suggests existing courses before a student creates a new one. Open to guests without a session. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready and translateContent is on, otherwise as written; authors always get their own original.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusBadRequest},
 })
@@ -166,7 +166,7 @@ var getCourseOperation = auth.Optional(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/study/courses/{id}",
 	Summary:     "Get a course",
-	Description: "Returns the course with its average rating. Open to guests without a session. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready, otherwise as written; authors always get their own original.",
+	Description: "Returns the course with its average rating. Open to guests without a session. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready and translateContent is on, otherwise as written; authors always get their own original.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusNotFound},
 })
@@ -263,7 +263,7 @@ var rateCourseOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodPut,
 	Path:        "/study/courses/{id}/rating",
 	Summary:     "Rate a course",
-	Description: "One rating per student; rating again replaces the previous one. Returns the course with its new average. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.",
+	Description: "One rating per student; rating again replaces the previous one. Returns the course with its new average. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready and translateContent is on, otherwise as written; authors always get their own original.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
 })

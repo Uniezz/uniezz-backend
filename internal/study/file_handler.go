@@ -94,7 +94,7 @@ var listCourseFilesOperation = auth.Optional(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/study/courses/{id}/files",
 	Summary:     "List the files of a course",
-	Description: "Newest first. Files of blocked students are left out. Open to guests without a session, who get no author or download link. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready, otherwise as written; authors always get their own original.",
+	Description: "Newest first. Files of blocked students are left out. Open to guests without a session, who get no author or download link. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready and translateContent is on, otherwise as written; authors always get their own original.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
 })
@@ -137,7 +137,7 @@ var searchFilesOperation = auth.Optional(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/study/files",
 	Summary:     "Search files of all courses",
-	Description: "Newest first. Filters combine and apply to the course of the file. Files of blocked students are left out. Guests may call it without a session; they get no author or link, and mine=true gives them an empty list. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready, otherwise as written; authors always get their own original.",
+	Description: "Newest first. Filters combine and apply to the course of the file. Files of blocked students are left out. Guests may call it without a session; they get no author or link, and mine=true gives them an empty list. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en; guests pl) once a translation is ready and translateContent is on, otherwise as written; authors always get their own original.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusBadRequest},
 })
@@ -176,7 +176,7 @@ var getFileOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/study/files/{id}",
 	Summary:     "Get a file",
-	Description: "A file of a blocked student is not found. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready, otherwise as written; authors always get their own original.",
+	Description: "A file of a blocked student is not found. Text comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready and translateContent is on, otherwise as written; authors always get their own original.",
 	Tags:        []string{"study"},
 	Errors:      []int{http.StatusNotFound},
 })

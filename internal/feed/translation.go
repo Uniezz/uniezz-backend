@@ -11,9 +11,9 @@ func (m Module) readingLanguage(ctx context.Context, viewerID uuid.UUID) (transl
 	if viewerID == uuid.Nil {
 		return translate.Polish, nil
 	}
-	lang, err := m.translations.userLanguage(ctx, viewerID)
+	lang, translateContent, err := m.translations.readingSettings(ctx, viewerID)
 	if err != nil {
 		return "", err
 	}
-	return translate.ReadingLanguage(lang), nil
+	return translate.ReadingLanguage(lang, translateContent), nil
 }

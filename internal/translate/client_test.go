@@ -130,22 +130,24 @@ func TestTranslate(t *testing.T) {
 
 func TestReadingLanguage(t *testing.T) {
 	cases := []struct {
-		name string
-		user string
-		want Language
+		name      string
+		user      string
+		translate bool
+		want      Language
 	}{
-		{"polish reads polish", "pl", Polish},
-		{"english reads english", "en", English},
-		{"ukrainian reads ukrainian", "uk", Ukrainian},
-		{"russian reads russian", "ru", Russian},
-		{"belarusian reads russian", "be", Russian},
-		{"german reads english", "de", English},
-		{"spanish reads english", "es", English},
+		{"polish reads polish", "pl", true, Polish},
+		{"english reads english", "en", true, English},
+		{"ukrainian reads ukrainian", "uk", true, Ukrainian},
+		{"russian reads russian", "ru", true, Russian},
+		{"belarusian reads russian", "be", true, Russian},
+		{"german reads english", "de", true, English},
+		{"spanish reads english", "es", true, English},
+		{"translation off reads the original", "pl", false, Original},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := ReadingLanguage(tc.user); got != tc.want {
-				t.Errorf("ReadingLanguage(%q) = %q, want %q", tc.user, got, tc.want)
+			if got := ReadingLanguage(tc.user, tc.translate); got != tc.want {
+				t.Errorf("ReadingLanguage(%q, %v) = %q, want %q", tc.user, tc.translate, got, tc.want)
 			}
 		})
 	}

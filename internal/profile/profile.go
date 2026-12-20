@@ -47,34 +47,35 @@ func (m Module) profile(ctx context.Context, userID uuid.UUID, roles []auth.Role
 	openTo := connectionPreferences.OpenTo
 
 	out := &Profile{
-		ID:             p.ID,
-		Email:          p.Email,
-		FirstName:      p.FirstName,
-		LastName:       p.LastName,
-		Username:       p.Username,
-		Gender:         p.Gender,
-		BirthDate:      birthDate,
-		OpenTo:         openTo,
-		Intent:         connectionPreferences.Intent,
-		Language:       p.Language,
-		UniversityID:   p.UniversityID,
-		Programmes:     make([]Programme, 0, len(programmes)),
-		AvatarURL:      m.media.URLOrNil(ctx, p.Avatar),
-		BannerURL:      m.media.URLOrNil(ctx, p.Banner),
-		Bio:            p.Bio,
-		SongURL:        p.SongURL,
-		Interests:      text.NonNil(p.Interests),
-		Privacy:        p.Privacy.withDefaults(),
-		Coins:          coins,
-		Roles:          text.NonNil(roles),
-		RoleName:       p.RoleName,
-		Permissions:    text.NonNil(permissions),
-		FollowersCount: followersCount,
-		FollowingCount: followingCount,
-		FollowedByMe:   false,
-		OnboardedAt:    p.OnboardedAt,
-		Verified:       p.Verified,
-		CreatedAt:      p.CreatedAt,
+		ID:               p.ID,
+		Email:            p.Email,
+		FirstName:        p.FirstName,
+		LastName:         p.LastName,
+		Username:         p.Username,
+		Gender:           p.Gender,
+		BirthDate:        birthDate,
+		OpenTo:           openTo,
+		Intent:           connectionPreferences.Intent,
+		Language:         p.Language,
+		TranslateContent: p.TranslateContent,
+		UniversityID:     p.UniversityID,
+		Programmes:       make([]Programme, 0, len(programmes)),
+		AvatarURL:        m.media.URLOrNil(ctx, p.Avatar),
+		BannerURL:        m.media.URLOrNil(ctx, p.Banner),
+		Bio:              p.Bio,
+		SongURL:          p.SongURL,
+		Interests:        text.NonNil(p.Interests),
+		Privacy:          p.Privacy.withDefaults(),
+		Coins:            coins,
+		Roles:            text.NonNil(roles),
+		RoleName:         p.RoleName,
+		Permissions:      text.NonNil(permissions),
+		FollowersCount:   followersCount,
+		FollowingCount:   followingCount,
+		FollowedByMe:     false,
+		OnboardedAt:      p.OnboardedAt,
+		Verified:         p.Verified,
+		CreatedAt:        p.CreatedAt,
 	}
 	for _, row := range programmes {
 		out.Programmes = append(out.Programmes, toProgramme(row))
@@ -113,6 +114,7 @@ type profileChange struct {
 	OpenTo           *[]string
 	Intent           *string
 	Language         *Language
+	TranslateContent *bool
 	Bio              *string
 	SongURL          *string
 	Interests        *[]string
@@ -146,6 +148,7 @@ func (c profileChange) fields() (profileFields, error) {
 		}
 	}
 	f.Language = c.Language
+	f.TranslateContent = c.TranslateContent
 	f.Privacy = c.Privacy
 	return f, nil
 }
