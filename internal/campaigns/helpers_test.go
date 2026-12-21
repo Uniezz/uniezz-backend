@@ -111,7 +111,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	e.exec(t, "INSERT INTO universities (id, name, auth_type, position) VALUES ($1, 'Uczelnia Testowa', 'OTP', 1000)", e.university)
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM universities WHERE id = $1", e.university) })
 
-	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
+	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("auth.New failed: %v", err)
 	}

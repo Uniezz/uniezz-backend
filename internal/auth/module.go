@@ -2,6 +2,7 @@
 package auth
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"time"
@@ -15,6 +16,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// UniversityImporter imports a university's programmes and professors from POL-on, inside the caller's transaction.
+type UniversityImporter interface {
+	ImportUniversity(ctx context.Context, id UniversityID) error
+}
+
 type Module struct {
 	tx           database.Transactor
 	universities *universityRepository
@@ -24,12 +30,13 @@ type Module struct {
 	guard        *guard
 	roles        *roleRepository
 	bans         *banRepository
+	catalogue    UniversityImporter
 
 	webRedirectURL    string
 	mobileRedirectURL string
 }
 
-func New(pool *pgxpool.Pool, cfg *config.Config, sender otpSender, profiles ProfileInitializer, referrals ReferralRewarder, accounts AccountDeleter, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, cfg *config.Config, sender otpSender, profiles ProfileInitializer, referrals ReferralRewarder, accounts AccountDeleter, catalogue UniversityImporter, runner *jobs.Runner) (Module, error) {
 	clients, err := newUsosClients(cfg)
 	if err != nil {
 		return Module{}, err
@@ -66,6 +73,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config, sender otpSender, profiles Prof
 		guard:             &guard{sessions: sessions, sessionTTL: defaultSessionTTL, now: time.Now},
 		roles:             newRoleRepository(db),
 		bans:              newBanRepository(db),
+		catalogue:         catalogue,
 		webRedirectURL:    cfg.AppWebURL + "/auth/done",
 		mobileRedirectURL: cfg.AppMobileScheme,
 	}

@@ -127,7 +127,10 @@ func (m Module) createUniversity(ctx context.Context, c universityChange) (*Univ
 		if err := m.universities.addDomains(ctx, f.ID, f.Domains); err != nil {
 			return err
 		}
-		return m.universities.addFaculties(ctx, f.ID, f.Faculties)
+		if err := m.universities.addFaculties(ctx, f.ID, f.Faculties); err != nil {
+			return err
+		}
+		return m.importCatalogue(ctx, f)
 	})
 	if err != nil {
 		return nil, err
@@ -161,12 +164,23 @@ func (m Module) replaceUniversity(ctx context.Context, c universityChange) (*Uni
 		if updated != int64(len(kept)) {
 			return ErrInvalidInput
 		}
-		return m.universities.addFaculties(ctx, f.ID, f.Faculties)
+		if err := m.universities.addFaculties(ctx, f.ID, f.Faculties); err != nil {
+			return err
+		}
+		return m.importCatalogue(ctx, f)
 	})
 	if err != nil {
 		return nil, err
 	}
 	return m.university(ctx, f.ID)
+}
+
+// a university saved with a POL-on institution gets its programmes and professors now, not at the next monthly import
+func (m Module) importCatalogue(ctx context.Context, f universityFields) error {
+	if f.RadonInstitutionID == nil {
+		return nil
+	}
+	return m.catalogue.ImportUniversity(ctx, f.ID)
 }
 
 func (f universityFields) keptFaculties() []uuid.UUID {

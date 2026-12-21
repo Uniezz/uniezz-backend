@@ -204,7 +204,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		push:       &fakePush{},
 		media:      &fakeMedia{pool: pool, deleted: map[uuid.UUID]bool{}},
 	}
-	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
+	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("auth.New failed: %v", err)
 	}

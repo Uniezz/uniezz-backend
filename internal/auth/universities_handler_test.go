@@ -22,22 +22,42 @@ import (
 )
 
 type universitiesEnv struct {
-	pool   *pgxpool.Pool
-	module Module
-	api    humatest.TestAPI
+	pool     *pgxpool.Pool
+	module   Module
+	api      humatest.TestAPI
+	imported *fakeImporter
+}
+
+type fakeImporter struct {
+	mu  sync.Mutex
+	ids []UniversityID
+}
+
+func (f *fakeImporter) ImportUniversity(_ context.Context, id UniversityID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ids = append(f.ids, id)
+	return nil
+}
+
+func (f *fakeImporter) has(id string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Contains(f.ids, UniversityID(id))
 }
 
 func newUniversitiesEnv(t *testing.T) *universitiesEnv {
 	t.Helper()
 	pool := setupTestDB(t)
-	m, err := New(pool, &config.Config{}, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
+	imported := &fakeImporter{}
+	m, err := New(pool, &config.Config{}, nil, nil, nil, nil, imported, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 	_, api := humatest.New(t, httpapi.NewConfig(&config.Config{}))
 	api.UseMiddleware(m.Guard(api))
 	m.Register(api)
-	return &universitiesEnv{pool: pool, module: m, api: api}
+	return &universitiesEnv{pool: pool, module: m, api: api, imported: imported}
 }
 
 func (e *universitiesEnv) bearer(t *testing.T, roles ...Role) string {
@@ -171,6 +191,9 @@ func TestCreateUniversity(t *testing.T) {
 		if !u.acceptsEmail("jan@" + strings.ToUpper(domain)) {
 			t.Error("expected the new domain to be accepted")
 		}
+		if e.imported.has(id) {
+			t.Error("a university without a POL-on institution was imported")
+		}
 	})
 
 	t.Run("an id that exists is a conflict", func(t *testing.T) {
@@ -258,6 +281,9 @@ func TestReplaceUniversity(t *testing.T) {
 		if got.Name != "Nowa Nazwa Uczelni" || len(got.Domains) != 2 || len(got.Faculties) != 1 || got.Faculties[0].Name != "Wydział Jedyny" ||
 			got.RadonInstitutionID == nil || *got.RadonInstitutionID != radon {
 			t.Errorf("replaced = %+v", got)
+		}
+		if !e.imported.has(id) {
+			t.Error("a university saved with a POL-on institution was not imported")
 		}
 	})
 
