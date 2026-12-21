@@ -43,14 +43,36 @@ func (m Module) claimMedia(ctx context.Context, userID uuid.UUID, slot mediaSlot
 		return nil, nil
 	}
 
-	err = m.media.Claim(ctx, *mediaID, userID, slot.kind)
-	if errors.Is(err, media.ErrNotFound) || errors.Is(err, media.ErrUploadMismatch) {
-		return nil, errors.Join(slot.invalid, err)
+	if err := m.checkGIF(ctx, userID, *mediaID, slot.kind); err != nil {
+		return nil, slot.uploadError(err)
 	}
+	err = m.media.Claim(ctx, *mediaID, userID, slot.kind)
 	if err != nil {
-		return nil, err
+		return nil, slot.uploadError(err)
 	}
 	return mediaID, nil
+}
+
+func (s mediaSlot) uploadError(err error) error {
+	if errors.Is(err, media.ErrNotFound) || errors.Is(err, media.ErrUploadMismatch) {
+		return errors.Join(s.invalid, err)
+	}
+	return err
+}
+
+func (m Module) checkGIF(ctx context.Context, userID, mediaID uuid.UUID, kind media.Kind) error {
+	gif, err := m.media.IsPendingGIF(ctx, mediaID, userID, kind)
+	if err != nil || !gif {
+		return err
+	}
+	allowed, err := m.rewards.MayUseGIFAvatar(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return ErrGIFLocked
+	}
+	return nil
 }
 
 func (m Module) removeMedia(ctx context.Context, userID uuid.UUID, slot mediaSlot) error {

@@ -26,6 +26,10 @@ const (
 	EventCommentLike   Event = "comment_like"
 	EventCourseComment Event = "course_comment"
 	EventReferral      Event = "referral"
+	EventGift          Event = "gift"
+	EventSuperLike     Event = "super_like"
+	EventCampaign      Event = "campaign"
+	EventNudge         Event = "nudge"
 	EventRead          Event = "read"
 	EventModeration    Event = "moderation"
 
@@ -42,6 +46,9 @@ type SendArgs struct {
 	PostID         *uuid.UUID              `json:"postId,omitempty"`
 	CommentID      *uuid.UUID              `json:"commentId,omitempty"`
 	CourseID       *uuid.UUID              `json:"courseId,omitempty"`
+	ItemID         *uuid.UUID              `json:"itemId,omitempty"`
+	Mode           string                  `json:"mode,omitempty"`
+	Campaign       *Campaign               `json:"campaign,omitempty"`
 	GroupName      *string                 `json:"groupName,omitempty"`
 	Preview        string                  `json:"preview,omitempty"`
 	Emoji          string                  `json:"emoji,omitempty"`
@@ -59,7 +66,7 @@ func (m Module) send(ctx context.Context, args SendArgs) error {
 		return err
 	}
 	var name *string
-	if args.Event != EventRead {
+	if args.Event != EventRead && args.ActorID != uuid.Nil {
 		if name, err = m.students.displayName(ctx, args.ActorID); err != nil {
 			return err
 		}
@@ -94,6 +101,9 @@ func message(args SendArgs, name *string, t targetRow) expoMessage {
 	if id, ok := args.Notifications[t.UserID]; ok {
 		data["notificationId"] = id.String()
 	}
+	if args.Mode != "" {
+		data["mode"] = args.Mode
+	}
 	threadID := ""
 	if args.ConversationID != nil {
 		threadID = args.ConversationID.String()
@@ -118,8 +128,10 @@ func message(args SendArgs, name *string, t targetRow) expoMessage {
 		body = fmt.Sprintf(phrase(args.Event, t.Language), args.Emoji, orPhoto(args.Preview))
 	case EventGroupAdded:
 		body = fmt.Sprintf(phrase(args.Event, t.Language), actor)
-	case EventModeration, EventVerificationApproved, EventVerificationDeclined:
+	case EventModeration, EventVerificationApproved, EventVerificationDeclined, EventNudge:
 		title, body = fallbackTitle, phrase(args.Event, t.Language)
+	case EventCampaign:
+		return campaignMessage(*args.Campaign, t, data)
 	default:
 		data["userId"] = args.ActorID.String()
 		if args.Others > 0 {

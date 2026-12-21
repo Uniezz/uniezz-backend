@@ -2,6 +2,7 @@ package rewards
 
 import (
 	"regexp"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/Uniezz/uniezz-backend/internal/text"
@@ -12,9 +13,32 @@ const (
 	maxChallengeLangs    = 10
 	maxChallengeTitle    = 80
 	maxChallengeDescribe = 300
+	maxBadgeRunes        = 10
 )
 
-var languageCode = regexp.MustCompile(`^[a-z]{2}$`)
+var (
+	languageCode = regexp.MustCompile(`^[a-z]{2}$`)
+	frameKey     = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
+)
+
+func cleanItemValue(kind ItemKind, value string) (string, error) {
+	value = text.Plain(value, false)
+	if kind == ItemFrame {
+		if !frameKey.MatchString(value) {
+			return "", ErrInvalidInput
+		}
+		return value, nil
+	}
+	if value == "" || utf8.RuneCountInString(value) > maxBadgeRunes {
+		return "", ErrInvalidInput
+	}
+	for _, r := range value {
+		if unicode.IsLetter(r) || unicode.IsSpace(r) {
+			return "", ErrInvalidInput
+		}
+	}
+	return value, nil
+}
 
 func cleanTexts(in map[string]ChallengeText) (map[string]ChallengeText, error) {
 	if _, ok := in[defaultLanguage]; !ok || len(in) > maxChallengeLangs {

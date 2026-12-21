@@ -23,6 +23,20 @@ type grantCursor struct {
 	ID        uuid.UUID `json:"i"`
 }
 
+type spendRow struct {
+	ID        uuid.UUID
+	Reason    SpendReason
+	ItemKind  *ItemKind
+	ItemValue *string
+	Amount    int
+	CreatedAt time.Time
+}
+
+type spendCursor struct {
+	CreatedAt time.Time `json:"c"`
+	ID        uuid.UUID `json:"i"`
+}
+
 type coinRepository struct {
 	db database.DB
 }
@@ -75,6 +89,62 @@ func (r *coinRepository) addToBalance(ctx context.Context, userID uuid.UUID, amo
 	return nil
 }
 
+func (r *coinRepository) takeFromBalance(ctx context.Context, userID uuid.UUID, amount int) error {
+	const query = `UPDATE coin_balances SET coins = coins - $2 WHERE user_id = $1 AND coins >= $2`
+	result, err := r.db.Conn(ctx).Exec(ctx, query, userID, amount)
+	if err != nil {
+		return fmt.Errorf("take from coin balance: %w", err)
+	}
+	if result.RowsAffected() == 0 {
+		return ErrNotEnoughCoins
+	}
+	return nil
+}
+
+func (r *coinRepository) addSpend(ctx context.Context, userID uuid.UUID, reason SpendReason, refID *uuid.UUID, amount int) error {
+	const query = `INSERT INTO coin_spends (user_id, reason, ref_id, amount) VALUES ($1, $2, $3, $4)`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, userID, reason, refID, amount); err != nil {
+		return fmt.Errorf("add coin spend: %w", err)
+	}
+	return nil
+}
+
+func (r *coinRepository) listSpends(ctx context.Context, userID uuid.UUID, after *spendCursor, limit int) ([]spendRow, error) {
+	args := database.Args{userID}
+	arg := args.Add
+
+	where := ""
+	if after != nil {
+		where = " AND (s.created_at, s.id) < (" + arg(after.CreatedAt) + ", " + arg(after.ID) + ")"
+	}
+	query := `
+		SELECT s.id, s.reason, i.kind, i.value, s.amount, s.created_at
+		FROM coin_spends s
+		LEFT JOIN shop_items i ON i.id = s.ref_id AND s.reason IN (` + arg(SpendItem) + `, ` + arg(SpendGift) + `)
+		WHERE s.user_id = $1` + where + `
+		ORDER BY s.created_at DESC, s.id DESC
+		LIMIT ` + arg(limit)
+
+	rows, err := r.db.Conn(ctx).Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list coin spends: %w", err)
+	}
+	defer rows.Close()
+
+	var spends []spendRow
+	for rows.Next() {
+		var s spendRow
+		if err := rows.Scan(&s.ID, &s.Reason, &s.ItemKind, &s.ItemValue, &s.Amount, &s.CreatedAt); err != nil {
+			return nil, fmt.Errorf("scan coin spend: %w", err)
+		}
+		spends = append(spends, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list coin spends: %w", err)
+	}
+	return spends, nil
+}
+
 func (r *coinRepository) balance(ctx context.Context, userID uuid.UUID) (int, error) {
 	var coins int
 	err := r.db.Conn(ctx).QueryRow(ctx, `SELECT coins FROM coin_balances WHERE user_id = $1`, userID).Scan(&coins)
@@ -98,7 +168,7 @@ func (r *coinRepository) listGrants(ctx context.Context, userID uuid.UUID, after
 	query := `
 		SELECT id, reason, amount, created_at
 		FROM coin_grants
-		WHERE user_id = $1` + where + `
+		WHERE user_id = $1 AND amount > 0` + where + `
 		ORDER BY created_at DESC, id DESC
 		LIMIT ` + arg(limit)
 

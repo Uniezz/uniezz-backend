@@ -143,6 +143,7 @@ func (m Module) conversationViews(ctx context.Context, viewerID uuid.UUID, rows 
 			item.Description = row.Description
 			item.AvatarURL = m.media.URLOrNil(ctx, row.Avatar)
 		}
+		item.ColorHue = row.ColorHue
 		items = append(items, item)
 	}
 	return items, nil

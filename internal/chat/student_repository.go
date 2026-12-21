@@ -7,6 +7,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/google/uuid"
 )
 
@@ -19,6 +20,7 @@ type studentRow struct {
 	Avatar       *media.Ref
 	Roles        []auth.Role
 	RoleName     *string
+	Style        rewards.StudentStyle
 }
 
 type profileCardRow struct {
@@ -29,6 +31,7 @@ type profileCardRow struct {
 	UniversityID string
 	Programme    string
 	Avatar       *media.Ref
+	Style        rewards.StudentStyle
 }
 
 type studentRepository struct {
@@ -41,9 +44,11 @@ func newStudentRepository(db database.DB) *studentRepository {
 
 func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]studentRow, error) {
 	const query = `
-		SELECT u.id, u.first_name, u.last_name, u.username, u.university_id, a.kind, a.object_key, u.roles, u.role_name
+		SELECT u.id, u.first_name, u.last_name, u.username, u.university_id, a.kind, a.object_key, u.roles, u.role_name,
+			st.name_hue, st.badge, st.frame
 		FROM public_profiles u
 		LEFT JOIN ready_media a ON a.id = u.avatar_media_id
+		LEFT JOIN student_styles st ON st.user_id = u.id
 		WHERE u.id = ANY($1)`
 	rows, err := r.db.Conn(ctx).Query(ctx, query, ids)
 	if err != nil {
@@ -55,7 +60,8 @@ func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]stu
 	for rows.Next() {
 		var s studentRow
 		var kind, key *string
-		if err := rows.Scan(&s.ID, &s.FirstName, &s.LastName, &s.Username, &s.UniversityID, &kind, &key, &s.Roles, &s.RoleName); err != nil {
+		if err := rows.Scan(&s.ID, &s.FirstName, &s.LastName, &s.Username, &s.UniversityID, &kind, &key, &s.Roles, &s.RoleName,
+			&s.Style.NameHue, &s.Style.Badge, &s.Style.Frame); err != nil {
 			return nil, fmt.Errorf("scan student: %w", err)
 		}
 		s.Avatar = media.RefOf(kind, key)
@@ -82,9 +88,11 @@ func (r *studentRepository) listHidden(ctx context.Context, viewerID uuid.UUID, 
 
 func (r *studentRepository) cards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]profileCardRow, error) {
 	query := `
-		SELECT p.id, p.first_name, p.last_name, p.username, p.university_id, COALESCE(p.programme_name, ''), a.kind, a.object_key
+		SELECT p.id, p.first_name, p.last_name, p.username, p.university_id, COALESCE(p.programme_name, ''), a.kind, a.object_key,
+			st.name_hue, st.badge, st.frame
 		FROM profile_cards p
 		LEFT JOIN ready_media a ON a.id = p.avatar_media_id
+		LEFT JOIN student_styles st ON st.user_id = p.id
 		WHERE p.id = ANY($2)
 		  AND ` + auth.NotHidden("$1", "p.id")
 	rows, err := r.db.Conn(ctx).Query(ctx, query, viewerID, ids)
@@ -97,7 +105,8 @@ func (r *studentRepository) cards(ctx context.Context, viewerID uuid.UUID, ids [
 	for rows.Next() {
 		var c profileCardRow
 		var kind, key *string
-		if err := rows.Scan(&c.ID, &c.FirstName, &c.LastName, &c.Username, &c.UniversityID, &c.Programme, &kind, &key); err != nil {
+		if err := rows.Scan(&c.ID, &c.FirstName, &c.LastName, &c.Username, &c.UniversityID, &c.Programme, &kind, &key,
+			&c.Style.NameHue, &c.Style.Badge, &c.Style.Frame); err != nil {
 			return nil, fmt.Errorf("scan profile card: %w", err)
 		}
 		c.Avatar = media.RefOf(kind, key)

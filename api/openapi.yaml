@@ -7,6 +7,7 @@ components:
           enum:
             - like
             - pass
+            - superLike
           type: string
         mode:
           enum:
@@ -14,6 +15,11 @@ components:
             - studyBuddy
             - dating
           type: string
+        price:
+          description: "For superLike only: the price the student saw"
+          format: int64
+          minimum: 0
+          type: integer
       required:
         - mode
         - action
@@ -123,6 +129,9 @@ components:
           type:
             - string
             - "null"
+        style:
+          $ref: "#/components/schemas/StudentStyle"
+          description: What the student wears from the shop; show it wherever the name or avatar is shown
         username:
           description: Shown when the student has no first or last name
           type:
@@ -134,6 +143,7 @@ components:
         - lastName
         - username
         - avatarUrl
+        - style
       type: object
     AddChatMembersInputBody:
       additionalProperties: false
@@ -346,6 +356,9 @@ components:
           type:
             - array
             - "null"
+        style:
+          $ref: "#/components/schemas/StudentStyle"
+          description: What the student wears from the shop; show it wherever the name or avatar is shown
         universityId:
           examples:
             - umcs
@@ -364,6 +377,7 @@ components:
         - avatarUrl
         - roles
         - roleName
+        - style
       type: object
     Ban:
       additionalProperties: false
@@ -406,6 +420,9 @@ components:
           type:
             - string
             - "null"
+        style:
+          $ref: "#/components/schemas/StudentStyle"
+          description: What the student wears from the shop; show it wherever the name or avatar is shown
         universityId:
           examples:
             - umcs
@@ -416,7 +433,185 @@ components:
         - lastName
         - universityId
         - avatarUrl
+        - style
         - blockedAt
+      type: object
+    BuyShopItemInputBody:
+      additionalProperties: false
+      properties:
+        price:
+          description: The price the student saw
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - price
+      type: object
+    Campaign:
+      additionalProperties: false
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        email:
+          type: boolean
+        id:
+          format: uuid
+          type: string
+        imageMediaId:
+          description: Null without a picture
+          format: uuid
+          type:
+            - string
+            - "null"
+        imageUrl:
+          description: Null without a picture
+          type:
+            - string
+            - "null"
+        link:
+          description: Null without a link
+          type:
+            - string
+            - "null"
+        push:
+          type: boolean
+        sendAt:
+          description: When it goes out or went out; null for a draft
+          format: date-time
+          type:
+            - string
+            - "null"
+        stats:
+          $ref: "#/components/schemas/CampaignStats"
+        status:
+          enum:
+            - draft
+            - scheduled
+            - sent
+          type: string
+        texts:
+          additionalProperties:
+            $ref: "#/components/schemas/CampaignText"
+          description: By language; pl is always present
+          type: object
+        universityIds:
+          description: Empty when it goes to students of every university
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - id
+        - push
+        - email
+        - texts
+        - imageMediaId
+        - imageUrl
+        - link
+        - universityIds
+        - status
+        - sendAt
+        - stats
+        - createdAt
+      type: object
+    CampaignRequest:
+      additionalProperties: false
+      properties:
+        email:
+          description: Send by email to students who turned emailNews on
+          type: boolean
+        imageMediaId:
+          description: mediaId of a campaign picture uploaded through createMediaUpload
+          format: uuid
+          type: string
+        link:
+          description: https address the push and the email button open; a uniezz.pl one opens in the app
+          examples:
+            - https://uniezz.pl/rewards
+          maxLength: 2000
+          type: string
+        push:
+          description: Send as a push and put it in the notification list
+          type: boolean
+        texts:
+          additionalProperties:
+            $ref: "#/components/schemas/CampaignText"
+          description: "By language: pl is required; en, uk, ru, be, de and es are optional, and a student without a version in their language gets the Polish one"
+          type: object
+        universityIds:
+          description: Only students of these universities; leave out for all
+          examples:
+            - - umcs
+          items:
+            type: string
+          maxItems: 200
+          type:
+            - array
+            - "null"
+      required:
+        - push
+        - email
+        - texts
+      type: object
+    CampaignStats:
+      additionalProperties: false
+      properties:
+        emailClicked:
+          format: int64
+          minimum: 0
+          type: integer
+        emailDelivered:
+          format: int64
+          minimum: 0
+          type: integer
+        emailOpened:
+          format: int64
+          minimum: 0
+          type: integer
+        emailSent:
+          format: int64
+          minimum: 0
+          type: integer
+        pushOpened:
+          description: Students who opened it from the push or the notification list
+          format: int64
+          minimum: 0
+          type: integer
+        pushSent:
+          description: Students with a device the push went to
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - pushSent
+        - pushOpened
+        - emailSent
+        - emailDelivered
+        - emailOpened
+        - emailClicked
+      type: object
+    CampaignText:
+      additionalProperties: false
+      properties:
+        text:
+          description: At most 2000 characters; a push shows the first 150
+          examples:
+            - Dodaj swój kierunek i zobacz, kto z Tobą studiuje.
+          maxLength: 8000
+          minLength: 1
+          type: string
+        title:
+          description: At most 100 characters
+          examples:
+            - Nowy semestr w uniezz
+          maxLength: 400
+          minLength: 1
+          type: string
+      required:
+        - title
+        - text
       type: object
     Card:
       additionalProperties: false
@@ -474,6 +669,9 @@ components:
             - "null"
         student:
           $ref: "#/components/schemas/ProfileSummary"
+        superLiked:
+          description: True when the student super liked the viewer in this mode; such cards come first
+          type: boolean
         universityId:
           examples:
             - umcs
@@ -489,6 +687,7 @@ components:
         - universityId
         - level
         - age
+        - superLiked
       type: object
     CardRequest:
       additionalProperties: false
@@ -652,6 +851,19 @@ components:
       required:
         - title
       type: object
+    CoinBalance:
+      additionalProperties: false
+      properties:
+        coins:
+          description: The student's balance now
+          examples:
+            - 40
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - coins
+      type: object
     CoinGrant:
       additionalProperties: false
       properties:
@@ -681,6 +893,90 @@ components:
             - challenge
       required:
         - reason
+        - amount
+        - createdAt
+      type: object
+    CoinRate:
+      additionalProperties: false
+      properties:
+        amount:
+          description: 0 pays or costs nothing
+          examples:
+            - 50
+          format: int64
+          minimum: 0
+          type: integer
+        key:
+          description: A reason of a coin grant for a reward, or of a coin spend for a price. More values may be added; skip unknown ones.
+          type: string
+          x-extensible-enum:
+            - welcome
+            - like_given
+            - like_received
+            - comment
+            - profile_complete
+            - birth_date
+            - referral
+            - referral_joined
+            - daily_quests
+            - faq_approved
+            - name_color
+            - post_frame
+            - chat_color
+            - super_like
+        kind:
+          description: "reward: what the action pays. price: what it costs"
+          enum:
+            - reward
+            - price
+          type: string
+      required:
+        - key
+        - kind
+        - amount
+      type: object
+    CoinSpend:
+      additionalProperties: false
+      properties:
+        amount:
+          examples:
+            - 100
+          format: int64
+          minimum: 1
+          type: integer
+        createdAt:
+          format: date-time
+          type: string
+        itemKind:
+          description: The bought item's kind; null unless reason is item or gift
+          type:
+            - string
+            - "null"
+          x-extensible-enum:
+            - badge
+            - frame
+            - perk
+        itemValue:
+          description: The bought item's emoji or frame key; null unless reason is item or gift
+          examples:
+            - 🐸
+          type:
+            - string
+            - "null"
+        reason:
+          description: "What the coins paid for. name_color: a new name colour. post_frame: a frame on a post. chat_color: a new message colour in a conversation. super_like: a super like. item: something from the shop. gift: an item for another student. More values may be added; show a generic label for unknown ones."
+          type: string
+          x-extensible-enum:
+            - name_color
+            - post_frame
+            - chat_color
+            - super_like
+            - item
+            - gift
+      required:
+        - reason
+        - itemKind
+        - itemValue
         - amount
         - createdAt
       type: object
@@ -793,6 +1089,14 @@ components:
           description: The viewer deleted the messages up to this position for themselves; drop them from the cache. 0 when never
           format: int64
           type: integer
+        colorHue:
+          description: Hue of the viewer's own message bubbles in degrees, the same for every member; the app picks the lightness. Null for the default colour
+          format: int64
+          maximum: 359
+          minimum: 0
+          type:
+            - integer
+            - "null"
         createdAt:
           format: date-time
           type: string
@@ -894,6 +1198,7 @@ components:
         - name
         - description
         - avatarUrl
+        - colorHue
         - lastSeq
         - changeSeq
         - lastReadSeq
@@ -1304,6 +1609,9 @@ components:
           description: Required for event posts, not allowed for others
           format: date-time
           type: string
+        frame:
+          $ref: "#/components/schemas/PostFrame"
+          description: Buys a coloured frame for the post
         mediaIds:
           description: Uploads of kind feed, shown in this order
           items:
@@ -1373,6 +1681,16 @@ components:
           type:
             - string
             - "null"
+        frameHue:
+          description: Hue in degrees of the coloured frame the author bought for the post; null without one
+          examples:
+            - 340
+          format: int64
+          maximum: 359
+          minimum: 0
+          type:
+            - integer
+            - "null"
         id:
           format: uuid
           type: string
@@ -1423,6 +1741,7 @@ components:
         - commentsCount
         - likedByMe
         - savedByMe
+        - frameHue
         - createdAt
         - editedAt
       type: object
@@ -1492,12 +1811,51 @@ components:
               - universities
               - audit
               - roles
+              - campaigns
           maxItems: 50
           type:
             - array
             - "null"
       required:
         - name
+      type: object
+    CreateShopItemInputBody:
+      additionalProperties: false
+      properties:
+        endsAt:
+          description: Must be after startsAt
+          format: date-time
+          type: string
+        kind:
+          description: Set once
+          enum:
+            - badge
+            - frame
+          type: string
+        onSale:
+          type: boolean
+        price:
+          examples:
+            - 150
+          format: int64
+          maximum: 10000
+          minimum: 0
+          type: integer
+        startsAt:
+          format: date-time
+          type: string
+        value:
+          description: Set once. An emoji for a badge; the key of a frame picture the apps ship, in lowercase letters, digits and underscores, for a frame
+          examples:
+            - 🐸
+          maxLength: 64
+          minLength: 1
+          type: string
+      required:
+        - kind
+        - value
+        - price
+        - onSale
       type: object
     CreateUniversityInputBody:
       additionalProperties: false
@@ -1568,11 +1926,12 @@ components:
       additionalProperties: false
       properties:
         contentType:
-          description: MIME type the file will be uploaded with; images for every kind, application/pdf also for exam, and every other type for chat only
+          description: MIME type the file will be uploaded with; images for every kind, image/gif for avatar only, application/pdf also for exam, and every other type for chat only
           enum:
             - image/jpeg
             - image/png
             - image/webp
+            - image/gif
             - application/pdf
             - application/msword
             - application/vnd.openxmlformats-officedocument.wordprocessingml.document
@@ -1591,7 +1950,7 @@ components:
           maxLength: 1000
           type: string
         kind:
-          description: What the file will be used for; group_avatar is a group conversation's photo, student_id a private photo of a student ID for verification, deleted once a moderator decides
+          description: What the file will be used for; group_avatar is a group conversation's photo, student_id a private photo of a student ID for verification, deleted once a moderator decides, campaign the picture of an admin's campaign
           enum:
             - avatar
             - banner
@@ -1601,9 +1960,10 @@ components:
             - dorm
             - group_avatar
             - student_id
+            - campaign
           type: string
         size:
-          description: Exact file size in bytes; 5 MiB max for avatars and group photos, 10 MiB for banners, feed, dorm, chat and exam images, 20 MiB for exam PDFs and chat files
+          description: Exact file size in bytes; 5 MiB max for avatars, group photos and campaigns, 2 MiB for a GIF avatar, 10 MiB for banners, feed, dorm, chat and exam images, 20 MiB for exam PDFs and chat files
           format: int64
           minimum: 1
           type: integer
@@ -1691,10 +2051,16 @@ components:
           description: When the like count starts over, at most 24 hours from now
           format: date-time
           type: string
+        superLikesRemaining:
+          description: Super likes the viewer has left until likesResetAt; each also takes a like
+          format: int64
+          minimum: 0
+          type: integer
       required:
         - items
         - likesRemaining
         - likesResetAt
+        - superLikesRemaining
       type: object
     Dorm:
       additionalProperties: false
@@ -2364,6 +2730,17 @@ components:
         - totalUnread
         - unreadConversations
       type: object
+    GiftShopItemInputBody:
+      additionalProperties: false
+      properties:
+        price:
+          description: The price the student saw
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - price
+      type: object
     GoogleLoginInputBody:
       additionalProperties: false
       properties:
@@ -2651,6 +3028,24 @@ components:
         - items
         - nextCursor
       type: object
+    ListCampaignsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Campaign"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Pass as cursor to get the next page; null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
     ListChallengesOutputBody:
       additionalProperties: false
       properties:
@@ -2800,6 +3195,18 @@ components:
       required:
         - items
         - nextCursor
+      type: object
+    ListCoinRatesOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/CoinRate"
+          type:
+            - array
+            - "null"
+      required:
+        - items
       type: object
     ListCommentsOutputBody:
       additionalProperties: false
@@ -3053,6 +3460,24 @@ components:
         - items
         - nextCursor
       type: object
+    ListMyCoinSpendsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/CoinSpend"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Pass as cursor to get the next page; null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
     ListMyPushNotificationsOutputBody:
       additionalProperties: false
       properties:
@@ -3064,6 +3489,24 @@ components:
             - "null"
         nextCursor:
           description: Pass as cursor to get older notifications; null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
+    ListMyShopItemsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/MyShopItem"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Pass as cursor to get the next page; null on the last page
           type:
             - string
             - "null"
@@ -3286,6 +3729,24 @@ components:
             - "null"
         nextCursor:
           description: Null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
+    ListShopItemsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ShopItem"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Pass as cursor to get the next page; null on the last page
           type:
             - string
             - "null"
@@ -3543,7 +4004,7 @@ components:
           description: Set when kind is location and the message is not deleted
         payload:
           additionalProperties: {}
-          description: "System messages: {event, actorId, params}; empty for others. Clients translate the event code: group_created, renamed, member_added, member_removed, member_left, member_joined, owner_changed, avatar_changed, avatar_removed, description_changed, description_removed, or connected when the two students of a direct conversation became a Connection"
+          description: "System messages: {event, actorId, params}; empty for others. Clients translate the event code: group_created, renamed, member_added, member_removed, member_left, member_joined, owner_changed, avatar_changed, avatar_removed, description_changed, description_removed, color_changed, color_removed, or connected when the two students of a direct conversation became a Connection"
           type: object
         poll:
           $ref: "#/components/schemas/Poll"
@@ -3693,12 +4154,59 @@ components:
         - completed
         - resetsAt
       type: object
+    MyShopItem:
+      additionalProperties: false
+      properties:
+        endsAt:
+          description: When the sale ends; null when it has no end date
+          format: date-time
+          type:
+            - string
+            - "null"
+        id:
+          format: uuid
+          type: string
+        kind:
+          description: "badge: an emoji beside the name. frame: a picture around the avatar. perk: a right the student keeps, never worn. More kinds may be added; skip unknown ones."
+          type: string
+          x-extensible-enum:
+            - badge
+            - frame
+            - perk
+        owned:
+          type: boolean
+        price:
+          examples:
+            - 150
+          format: int64
+          minimum: 0
+          type: integer
+        value:
+          description: The badge's emoji, or the key of a frame picture; skip a frame the app does not have. The perk gif_avatar allows a GIF as the avatar
+          examples:
+            - 🐸
+          type: string
+        worn:
+          description: True while other students see it on the student
+          type: boolean
+      required:
+        - id
+        - kind
+        - value
+        - price
+        - endsAt
+        - owned
+        - worn
+      type: object
     Notification:
       additionalProperties: false
       properties:
         actor:
           $ref: "#/components/schemas/Actor"
-          description: Who did it; for likes, the latest student
+          description: "Who did it; for likes, the latest student. For campaign, the reader themselves: show uniezz instead"
+        campaign:
+          $ref: "#/components/schemas/NotificationCampaign"
+          description: What to show for campaign, in the reader's language; omitted otherwise
         commentId:
           description: The new comment of comment, reply and course_comment, or the liked comment of comment_like; null otherwise
           format: uuid
@@ -3723,9 +4231,21 @@ components:
             - comment_like
             - course_comment
             - referral
+            - gift
+            - super_like
+            - campaign
         id:
           format: uuid
           type: string
+        mode:
+          description: The mode of super_like, to open the deck in; null otherwise
+          enum:
+            - friends
+            - studyBuddy
+            - dating
+          type:
+            - string
+            - "null"
         others:
           description: How many other students liked it as well; 0 for other events
           format: int64
@@ -3737,7 +4257,7 @@ components:
             - string
             - "null"
         preview:
-          description: The first 150 characters of the comment; null for events without text
+          description: The first 150 characters of the comment; null for events without text. For gift, the badge's emoji; null when it is not a badge
           type:
             - string
             - "null"
@@ -3754,11 +4274,45 @@ components:
         - commentId
         - courseId
         - preview
+        - mode
         - updatedAt
+      type: object
+    NotificationCampaign:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+        imageUrl:
+          description: Null when the campaign has no picture
+          type:
+            - string
+            - "null"
+        link:
+          description: https address to open; null when the campaign has none
+          type:
+            - string
+            - "null"
+        text:
+          type: string
+        title:
+          type: string
+      required:
+        - id
+        - title
+        - text
+        - link
+        - imageUrl
       type: object
     NotificationSettings:
       additionalProperties: false
       properties:
+        campaigns:
+          description: News from uniezz
+          type: boolean
+        emailNews:
+          description: News from uniezz by email; false until the student turns it on
+          type: boolean
         enabled:
           description: false stops every push notification to the student's devices
           type: boolean
@@ -3769,7 +4323,7 @@ components:
           description: Messages, chat requests, reactions to the student's messages and being added to a group
           type: boolean
         rewards:
-          description: Friends who joined with the student's invite
+          description: Friends who joined with the student's invite, and gifts
           type: boolean
         social:
           description: Comments, replies, likes, new followers and comments on the student's courses
@@ -3780,6 +4334,8 @@ components:
         - matches
         - social
         - rewards
+        - campaigns
+        - emailNews
       type: object
     OpenDirectConversationInputBody:
       additionalProperties: false
@@ -3864,6 +4420,7 @@ components:
             - universities
             - audit
             - roles
+            - campaigns
       required:
         - permission
         - description
@@ -4048,6 +4605,16 @@ components:
           type:
             - string
             - "null"
+        frameHue:
+          description: Hue in degrees of the coloured frame the author bought for the post; null without one
+          examples:
+            - 340
+          format: int64
+          maximum: 359
+          minimum: 0
+          type:
+            - integer
+            - "null"
         id:
           format: uuid
           type: string
@@ -4097,8 +4664,29 @@ components:
         - commentsCount
         - likedByMe
         - savedByMe
+        - frameHue
         - createdAt
         - editedAt
+      type: object
+    PostFrame:
+      additionalProperties: false
+      properties:
+        hue:
+          description: Hue in degrees
+          examples:
+            - 340
+          format: int64
+          maximum: 359
+          minimum: 0
+          type: integer
+        price:
+          description: The post_frame rate the student saw
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - hue
+        - price
       type: object
     PostNavigation:
       additionalProperties: false
@@ -4278,7 +4866,7 @@ components:
             - string
             - "null"
         coins:
-          description: Uniezz coins the student has earned. Only the student sees them, and nothing spends them yet.
+          description: The student's balance of Uniezz coins. Only the student sees it.
           examples:
             - 100
           format: int64
@@ -4389,6 +4977,7 @@ components:
               - universities
               - audit
               - roles
+              - campaigns
           type:
             - array
             - "null"
@@ -4440,6 +5029,9 @@ components:
           type:
             - string
             - "null"
+        style:
+          $ref: "#/components/schemas/StudentStyle"
+          description: What the student wears from the shop; show it wherever the name or avatar is shown
         translateContent:
           description: Whether other students' posts, comments, reviews and bios come translated into the interface language; true by default. When false they come as written.
           type: boolean
@@ -4478,6 +5070,7 @@ components:
         - coins
         - roles
         - roleName
+        - style
         - permissions
         - followersCount
         - followingCount
@@ -4555,6 +5148,9 @@ components:
           type:
             - array
             - "null"
+        style:
+          $ref: "#/components/schemas/StudentStyle"
+          description: What the student wears from the shop; show it wherever the name or avatar is shown
         universityId:
           examples:
             - umcs
@@ -4574,6 +5170,7 @@ components:
         - avatarUrl
         - roles
         - roleName
+        - style
       type: object
     Programme:
       additionalProperties: false
@@ -4806,6 +5403,9 @@ components:
           type:
             - string
             - "null"
+        style:
+          $ref: "#/components/schemas/StudentStyle"
+          description: What the student wears from the shop; show it wherever the name or avatar is shown
         universityId:
           examples:
             - umcs
@@ -4836,6 +5436,7 @@ components:
         - followedByMe
         - roles
         - roleName
+        - style
       type: object
     PublicProgramme:
       additionalProperties: false
@@ -5401,6 +6002,7 @@ components:
               - universities
               - audit
               - roles
+              - campaigns
           maxItems: 50
           type: array
       type: object
@@ -5481,6 +6083,14 @@ components:
       required:
         - saved
       type: object
+    ScheduleCampaignInputBody:
+      additionalProperties: false
+      properties:
+        sendAt:
+          description: Leave out to send within a minute
+          format: date-time
+          type: string
+      type: object
     SearchChatMessagesOutputBody:
       additionalProperties: false
       properties:
@@ -5556,6 +6166,46 @@ components:
           description: Answer this message of the same conversation (400 otherwise); a deleted message or one the sender cannot see is 404
           format: uuid
           type: string
+      type: object
+    SetChatConversationColorInputBody:
+      additionalProperties: false
+      properties:
+        hue:
+          description: Hue in degrees
+          examples:
+            - 200
+          format: int64
+          maximum: 359
+          minimum: 0
+          type: integer
+        price:
+          description: The price the student saw
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - hue
+        - price
+      type: object
+    SetMyNameColorInputBody:
+      additionalProperties: false
+      properties:
+        hue:
+          description: Hue in degrees
+          examples:
+            - 340
+          format: int64
+          maximum: 359
+          minimum: 0
+          type: integer
+        price:
+          description: The price the student saw
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - hue
+        - price
       type: object
     Settings:
       additionalProperties: false
@@ -5736,6 +6386,9 @@ components:
           type:
             - string
             - "null"
+        style:
+          $ref: "#/components/schemas/StudentStyle"
+          description: What the student wears from the shop; show it wherever the name or avatar is shown
         universityId:
           examples:
             - umcs
@@ -5744,6 +6397,82 @@ components:
         - avatarUrl
         - universityId
         - programme
+        - style
+      type: object
+    ShopItem:
+      additionalProperties: false
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        endsAt:
+          description: Null when the sale has no end date
+          format: date-time
+          type:
+            - string
+            - "null"
+        id:
+          format: uuid
+          type: string
+        kind:
+          description: "badge: an emoji beside the name. frame: a picture around the avatar. perk: a right, not worn"
+          type: string
+          x-extensible-enum:
+            - badge
+            - frame
+            - perk
+        onSale:
+          description: False keeps the item out of the shop; students who own it keep it
+          type: boolean
+        price:
+          examples:
+            - 150
+          format: int64
+          minimum: 0
+          type: integer
+        startsAt:
+          description: Null when the sale has no start date
+          format: date-time
+          type:
+            - string
+            - "null"
+        value:
+          description: "The badge's emoji, the key of a frame picture the apps ship, or the perk: gif_avatar allows a GIF as the avatar"
+          examples:
+            - 🐸
+          type: string
+      required:
+        - id
+        - kind
+        - value
+        - price
+        - onSale
+        - startsAt
+        - endsAt
+        - createdAt
+      type: object
+    ShopItemTerms:
+      additionalProperties: false
+      properties:
+        endsAt:
+          description: Must be after startsAt
+          format: date-time
+          type: string
+        onSale:
+          type: boolean
+        price:
+          examples:
+            - 150
+          format: int64
+          maximum: 10000
+          minimum: 0
+          type: integer
+        startsAt:
+          format: date-time
+          type: string
+      required:
+        - price
+        - onSale
       type: object
     StaffRole:
       additionalProperties: false
@@ -5787,6 +6516,7 @@ components:
               - universities
               - audit
               - roles
+              - campaigns
           type:
             - array
             - "null"
@@ -5873,6 +6603,9 @@ components:
           type:
             - array
             - "null"
+        style:
+          $ref: "#/components/schemas/StudentStyle"
+          description: What the student wears from the shop; show it wherever the name or avatar is shown
         universityId:
           examples:
             - umcs
@@ -5894,6 +6627,39 @@ components:
         - avatarUrl
         - roles
         - roleName
+        - style
+      type: object
+    StudentStyle:
+      additionalProperties: false
+      properties:
+        badge:
+          description: Emoji shown beside the name; null without one
+          examples:
+            - 🐸
+          type:
+            - string
+            - "null"
+        frame:
+          description: Key of the frame picture around the avatar; null without one, and show none for a key the app does not have
+          examples:
+            - cat_ears
+          type:
+            - string
+            - "null"
+        nameHue:
+          description: Hue of the student's name in degrees; the app picks the lightness, so the name stays readable. Null for the default colour
+          examples:
+            - 340
+          format: int64
+          maximum: 359
+          minimum: 0
+          type:
+            - integer
+            - "null"
+      required:
+        - nameHue
+        - badge
+        - frame
       type: object
     TextsRequest:
       additionalProperties: false
@@ -5913,6 +6679,10 @@ components:
           description: "Authentication method used by the university: USOS, OTP or DOCUMENT (sign in with Google or Apple, verify with a student ID photo); more may be added"
           examples:
             - USOS
+          type: string
+        city:
+          examples:
+            - Lublin
           type: string
         domains:
           description: Allowed student email domains for OTP authentication; empty for USOS universities
@@ -5955,6 +6725,7 @@ components:
       required:
         - id
         - name
+        - city
         - authMethod
         - position
         - radonInstitutionId
@@ -6090,6 +6861,18 @@ components:
       required:
         - lat
         - lng
+      type: object
+    UpdateCoinRateInputBody:
+      additionalProperties: false
+      properties:
+        amount:
+          description: At most 1000 for a reward and 10000 for a price
+          format: int64
+          maximum: 10000
+          minimum: 0
+          type: integer
+      required:
+        - amount
       type: object
     UpdateCommentInputBody:
       additionalProperties: false
@@ -6242,7 +7025,7 @@ components:
             - string
             - "null"
         coins:
-          description: Uniezz coins the student has earned. Only the student sees them, and nothing spends them yet.
+          description: The student's balance of Uniezz coins. Only the student sees it.
           examples:
             - 100
           format: int64
@@ -6360,6 +7143,7 @@ components:
               - universities
               - audit
               - roles
+              - campaigns
           type:
             - array
             - "null"
@@ -6411,6 +7195,9 @@ components:
           type:
             - string
             - "null"
+        style:
+          $ref: "#/components/schemas/StudentStyle"
+          description: What the student wears from the shop; show it wherever the name or avatar is shown
         translateContent:
           description: Whether other students' posts, comments, reviews and bios come translated into the interface language; true by default. When false they come as written.
           type: boolean
@@ -6450,6 +7237,7 @@ components:
         - coins
         - roles
         - roleName
+        - style
         - permissions
         - followersCount
         - followingCount
@@ -6489,6 +7277,12 @@ components:
     UpdateMyPushSettingsInputBody:
       additionalProperties: false
       properties:
+        campaigns:
+          description: News from uniezz
+          type: boolean
+        emailNews:
+          description: The student's consent to news by email; works whatever enabled is
+          type: boolean
         enabled:
           description: false stops every push notification to the student's devices
           type: boolean
@@ -6499,7 +7293,7 @@ components:
           description: Messages, chat requests, reactions and group invites
           type: boolean
         rewards:
-          description: Friends who joined with the student's invite
+          description: Friends who joined with the student's invite, and gifts
           type: boolean
         social:
           description: Comments, replies, likes, followers and course comments
@@ -8196,6 +8990,604 @@ paths:
       summary: Start a USOS login
       tags:
         - auth
+  /campaigns:
+    get:
+      description: Newest first, paginated by cursor.
+      operationId: listCampaigns
+      parameters:
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListCampaignsOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: List campaigns with their statistics
+      tags:
+        - campaigns
+      x-permissions:
+        - campaigns
+    post:
+      description: Nothing is sent until scheduleCampaign.
+      operationId: createCampaign
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampaignRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Create a campaign draft
+      tags:
+        - campaigns
+      x-permissions:
+        - campaigns
+  /campaigns/unsubscribe/{id}:
+    post:
+      description: Needs no session. Repeating it, or sending an unknown id, succeeds.
+      operationId: unsubscribeFromEmailNews
+      parameters:
+        - description: From the link in the email
+          in: path
+          name: id
+          required: true
+          schema:
+            description: From the link in the email
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Stop news by email for the student who got this email
+      tags:
+        - campaigns
+  /campaigns/webhooks/resend:
+    post:
+      description: For Resend only, signed with its webhook secret. A complaint turns news by email off for the student.
+      operationId: receiveResendWebhook
+      parameters:
+        - in: header
+          name: svix-id
+          schema:
+            type: string
+        - in: header
+          name: svix-timestamp
+          schema:
+            type: string
+        - in: header
+          name: svix-signature
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      summary: Receive delivery, open, click and complaint events of campaign emails
+      tags:
+        - campaigns
+  /campaigns/{id}:
+    delete:
+      description: A scheduled or sent campaign is 409 campaign_not_draft. Deleting it again succeeds.
+      operationId: deleteCampaign
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Delete a campaign draft
+      tags:
+        - campaigns
+      x-permissions:
+        - campaigns
+    get:
+      operationId: getCampaign
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Get a campaign with its statistics
+      tags:
+        - campaigns
+      x-permissions:
+        - campaigns
+    put:
+      description: "A field left out is removed. A scheduled or sent campaign is 409 campaign_not_draft: cancel its schedule first."
+      operationId: replaceCampaign
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampaignRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Replace the content and audience of a campaign draft
+      tags:
+        - campaigns
+      x-permissions:
+        - campaigns
+  /campaigns/{id}/opened:
+    put:
+      description: Call it when the student taps the push or its entry in the notification list. Repeating it, or sending an unknown id, succeeds and changes nothing.
+      operationId: markCampaignOpened
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Record that the logged-in student opened a campaign
+      tags:
+        - campaigns
+  /campaigns/{id}/schedule:
+    delete:
+      description: Succeeds for a draft. A sent campaign is 409 campaign_sent.
+      operationId: unscheduleCampaign
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Cancel a scheduled campaign and make it a draft again
+      tags:
+        - campaigns
+      x-permissions:
+        - campaigns
+    put:
+      description: Scheduling again moves the time. A time in the past is 400, a sent campaign 409 campaign_sent, and an email campaign on a server without a campaign sender address 409 email_disabled.
+      operationId: scheduleCampaign
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleCampaignInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Send a campaign now or at a set time
+      tags:
+        - campaigns
+      x-permissions:
+        - campaigns
+  /campaigns/{id}/test:
+    post:
+      description: On the campaign's channels and in the admin's language, whether or not the admin turned emailNews on. The statistics do not count it.
+      operationId: testCampaign
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Send a campaign to the logged-in admin only
+      tags:
+        - campaigns
+      x-permissions:
+        - campaigns
   /chat/conversations:
     get:
       description: Newest activity first, paginated by cursor, and only direct conversations or only groups when kind is set. Message requests the caller has not accepted yet, and direct conversations with a block either way, are left out.
@@ -8630,6 +10022,131 @@ paths:
       security:
         - bearer: []
       summary: Remove a group conversation's photo
+      tags:
+        - chat
+  /chat/conversations/{id}/color:
+    delete:
+      description: Free, and gives no coins back. Those who may set the colour may remove it. Succeeds when the conversation has none.
+      operationId: removeChatConversationColor
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Return a conversation to the default message colour
+      tags:
+        - chat
+    put:
+      description: "Everyone in the conversation sees it, and gets a system message. The owner sets it in a group, either student in a direct conversation; a message request must be accepted first: 409 request_pending. Every new colour costs the chat_color rate; sending the current one again changes nothing and is free. A balance below the price is 409 not_enough_coins, and a price other than the current one is 409 price_changed; neither takes coins."
+      operationId: setChatConversationColor
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetChatConversationColorInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Buy a message colour for a conversation
       tags:
         - chat
   /chat/conversations/{id}/me:
@@ -10988,7 +12505,7 @@ paths:
         - connections
   /connections/candidates/{id}:
     put:
-      description: A like cannot be undone; at most 50 likes per 24 hours. A pass hides the student for 30 days from the latest pass. Mutual likes in the same mode create one connection. Returns 404 when the candidate id belongs to another viewer or has expired, or when the two students can no longer meet in this mode.
+      description: "A like cannot be undone; at most 50 likes per 24 hours. A pass hides the student for 30 days from the latest pass. A superLike is a like that costs the super_like rate, at most 3 per 24 hours: the student gets a notification and sees the card first. A balance below the price is 409 not_enough_coins, a price other than the current one 409 price_changed and the fourth super like 429 super_like_limit; none of them takes coins or likes. Mutual likes in the same mode create one connection. Returns 404 when the candidate id belongs to another viewer or has expired, or when the two students can no longer meet in this mode."
       operationId: actOnCandidate
       parameters:
         - in: path
@@ -11034,6 +12551,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
         "422":
           content:
             application/json:
@@ -11059,7 +12582,7 @@ paths:
         - connections
   /connections/discover:
     get:
-      description: "A deck of up to limit cards, best match first, with no cursor: liked, hidden, blocked and connected students and those passed in the last 30 days are left out, so the next call shows the next cards. Both students must be open to the mode, and dating shows only adults. A card never contains the user id, name, photos, faculty, programme or year; issuing its candidateId is the only write. likesRemaining and likesResetAt let a client stop a like the limit would refuse. The bio comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready and translateContent is on, otherwise as written."
+      description: "A deck of up to limit cards, best match first, with no cursor: liked, hidden, blocked and connected students and those passed in the last 30 days are left out, so the next call shows the next cards. Both students must be open to the mode, and dating shows only adults. Students who super liked the viewer in the mode come before all others. Issuing its candidateId is the only write. likesRemaining and likesResetAt let a client stop a like the limit would refuse. The bio comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready and translateContent is on, otherwise as written."
       operationId: discoverConnections
       parameters:
         - explode: false
@@ -12093,7 +13616,7 @@ paths:
       tags:
         - feed
     post:
-      description: At most 1 post every 2 minutes and 5 per hour; a retry with the same Idempotency-Key returns the first post and does not count again.
+      description: "At most 1 post every 2 minutes and 5 per hour; a retry with the same Idempotency-Key returns the first post and does not count or charge again. A frame costs the post_frame rate: a balance below it is 409 not_enough_coins, a price other than the current one is 409 price_changed, and neither creates the post."
       operationId: createFeedPost
       parameters:
         - description: Repeating a request with the same key returns the resource the first one created instead of creating another. Keys are kept for at least 24 hours.
@@ -12140,6 +13663,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
         "410":
           content:
             application/json:
@@ -16889,6 +18418,83 @@ paths:
       summary: List profiles followed by a student
       tags:
         - profile
+  /profiles/{id}/gifts/{itemId}:
+    put:
+      description: The caller pays, the student owns the item and gets a gift notification. An account younger than 7 days is 403 account_too_new. An item the student already owns is 409 already_owned, a balance below the price 409 not_enough_coins and a price other than the current one 409 price_changed; none of them takes coins. A blocked or unknown student and an item not on sale are 404.
+      operationId: giftShopItem
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - in: path
+          name: itemId
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GiftShopItemInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoinBalance"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Buy a shop item for another student
+      tags:
+        - profile
   /push/notifications/me:
     delete:
       description: Call it when the student has seen the whole list.
@@ -17496,6 +19102,254 @@ paths:
         - rewards
       x-permissions:
         - rewards
+  /rewards/items:
+    get:
+      description: Newest first. Admins only.
+      operationId: listShopItems
+      parameters:
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListShopItemsOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: List every shop item, those not on sale included
+      tags:
+        - rewards
+      x-permissions:
+        - rewards
+    post:
+      description: "Kind and value cannot change later, and each value exists once: 409 item_exists. Admins only."
+      operationId: createShopItem
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateShopItemInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopItem"
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Add a badge or an avatar frame to the shop
+      tags:
+        - rewards
+      x-permissions:
+        - rewards
+  /rewards/items/{id}:
+    get:
+      description: Items not on sale too. Admins only.
+      operationId: getShopItem
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopItem"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Get a shop item
+      tags:
+        - rewards
+      x-permissions:
+        - rewards
+    put:
+      description: "Replaces all of them: a date left out is removed. Students who own the item keep it. Admins only."
+      operationId: replaceShopItem
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShopItemTerms"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopItem"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Set a shop item's price, sale dates and whether it is on sale
+      tags:
+        - rewards
+      x-permissions:
+        - rewards
   /rewards/me/challenges:
     get:
       description: Newest first. Progress counts only actions done while the challenge runs, and undoing an action does not take it back.
@@ -17558,7 +19412,7 @@ paths:
         - rewards
   /rewards/me/grants:
     get:
-      description: Newest first, paginated by cursor. Coins are only earned; nothing spends them yet.
+      description: Newest first, paginated by cursor. What the student spent is in listMyCoinSpends.
       operationId: listMyCoinGrants
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -17616,6 +19470,315 @@ paths:
       summary: List the coins the logged-in student has earned
       tags:
         - rewards
+  /rewards/me/items:
+    get:
+      description: Newest first. An owned item stays in the list after its sale ends.
+      operationId: listMyShopItems
+      parameters:
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListMyShopItemsOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: List the shop items on sale now and those the logged-in student owns
+      tags:
+        - rewards
+  /rewards/me/items/{id}:
+    put:
+      description: Buying an owned item again succeeds and costs nothing. A balance below the price is 409 not_enough_coins, and a price other than the current one is 409 price_changed; neither takes coins. An item not on sale is 404.
+      operationId: buyShopItem
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuyShopItemInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoinBalance"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Buy a shop item
+      tags:
+        - rewards
+  /rewards/me/items/{id}/worn:
+    delete:
+      description: The student still owns it. Taking off an item that is not worn succeeds.
+      operationId: takeOffShopItem
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Take off a badge or avatar frame
+      tags:
+        - rewards
+    put:
+      description: Replaces the one of the same kind worn before. An item the student does not own is 404.
+      operationId: wearShopItem
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Put on an owned badge or avatar frame
+      tags:
+        - rewards
+  /rewards/me/name-color:
+    delete:
+      description: Free, and gives no coins back. Removing it again succeeds.
+      operationId: removeMyNameColor
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Return the logged-in student's name to the default colour
+      tags:
+        - rewards
+    put:
+      description: Every new colour costs the name_color rate; sending the current one again changes nothing and is free. A balance below the price is 409 not_enough_coins, and a price other than the current one is 409 price_changed; neither takes coins.
+      operationId: setMyNameColor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetMyNameColorInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoinBalance"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Buy a colour for the logged-in student's name
+      tags:
+        - rewards
   /rewards/me/quests:
     get:
       description: Progress resets at midnight Europe/Warsaw. Finishing every quest pays the reward once a day; undoing an action later does not take progress back.
@@ -17643,6 +19806,178 @@ paths:
         - bearer: []
       summary: Get the logged-in student's quests for today
       tags:
+        - rewards
+  /rewards/me/spends:
+    get:
+      description: Newest first, paginated by cursor. What cost 0 coins is left out.
+      operationId: listMyCoinSpends
+      parameters:
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListMyCoinSpendsOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: List what the logged-in student spent coins on
+      tags:
+        - rewards
+  /rewards/rates:
+    get:
+      description: The whole list, without pages. Challenges and shop items carry their own reward and price.
+      operationId: listCoinRates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListCoinRatesOutputBody"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: List what each action pays and each paid action costs in coins
+      tags:
+        - rewards
+  /rewards/rates/{key}:
+    put:
+      description: Applies to actions done after the change; coins already paid or spent stay. Admins only.
+      operationId: updateCoinRate
+      parameters:
+        - in: path
+          name: key
+          required: true
+          schema:
+            examples:
+              - referral
+            maxLength: 32
+            type: string
+            x-extensible-enum:
+              - welcome
+              - like_given
+              - like_received
+              - comment
+              - profile_complete
+              - birth_date
+              - referral
+              - referral_joined
+              - daily_quests
+              - faq_approved
+              - name_color
+              - post_frame
+              - chat_color
+              - super_like
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCoinRateInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoinRate"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Set what an action pays or costs in coins
+      tags:
+        - rewards
+      x-permissions:
         - rewards
   /study/comments/{id}:
     delete:

@@ -23,6 +23,11 @@ var (
 	ErrUsernameRequired      = errors.New("username required")
 	ErrUsernameTaken         = errors.New("username is already taken")
 	ErrUsernameChangeTooSoon = errors.New("username cannot be changed yet")
+	ErrGIFLocked             = errors.New("a GIF avatar must be bought in the shop first")
+	ErrAccountTooNew         = errors.New("gifts can be sent from the 8th day of the account")
+	ErrAlreadyOwned          = errors.New("the student already owns this item")
+	ErrNotEnoughCoins        = errors.New("not enough coins")
+	ErrPriceChanged          = errors.New("the price is not the one the student saw")
 	ErrStaff                 = errors.New("user has a staff role")
 )
 
@@ -43,4 +48,9 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrUsernameRequired, Status: http.StatusBadRequest, Code: "username_required"},
 	{Err: ErrUsernameTaken, Status: http.StatusConflict, Code: "username_taken"},
 	{Err: ErrUsernameChangeTooSoon, Status: http.StatusConflict, Code: "username_change_too_soon"},
+	{Err: ErrGIFLocked, Status: http.StatusForbidden, Code: "gif_locked"},
+	{Err: ErrAccountTooNew, Status: http.StatusForbidden, Code: "account_too_new"},
+	{Err: ErrAlreadyOwned, Status: http.StatusConflict, Code: "already_owned"},
+	{Err: ErrNotEnoughCoins, Status: http.StatusConflict, Code: "not_enough_coins"},
+	{Err: ErrPriceChanged, Status: http.StatusConflict, Code: "price_changed"},
 }

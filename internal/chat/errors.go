@@ -30,6 +30,8 @@ var (
 	ErrEventEnded        = errors.New("the event has ended")
 	ErrLocationNotLive   = errors.New("the location is not shared live any more")
 	ErrSearchTooBroad    = errors.New("the search took too long; add or lengthen words")
+	ErrNotEnoughCoins    = errors.New("not enough coins")
+	ErrPriceChanged      = errors.New("the price is not the one the student saw")
 	ErrPinLimit          = errors.New("at most 3 conversations can be pinned")
 )
 
@@ -57,5 +59,7 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrLocationNotLive, Status: http.StatusConflict, Code: "location_not_live"},
 	{Err: ErrSearchTooBroad, Status: http.StatusUnprocessableEntity, Code: "search_too_broad"},
 	{Err: ErrPinLimit, Status: http.StatusConflict, Code: "pin_limit_reached"},
+	{Err: ErrNotEnoughCoins, Status: http.StatusConflict, Code: "not_enough_coins"},
+	{Err: ErrPriceChanged, Status: http.StatusConflict, Code: "price_changed"},
 	{Err: httpapi.ErrInvalidCursor, Status: http.StatusBadRequest, Code: "invalid_cursor"},
 }

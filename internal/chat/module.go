@@ -16,6 +16,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
+	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/Uniezz/uniezz-backend/internal/safehttp"
 	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/danielgtaylor/huma/v2"
@@ -77,6 +78,12 @@ type studyCards interface {
 	NotesCards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]study.NotesCard, error)
 }
 
+var _ rewardService = rewards.Module{}
+
+type rewardService interface {
+	Spend(ctx context.Context, userID uuid.UUID, reason rewards.SpendReason, refID *uuid.UUID, price int) error
+}
+
 var _ pageFetcher = safehttp.Client{}
 
 type pageFetcher interface {
@@ -115,6 +122,7 @@ type Module struct {
 	media         mediaService
 	posts         postCards
 	study         studyCards
+	rewards       rewardService
 	pages         pageFetcher
 	jobs          *jobs.Runner
 	push          notifier
@@ -131,7 +139,7 @@ type Module struct {
 	now           func() time.Time
 }
 
-func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule postCards, studyModule studyCards, pushModule notifier, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule postCards, studyModule studyCards, rewardsModule rewardService, pushModule notifier, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:            db,
@@ -152,6 +160,7 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule postCards, stu
 		media:         mediaModule,
 		posts:         feedModule,
 		study:         studyModule,
+		rewards:       rewardsModule,
 		pages:         safehttp.New(safehttp.Config{UserAgent: previewUserAgent}),
 		jobs:          runner,
 		push:          pushModule,
@@ -191,6 +200,7 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule postCards, stu
 
 func (m Module) Register(api huma.API) {
 	conversations := &conversationHandler{chat: m}
+	colors := &colorHandler{chat: m}
 	members := &memberHandler{chat: m}
 	messages := &messageHandler{chat: m}
 	stream := &streamHandler{chat: m}
@@ -207,6 +217,8 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, listChatConversationsOperation, conversations.listConversations)
 	huma.Register(api, getChatConversationOperation, conversations.getConversation)
 	huma.Register(api, updateChatConversationOperation, conversations.updateConversation)
+	huma.Register(api, setChatConversationColorOperation, colors.setColor)
+	huma.Register(api, removeChatConversationColorOperation, colors.removeColor)
 	huma.Register(api, deleteChatConversationAvatarOperation, conversations.deleteConversationAvatar)
 	huma.Register(api, updateMyChatConversationOperation, conversations.updateMyConversation)
 	huma.Register(api, deleteChatConversationOperation, conversations.deleteConversation)

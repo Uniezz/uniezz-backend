@@ -194,6 +194,7 @@ func (r universityRow) university() University {
 	return University{
 		ID:                 string(r.ID),
 		Name:               r.Name,
+		City:               r.City,
 		AuthMethod:         string(r.AuthType),
 		Position:           r.Position,
 		RadonInstitutionID: r.RadonInstitutionID,

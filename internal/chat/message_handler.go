@@ -8,6 +8,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/feed"
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -100,9 +101,10 @@ type SharedNotes struct {
 }
 
 type SharedProfile struct {
-	AvatarURL    *string `json:"avatarUrl" nullable:"true" doc:"Null when the student has no avatar"`
-	UniversityID string  `json:"universityId" example:"umcs"`
-	Programme    *string `json:"programme" nullable:"true" doc:"The student's primary programme; null when they have none" example:"Computer Science"`
+	AvatarURL    *string              `json:"avatarUrl" nullable:"true" doc:"Null when the student has no avatar"`
+	UniversityID string               `json:"universityId" example:"umcs"`
+	Programme    *string              `json:"programme" nullable:"true" doc:"The student's primary programme; null when they have none" example:"Computer Science"`
+	Style        rewards.StudentStyle `json:"style" doc:"What the student wears from the shop; show it wherever the name or avatar is shown"`
 }
 
 type cardRequest struct {
@@ -138,7 +140,7 @@ type Message struct {
 	Kind           MessageKind     `json:"kind" doc:"More kinds may be added; show an unknown kind as its body text"`
 	Sender         Student         `json:"sender"`
 	Body           *string         `json:"body" nullable:"true" doc:"Null for system messages, messages of attachments only and deleted messages"`
-	Payload        map[string]any  `json:"payload" doc:"System messages: {event, actorId, params}; empty for others. Clients translate the event code: group_created, renamed, member_added, member_removed, member_left, member_joined, owner_changed, avatar_changed, avatar_removed, description_changed, description_removed, or connected when the two students of a direct conversation became a Connection"`
+	Payload        map[string]any  `json:"payload" doc:"System messages: {event, actorId, params}; empty for others. Clients translate the event code: group_created, renamed, member_added, member_removed, member_left, member_joined, owner_changed, avatar_changed, avatar_removed, description_changed, description_removed, color_changed, color_removed, or connected when the two students of a direct conversation became a Connection"`
 	ClientID       *uuid.UUID      `json:"clientId" format:"uuid" nullable:"true" doc:"The Idempotency-Key the sender used; null for system messages"`
 	Attachments    []Attachment    `json:"attachments"`
 	Poll           *Poll           `json:"poll,omitempty" doc:"Set when kind is poll and the message is not deleted"`

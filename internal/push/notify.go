@@ -30,6 +30,7 @@ func (m Module) Notify(ctx context.Context, args SendArgs) error {
 			CommentID: args.CommentID,
 			CourseID:  args.CourseID,
 			Preview:   args.Preview,
+			Mode:      args.Mode,
 		})
 		if err != nil {
 			return err
@@ -61,10 +62,12 @@ func (m Module) NotifyRead(ctx context.Context, userID, conversationID uuid.UUID
 
 func groupKey(args SendArgs) *uuid.UUID {
 	switch args.Event {
-	case EventMatch, EventFollow, EventReferral:
+	case EventMatch, EventFollow, EventReferral, EventSuperLike:
 		return &args.ActorID
 	case EventPostLike:
 		return args.PostID
+	case EventGift:
+		return args.ItemID
 	case EventComment, EventReply, EventCommentLike, EventCourseComment:
 		return args.CommentID
 	}

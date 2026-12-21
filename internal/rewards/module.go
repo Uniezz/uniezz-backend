@@ -1,4 +1,4 @@
-// Package rewards owns Uniezz coins: the ledger of grants and each student's balance, and the daily quests and admin-made challenges that pay them. Other modules grant coins and count actions; nothing spends coins yet.
+// Package rewards owns Uniezz coins: the ledger of grants and spends, each student's balance and the rates, the daily quests and admin-made challenges that pay coins, and the shop that takes them. Other modules grant and spend coins, count actions, and join student_styles to show what a student wears.
 package rewards
 
 import (
@@ -18,11 +18,22 @@ type Module struct {
 	coins      *coinRepository
 	quests     *questRepository
 	challenges *challengeRepository
+	rates      *rateRepository
+	items      *itemRepository
+	styles     *styleRepository
 }
 
 func New(pool *pgxpool.Pool, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
-	m := Module{tx: db, coins: newCoinRepository(db), quests: newQuestRepository(db), challenges: newChallengeRepository(db)}
+	m := Module{
+		tx:         db,
+		coins:      newCoinRepository(db),
+		quests:     newQuestRepository(db),
+		challenges: newChallengeRepository(db),
+		rates:      newRateRepository(db),
+		items:      newItemRepository(db),
+		styles:     newStyleRepository(db),
+	}
 	if err := jobs.Register(runner, m.pruneQuests, jobs.Options{Timeout: time.Minute, MaxAttempts: 3}); err != nil {
 		return Module{}, fmt.Errorf("rewards: %w", err)
 	}
@@ -45,4 +56,25 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, getChallengeOperation, challenges.getChallenge)
 	huma.Register(api, updateChallengeOperation, challenges.updateChallenge)
 	huma.Register(api, archiveChallengeOperation, challenges.archiveChallenge)
+
+	rates := &rateHandler{rewards: m}
+	huma.Register(api, listCoinRatesOperation, rates.listCoinRates)
+	huma.Register(api, updateCoinRateOperation, rates.updateCoinRate)
+
+	items := &itemHandler{rewards: m}
+	huma.Register(api, listShopItemsOperation, items.listShopItems)
+	huma.Register(api, createShopItemOperation, items.createShopItem)
+	huma.Register(api, getShopItemOperation, items.getShopItem)
+	huma.Register(api, replaceShopItemOperation, items.replaceShopItem)
+	huma.Register(api, listMyShopItemsOperation, items.listMyShopItems)
+	huma.Register(api, buyShopItemOperation, items.buyShopItem)
+
+	styles := &styleHandler{rewards: m}
+	huma.Register(api, setMyNameColorOperation, styles.setMyNameColor)
+	huma.Register(api, removeMyNameColorOperation, styles.removeMyNameColor)
+	huma.Register(api, wearShopItemOperation, styles.wearShopItem)
+	huma.Register(api, takeOffShopItemOperation, styles.takeOffShopItem)
+
+	spends := &spendHandler{rewards: m}
+	huma.Register(api, listMyCoinSpendsOperation, spends.listMyCoinSpends)
 }

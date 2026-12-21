@@ -71,6 +71,7 @@ func (m Module) listBlocked(ctx context.Context, q blockedUserQuery) ([]BlockedS
 			LastName:     summary.LastName,
 			UniversityID: summary.UniversityID,
 			AvatarURL:    summary.AvatarURL,
+			Style:        summary.Style,
 			BlockedAt:    row.BlockedAt,
 		})
 	}

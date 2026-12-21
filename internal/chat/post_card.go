@@ -177,7 +177,7 @@ func (m Module) cardViews(ctx context.Context, viewerID uuid.UUID, rows []messag
 		card.ImageURL = m.media.URLOrNil(ctx, item.Image)
 		card.Post, card.Course, card.Notes = item.Post, item.Course, item.Notes
 		if p := item.Profile; p != nil {
-			card.Profile = &SharedProfile{AvatarURL: card.ImageURL, UniversityID: p.UniversityID}
+			card.Profile = &SharedProfile{AvatarURL: card.ImageURL, UniversityID: p.UniversityID, Style: p.Style}
 			if p.Programme != "" {
 				card.Profile.Programme = &p.Programme
 			}

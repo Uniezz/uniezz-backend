@@ -27,6 +27,7 @@ var _ mediaService = media.Module{}
 
 type mediaService interface {
 	URLOf(ctx context.Context, ref media.Ref) (string, error)
+	URLOrNil(ctx context.Context, ref *media.Ref) *string
 }
 
 type sender interface {

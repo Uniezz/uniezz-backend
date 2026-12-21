@@ -20,21 +20,23 @@ type UsosCredentials struct {
 }
 
 type Config struct {
-	Port               string
-	Env                string
-	DatabaseURL        string
-	BackendPublicURL   string
-	AppWebURL          string
-	AppMobileScheme    string
-	UsosConfigs        map[string]UsosCredentials
-	CORSAllowedOrigins []string
-	ResendAPIKey       string
-	MailFrom           string
-	OTPEmailTemplateID string
-	OTPHashKey         string
-	OTPTestEmails      []string
-	FAQPublisherEmails []string
-	ExpoAccessToken    string
+	Port                string
+	Env                 string
+	DatabaseURL         string
+	BackendPublicURL    string
+	AppWebURL           string
+	AppMobileScheme     string
+	UsosConfigs         map[string]UsosCredentials
+	CORSAllowedOrigins  []string
+	ResendAPIKey        string
+	MailFrom            string
+	OTPEmailTemplateID  string
+	CampaignMailFrom    string
+	ResendWebhookSecret string
+	OTPHashKey          string
+	OTPTestEmails       []string
+	FAQPublisherEmails  []string
+	ExpoAccessToken     string
 
 	ServiceName  string
 	PostHogToken string
@@ -96,6 +98,8 @@ func Load() (*Config, error) {
 		ExpoAccessToken:       os.Getenv("EXPO_ACCESS_TOKEN"),
 		MailFrom:              getEnv("MAIL_FROM", "Uniezz <no-reply@mail.uniezz.pl>"),
 		OTPEmailTemplateID:    os.Getenv("OTP_EMAIL_TEMPLATE_ID"),
+		CampaignMailFrom:      os.Getenv("CAMPAIGN_MAIL_FROM"),
+		ResendWebhookSecret:   os.Getenv("RESEND_WEBHOOK_SECRET"),
 		OTPHashKey:            os.Getenv("OTP_HASH_KEY"),
 		ServiceName:           getEnv("OTEL_SERVICE_NAME", DefaultServiceName),
 		PostHogToken:          os.Getenv("POSTHOG_PROJECT_TOKEN"),

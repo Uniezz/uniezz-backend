@@ -175,7 +175,7 @@ func TestCardQueries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("study.New: %v", err)
 	}
-	real, err := New(pool, e.media, posts, courses, e.push, jobs.NewRunner(pool, 1, 0))
+	real, err := New(pool, e.media, posts, courses, nil, e.push, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

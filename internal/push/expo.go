@@ -24,6 +24,11 @@ type expoMessage struct {
 	ThreadID         string            `json:"threadId,omitempty"`
 	Badge            *int              `json:"badge,omitempty"`
 	ContentAvailable bool              `json:"_contentAvailable,omitempty"`
+	RichContent      *expoRichContent  `json:"richContent,omitempty"`
+}
+
+type expoRichContent struct {
+	Image string `json:"image"`
 }
 
 type expoTicket struct {

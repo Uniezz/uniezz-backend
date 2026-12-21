@@ -7,6 +7,7 @@ import (
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 )
@@ -45,15 +46,16 @@ const (
 )
 
 type Student struct {
-	ID           *uuid.UUID  `json:"id" format:"uuid" nullable:"true" doc:"Null when the student deleted their account"`
-	Deleted      bool        `json:"deleted" doc:"true when the student deleted their account"`
-	FirstName    *string     `json:"firstName" nullable:"true" example:"Jan"`
-	LastName     *string     `json:"lastName" nullable:"true" example:"Kowalski"`
-	Username     *string     `json:"username" nullable:"true" doc:"Shown when the student has no first or last name"`
-	UniversityID *string     `json:"universityId" nullable:"true" example:"umcs"`
-	AvatarURL    *string     `json:"avatarUrl" nullable:"true"`
-	Roles        []auth.Role `json:"roles" doc:"Staff roles of the student; empty for students without one and for deleted students. Set by Uniezz, never by the student"`
-	RoleName     *string     `json:"roleName" nullable:"true" doc:"Name of the student's staff role as set in the admin panel; null for students without one and for deleted students" example:"FAQ editor"`
+	ID           *uuid.UUID           `json:"id" format:"uuid" nullable:"true" doc:"Null when the student deleted their account"`
+	Deleted      bool                 `json:"deleted" doc:"true when the student deleted their account"`
+	FirstName    *string              `json:"firstName" nullable:"true" example:"Jan"`
+	LastName     *string              `json:"lastName" nullable:"true" example:"Kowalski"`
+	Username     *string              `json:"username" nullable:"true" doc:"Shown when the student has no first or last name"`
+	UniversityID *string              `json:"universityId" nullable:"true" example:"umcs"`
+	AvatarURL    *string              `json:"avatarUrl" nullable:"true"`
+	Roles        []auth.Role          `json:"roles" doc:"Staff roles of the student; empty for students without one and for deleted students. Set by Uniezz, never by the student"`
+	RoleName     *string              `json:"roleName" nullable:"true" doc:"Name of the student's staff role as set in the admin panel; null for students without one and for deleted students" example:"FAQ editor"`
+	Style        rewards.StudentStyle `json:"style" doc:"What the student wears from the shop; show it wherever the name or avatar is shown"`
 }
 
 type Presence struct {
@@ -67,6 +69,7 @@ type Conversation struct {
 	Name            *string    `json:"name" nullable:"true" doc:"Null for direct conversations"`
 	Description     *string    `json:"description" nullable:"true" example:"Notatki i terminy z pierwszego roku" doc:"The group's description, set by its owner. Null for direct conversations and for groups without one"`
 	AvatarURL       *string    `json:"avatarUrl" nullable:"true" doc:"The group's photo. Null for direct conversations, for groups without a photo and when a moderator removed it; a direct conversation shows peer.avatarUrl"`
+	ColorHue        *int       `json:"colorHue" nullable:"true" minimum:"0" maximum:"359" doc:"Hue of the viewer's own message bubbles in degrees, the same for every member; the app picks the lightness. Null for the default colour"`
 	LastSeq         int64      `json:"lastSeq" doc:"Position of the newest message"`
 	ChangeSeq       int64      `json:"changeSeq" doc:"Sync cursor: pass the highest value you hold as changedAfter to list what changed since"`
 	LastReadSeq     int64      `json:"lastReadSeq"`

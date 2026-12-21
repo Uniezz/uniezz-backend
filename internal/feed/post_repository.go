@@ -10,6 +10,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -24,6 +25,7 @@ type authorRow struct {
 	Avatar       *media.Ref
 	Roles        []auth.Role
 	RoleName     *string
+	Style        rewards.StudentStyle
 }
 
 type postRow struct {
@@ -39,6 +41,7 @@ type postRow struct {
 	CommentsCount int
 	LikedByMe     bool
 	SavedByMe     bool
+	FrameHue      *int
 	CreatedAt     time.Time
 	EditedAt      *time.Time
 	ActivityAt    time.Time
@@ -49,12 +52,14 @@ const postColumns = `
 		p.likes_count, p.comments_count, p.created_at, p.edited_at,
 		EXISTS (SELECT 1 FROM feed_post_likes l WHERE l.post_id = p.id AND l.user_id = $1),
 		EXISTS (SELECT 1 FROM feed_post_saves s WHERE s.post_id = p.id AND s.user_id = $1),
-		a.id, a.first_name, a.last_name, a.username, a.university_id, avatar.kind, avatar.object_key, a.roles, a.role_name`
+		a.id, a.first_name, a.last_name, a.username, a.university_id, avatar.kind, avatar.object_key, a.roles, a.role_name,
+		st.name_hue, st.badge, st.frame, p.frame_hue`
 
 const postFrom = `
 	FROM feed_posts p
 	JOIN public_profiles a ON a.id = p.author_id
 	LEFT JOIN ready_media avatar ON avatar.id = a.avatar_media_id
+	LEFT JOIN student_styles st ON st.user_id = a.id
 	LEFT JOIN feed_post_translations tr ON tr.post_id = p.id AND tr.language = $2 AND p.author_id <> $1`
 
 const postSelect = postColumns + postFrom
@@ -64,7 +69,8 @@ func scanPost(row pgx.Row, extra ...any) (*postRow, error) {
 	var avatarKind, avatarKey *string
 	dest := []any{&p.ID, &p.UniversityID, &p.Type, &p.Title, &p.Content, &p.EventDate, &p.Tags,
 		&p.LikesCount, &p.CommentsCount, &p.CreatedAt, &p.EditedAt, &p.LikedByMe, &p.SavedByMe,
-		&p.Author.ID, &p.Author.FirstName, &p.Author.LastName, &p.Author.Username, &p.Author.UniversityID, &avatarKind, &avatarKey, &p.Author.Roles, &p.Author.RoleName}
+		&p.Author.ID, &p.Author.FirstName, &p.Author.LastName, &p.Author.Username, &p.Author.UniversityID, &avatarKind, &avatarKey, &p.Author.Roles, &p.Author.RoleName,
+		&p.Author.Style.NameHue, &p.Author.Style.Badge, &p.Author.Style.Frame, &p.FrameHue}
 	err := row.Scan(append(dest, extra...)...)
 	if err != nil {
 		return nil, err
@@ -102,13 +108,14 @@ type newPost struct {
 	Content      string
 	EventDate    *time.Time
 	Tags         []string
+	FrameHue     *int
 }
 
 func (r *postRepository) insert(ctx context.Context, p newPost) error {
 	_, err := r.db.Conn(ctx).Exec(ctx, `
-		INSERT INTO feed_posts (id, author_id, university_id, type, title, content, event_date, tags)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		p.ID, p.AuthorID, p.UniversityID, p.Type, p.Title, p.Content, p.EventDate, p.Tags)
+		INSERT INTO feed_posts (id, author_id, university_id, type, title, content, event_date, tags, frame_hue)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		p.ID, p.AuthorID, p.UniversityID, p.Type, p.Title, p.Content, p.EventDate, p.Tags, p.FrameHue)
 	if err != nil {
 		return fmt.Errorf("insert post: %w", err)
 	}

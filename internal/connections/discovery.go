@@ -54,6 +54,8 @@ type deck struct {
 	cards          []Card
 	likesRemaining int
 	likesResetAt   time.Time
+
+	superLikesRemaining int
 }
 
 func (m Module) discover(ctx context.Context, q discoveryQuery) (*deck, error) {
@@ -63,6 +65,10 @@ func (m Module) discover(ctx context.Context, q discoveryQuery) (*deck, error) {
 	}
 	d := &deck{cards: []Card{}}
 	d.likesRemaining, d.likesResetAt, err = m.likes.Remaining(ctx, q.ViewerID.String())
+	if err != nil {
+		return nil, err
+	}
+	d.superLikesRemaining, _, err = m.superLikes.Remaining(ctx, q.ViewerID.String())
 	if err != nil {
 		return nil, err
 	}
@@ -117,13 +123,18 @@ func (m Module) discover(ctx context.Context, q discoveryQuery) (*deck, error) {
 			UniversityID:    row.UniversityID,
 			Level:           row.Level,
 			Age:             row.Age,
+			SuperLiked:      row.SuperLiked,
 		})
 	}
 	d.cards = cards
 	return d, nil
 }
 
-func (m Module) act(ctx context.Context, viewerID, candidateID uuid.UUID, mode Mode, a action) (*ActionResult, error) {
+func (m Module) act(ctx context.Context, viewerID, candidateID uuid.UUID, mode Mode, a action, price int) (*ActionResult, error) {
+	super := a == actionSuperLike
+	if super {
+		a = actionLike
+	}
 	if !mode.valid() || (a != actionLike && a != actionPass) {
 		return nil, ErrInvalidInput
 	}
@@ -152,16 +163,28 @@ func (m Module) act(ctx context.Context, viewerID, candidateID uuid.UUID, mode M
 				return err
 			}
 		}
-		if err := m.discovery.act(ctx, viewerID, targetID, mode, a); err != nil {
+		added, err := m.discovery.act(ctx, viewerID, targetID, mode, a, super)
+		if err != nil {
 			return err
+		}
+		if super && added {
+			if err := m.paySuperLike(ctx, viewerID, targetID, price); err != nil {
+				return err
+			}
 		}
 		if a != actionLike {
 			return nil
 		}
 
 		reciprocal, err := m.discovery.liked(ctx, targetID, viewerID, mode)
-		if err != nil || !reciprocal {
+		if err != nil {
 			return err
+		}
+		if !reciprocal {
+			if !super || !added {
+				return nil
+			}
+			return m.push.Notify(ctx, push.SendArgs{Event: push.EventSuperLike, RecipientIDs: []uuid.UUID{targetID}, ActorID: viewerID, Mode: string(mode)})
 		}
 		if match, err = m.connections.create(ctx, viewerID, targetID, mode); err != nil {
 			return err
@@ -192,4 +215,22 @@ func (m Module) act(ctx context.Context, viewerID, candidateID uuid.UUID, mode M
 		result.Connection = &connections[0]
 	}
 	return result, nil
+}
+
+func (m Module) paySuperLike(ctx context.Context, viewerID, targetID uuid.UUID, price int) error {
+	err := m.superLikes.Allow(ctx, viewerID.String())
+	if errors.Is(err, ratelimit.ErrLimited) {
+		return errors.Join(ErrSuperLikeLimit, err)
+	}
+	if err != nil {
+		return err
+	}
+	err = m.rewards.Spend(ctx, viewerID, rewards.SpendSuperLike, &targetID, price)
+	if errors.Is(err, rewards.ErrNotEnoughCoins) {
+		return ErrNotEnoughCoins
+	}
+	if errors.Is(err, rewards.ErrPriceChanged) {
+		return ErrPriceChanged
+	}
+	return err
 }

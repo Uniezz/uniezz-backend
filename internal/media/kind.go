@@ -18,11 +18,13 @@ const (
 	KindGroupAvatar Kind = "group_avatar"
 	KindStudentID   Kind = "student_id"
 
+	KindCampaign    Kind = "campaign"
 	KindLinkPreview Kind = "link_preview"
 )
 
 const (
 	avatarMaxSize      = 5 << 20
+	gifMaxSize         = 2 << 20
 	imageMaxSize       = 10 << 20
 	documentMaxSize    = 20 << 20
 	linkPreviewMaxSize = 1 << 20
@@ -42,6 +44,8 @@ func (r kindRule) maxSize() int64 {
 	return largest
 }
 
+const gifType = "image/gif"
+
 var (
 	imageTypes    = []string{"image/jpeg", "image/png", "image/webp"}
 	documentTypes = []string{
@@ -59,7 +63,7 @@ var (
 )
 
 var kindRules = map[Kind]kindRule{
-	KindAvatar: {prefix: "avatars", public: true, maxSizes: sizes(avatarMaxSize, imageTypes...)},
+	KindAvatar: {prefix: "avatars", public: true, maxSizes: join(sizes(avatarMaxSize, imageTypes...), sizes(gifMaxSize, gifType))},
 	KindBanner: {prefix: "banners", public: true, maxSizes: sizes(imageMaxSize, imageTypes...)},
 	KindFeed:   {prefix: "feed", public: true, maxSizes: sizes(imageMaxSize, imageTypes...)},
 	KindChat:   {prefix: "chat", maxSizes: join(sizes(imageMaxSize, imageTypes...), sizes(documentMaxSize, documentTypes...))},
@@ -67,6 +71,7 @@ var kindRules = map[Kind]kindRule{
 	KindExam:   {prefix: "exams", maxSizes: join(sizes(imageMaxSize, imageTypes...), sizes(documentMaxSize, "application/pdf"))},
 
 	KindGroupAvatar: {prefix: "group-avatars", public: true, maxSizes: sizes(avatarMaxSize, imageTypes...)},
+	KindCampaign:    {prefix: "campaigns", public: true, maxSizes: sizes(avatarMaxSize, imageTypes...)},
 	KindStudentID:   {prefix: "student-ids", maxSizes: sizes(imageMaxSize, imageTypes...)},
 	KindLinkPreview: {prefix: "link-previews", maxSizes: sizes(linkPreviewMaxSize, imageTypes...)},
 }
@@ -75,6 +80,7 @@ var extensions = map[string]string{
 	"image/jpeg":         ".jpg",
 	"image/png":          ".png",
 	"image/webp":         ".webp",
+	gifType:              ".gif",
 	"application/pdf":    ".pdf",
 	"application/msword": ".doc",
 	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",

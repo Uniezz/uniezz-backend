@@ -17,4 +17,6 @@ type action string
 const (
 	actionLike action = "like"
 	actionPass action = "pass"
+
+	actionSuperLike action = "superLike"
 )

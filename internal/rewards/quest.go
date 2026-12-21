@@ -68,6 +68,10 @@ func (m Module) dailyQuests(ctx context.Context, userID uuid.UUID) (*DailyQuests
 	if err != nil {
 		return nil, err
 	}
+	reward, err := m.rates.get(ctx, RateKey(ReasonDailyQuests))
+	if err != nil {
+		return nil, err
+	}
 	return &DailyQuests{
 		Day: day.Day.Format(time.DateOnly),
 		Quests: []QuestProgress{
@@ -75,7 +79,7 @@ func (m Module) dailyQuests(ctx context.Context, userID uuid.UUID) (*DailyQuests
 			{Quest: QuestReply, Progress: count(day.Replied), Target: 1, Done: day.Replied},
 			{Quest: QuestPost, Progress: count(day.Posted), Target: 1, Done: day.Posted},
 		},
-		Reward:    amounts[ReasonDailyQuests],
+		Reward:    reward,
 		Completed: day.CompletedAt != nil,
 		ResetsAt:  resetsAt,
 	}, nil

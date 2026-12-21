@@ -68,9 +68,10 @@ func (r *tokenRepository) listTargets(ctx context.Context, userIDs []uuid.UUID, 
 			WHEN $4 THEN COALESCE(p.matches, TRUE)
 			WHEN $5 THEN COALESCE(p.social, TRUE)
 			WHEN $6 THEN COALESCE(p.rewards, TRUE)
+			WHEN $7 THEN COALESCE(p.campaigns, TRUE)
 			ELSE TRUE END
 		ORDER BY t.user_id, t.token`
-	rows, err := r.db.Conn(ctx).Query(ctx, query, userIDs, c, categoryMessages, categoryMatches, categorySocial, categoryRewards)
+	rows, err := r.db.Conn(ctx).Query(ctx, query, userIDs, c, categoryMessages, categoryMatches, categorySocial, categoryRewards, categoryCampaigns)
 	if err != nil {
 		return nil, fmt.Errorf("list push targets: %w", err)
 	}

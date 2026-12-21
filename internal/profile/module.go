@@ -50,11 +50,14 @@ type mediaService interface {
 	ForgetUser(ctx context.Context, userID uuid.UUID) error
 	CheckUpload(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) error
 	MarkReady(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) error
+	IsPendingGIF(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) (bool, error)
 }
 
 type rewardService interface {
 	Grant(ctx context.Context, userID uuid.UUID, reason rewards.Reason, refID, actorID *uuid.UUID) (int, error)
 	Balance(ctx context.Context, userID uuid.UUID) (int, error)
+	GiftItem(ctx context.Context, giverID, receiverID, itemID uuid.UUID, price int) (*rewards.ShopItem, int, error)
+	MayUseGIFAvatar(ctx context.Context, userID uuid.UUID) (bool, error)
 }
 
 type notifier interface {
@@ -192,6 +195,9 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, getProfileOperation, public.getProfile)
 	huma.Register(api, followProfileOperation, follows.follow)
 	huma.Register(api, unfollowProfileOperation, follows.unfollow)
+
+	gifts := &giftHandler{profile: m}
+	huma.Register(api, giftShopItemOperation, gifts.giftShopItem)
 	huma.Register(api, listMyFollowersOperation, follows.listMyFollowers)
 	huma.Register(api, listMyFollowingOperation, follows.listMyFollowing)
 	huma.Register(api, listProfileFollowersOperation, follows.listProfileFollowers)
