@@ -43,6 +43,7 @@ type itemCursor struct {
 type itemFilter struct {
 	After *itemCursor
 	Limit int
+	Kind  ItemKind
 }
 
 const (
@@ -157,6 +158,9 @@ func (r *itemRepository) listMine(ctx context.Context, userID uuid.UUID, f itemF
 
 	user := arg(userID)
 	where := []string{"(o.id IS NOT NULL OR (" + itemOnSale + "))"}
+	if f.Kind != "" {
+		where = append(where, "i.kind = "+arg(f.Kind))
+	}
 	if f.After != nil {
 		where = append(where, "(i.created_at, i.id) < ("+arg(f.After.CreatedAt)+", "+arg(f.After.ID)+")")
 	}

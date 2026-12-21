@@ -180,6 +180,35 @@ func TestShopItems(t *testing.T) {
 	price := map[string]any{"price": 30}
 	path := func(i ShopItem) string { return "/rewards/me/items/" + i.ID.String() }
 
+	t.Run("kind lists one shelf, paged on its own", func(t *testing.T) {
+		u := e.user(t)
+		first, second := e.frame(t, admin, nil), e.frame(t, admin, nil)
+		list := func(query string) struct {
+			Items      []MyShopItem
+			NextCursor *string
+		} {
+			return decode[struct {
+				Items      []MyShopItem
+				NextCursor *string
+			}](t, e.api.Get("/rewards/me/items?"+query, u.bearer), http.StatusOK)
+		}
+		page := list("kind=frame&limit=1")
+		if len(page.Items) != 1 || page.Items[0].ID != second.ID || page.NextCursor == nil {
+			t.Fatalf("first page = %+v", page)
+		}
+		if next := list("kind=frame&limit=1&cursor=" + *page.NextCursor); len(next.Items) != 1 || next.Items[0].ID != first.ID {
+			t.Errorf("second page = %+v", next)
+		}
+		for _, item := range list("kind=perk&limit=50").Items {
+			if item.Kind != ItemPerk {
+				t.Errorf("kind=perk listed %+v", item)
+			}
+		}
+		if rec := e.api.Get("/rewards/me/items?kind=hat", u.bearer); rec.Code != http.StatusUnprocessableEntity && rec.Code != http.StatusBadRequest {
+			t.Errorf("unknown kind: status %d", rec.Code)
+		}
+	})
+
 	t.Run("a bought frame is worn, replaced by another and taken off", func(t *testing.T) {
 		u, first, second := e.user(t), e.frame(t, admin, nil), e.frame(t, admin, nil)
 		e.give(t, u, 100)
