@@ -67,22 +67,6 @@ func (r *entryRepository) insert(ctx context.Context, f entryFields) (*entryRow,
 	return &row, nil
 }
 
-func (r *entryRepository) userEmail(ctx context.Context, userID uuid.UUID) (string, error) {
-	const query = `SELECT email FROM user_emails WHERE id = $1`
-	var email *string
-	err := r.db.Conn(ctx).QueryRow(ctx, query, userID).Scan(&email)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", ErrNotFound
-	}
-	if err != nil {
-		return "", fmt.Errorf("get user email: %w", err)
-	}
-	if email == nil {
-		return "", nil
-	}
-	return *email, nil
-}
-
 func (r *entryRepository) userLanguage(ctx context.Context, userID uuid.UUID) (string, error) {
 	var lang string
 	err := r.db.Conn(ctx).QueryRow(ctx, `SELECT language FROM users WHERE id = $1`, userID).Scan(&lang)
@@ -165,4 +149,31 @@ func (r *entryRepository) publishProposal(ctx context.Context, id uuid.UUID, tex
 		return nil, uuid.Nil, fmt.Errorf("publish faq proposal: %w", err)
 	}
 	return &entry, authorID, nil
+}
+
+func (r *entryRepository) reject(ctx context.Context, id uuid.UUID) error {
+	const query = `
+		UPDATE faq_entries SET status = $2
+		WHERE id = $1 AND status IN ($2, $3)`
+	tag, err := r.db.Conn(ctx).Exec(ctx, query, id, statusRejected, statusProposed)
+	if err != nil {
+		return fmt.Errorf("reject faq proposal: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *entryRepository) delete(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	const query = `DELETE FROM faq_entries WHERE id = $1 RETURNING author_id`
+	var authorID uuid.UUID
+	err := r.db.Conn(ctx).QueryRow(ctx, query, id).Scan(&authorID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, ErrNotFound
+	}
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("delete faq entry: %w", err)
+	}
+	return authorID, nil
 }

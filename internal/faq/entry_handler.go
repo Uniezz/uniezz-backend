@@ -40,16 +40,16 @@ var listEntriesOperation = auth.Optional(huma.Operation{
 	Errors:      []int{http.StatusBadRequest},
 })
 
-var publishEntryOperation = auth.Authenticated(huma.Operation{
+var publishEntryOperation = auth.Authorized(huma.Operation{
 	OperationID:   "publishFaqEntry",
 	Method:        http.MethodPost,
 	Path:          "/faq",
 	Summary:       "Publish an FAQ entry",
-	Description:   "Stores the question and answer in every interface language as published; a missing language is 400. Only one hardcoded address may call this. Everyone else gets 403.",
+	Description:   "Stores the question and answer in every interface language as published; a missing language is 400. Moderators and admins only.",
 	Tags:          []string{"faq"},
 	DefaultStatus: http.StatusCreated,
-	Errors:        []int{http.StatusBadRequest, http.StatusForbidden},
-})
+	Errors:        []int{http.StatusBadRequest},
+}, auth.PermissionFAQ)
 
 type textsRequest struct {
 	Texts map[string]EntryText `json:"texts" doc:"By two-letter language code; en, pl, uk, ru, be, de and es are all required"`

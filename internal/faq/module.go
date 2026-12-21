@@ -4,7 +4,6 @@ package faq
 
 import (
 	"context"
-	"strings"
 
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
@@ -20,19 +19,14 @@ type rewardService interface {
 }
 
 type Module struct {
-	tx         database.Transactor
-	entries    *entryRepository
-	publishers map[string]bool
-	rewards    rewardService
+	tx      database.Transactor
+	entries *entryRepository
+	rewards rewardService
 }
 
-func New(pool *pgxpool.Pool, publisherEmails []string, rewardsModule rewardService) Module {
-	publishers := make(map[string]bool, len(publisherEmails))
-	for _, email := range publisherEmails {
-		publishers[strings.ToLower(email)] = true
-	}
+func New(pool *pgxpool.Pool, rewardsModule rewardService) Module {
 	db := database.New(pool)
-	return Module{tx: db, entries: newEntryRepository(db), publishers: publishers, rewards: rewardsModule}
+	return Module{tx: db, entries: newEntryRepository(db), rewards: rewardsModule}
 }
 
 func (m Module) Register(api huma.API) {

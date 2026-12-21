@@ -36,12 +36,12 @@ func TestBlockedText(t *testing.T) {
 		})
 	}
 
-	t.Run("a publisher's entry with blocked text is rejected too", func(t *testing.T) {
-		publisher := e.userEmail(t, e.publisher)
+	t.Run("a moderator's entry with blocked text is rejected too", func(t *testing.T) {
+		moderator := e.moderator(t)
 		texts := allTexts("Where is the dean's office?")
 		texts["en"] = EntryText{Question: "Where is the dean's office?", Answer: "In building A, sh1t."}
-		expectError(t, e.api.Post("/faq", publisher.bearer, map[string]any{"texts": texts}), http.StatusBadRequest, "content_not_allowed")
-		if n := e.entriesBy(t, publisher.id); n != 0 {
+		expectError(t, e.api.Post("/faq", moderator.bearer, map[string]any{"texts": texts}), http.StatusBadRequest, "content_not_allowed")
+		if n := e.entriesBy(t, moderator.id); n != 0 {
 			t.Errorf("stored %d entries, want 0", n)
 		}
 	})
