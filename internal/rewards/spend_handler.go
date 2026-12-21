@@ -24,7 +24,7 @@ func (SpendReason) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.S
 }
 
 type CoinSpend struct {
-	Reason    SpendReason `json:"reason" doc:"What the coins paid for. name_color: a new name colour. post_frame: a frame on a post. chat_color: a new message colour in a conversation. super_like: a super like. item: something from the shop. gift: an item for another student. More values may be added; show a generic label for unknown ones."`
+	Reason    SpendReason `json:"reason" doc:"What the coins paid for. name_color: a new name colour. post_frame: a frame on a post. chat_color: a new message colour. super_like: a super like. item: something from the shop. gift: an item for another student. More values may be added; show a generic label for unknown ones."`
 	ItemKind  *ItemKind   `json:"itemKind" nullable:"true" doc:"The bought item's kind; null unless reason is item or gift"`
 	ItemValue *string     `json:"itemValue" nullable:"true" doc:"The bought item's emoji or frame key; null unless reason is item or gift" example:"🐸"`
 	Amount    int         `json:"amount" minimum:"1" example:"100"`

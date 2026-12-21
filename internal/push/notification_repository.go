@@ -119,7 +119,7 @@ func (r *notificationRepository) list(ctx context.Context, f notificationFilter)
 	query := `
 		SELECT n.id, n.event, n.actor_id, u.first_name, u.last_name, u.username, a.kind, a.object_key,
 			n.others, n.post_id, n.comment_id, n.course_id, n.preview, COALESCE(n.mode, ''), n.updated_at,
-			st.name_hue, st.badge, st.frame, c.id, c.texts, c.link, ci.kind, ci.object_key, COALESCE(l.language, '')
+			st.name_hue, st.badge, st.frame, st.message_hue, c.id, c.texts, c.link, ci.kind, ci.object_key, COALESCE(l.language, '')
 		FROM push_notifications n
 		JOIN public_profiles u ON u.id = n.actor_id
 		LEFT JOIN ready_media a ON a.id = u.avatar_media_id
@@ -142,7 +142,7 @@ func (r *notificationRepository) list(ctx context.Context, f notificationFilter)
 		var kind, key, imageKind, imageKey *string
 		if err := rows.Scan(&n.ID, &n.Event, &n.ActorID, &n.FirstName, &n.LastName, &n.Username, &kind, &key,
 			&n.Others, &n.PostID, &n.CommentID, &n.CourseID, &n.Preview, &n.Mode, &n.UpdatedAt,
-			&n.Style.NameHue, &n.Style.Badge, &n.Style.Frame,
+			&n.Style.NameHue, &n.Style.Badge, &n.Style.Frame, &n.Style.MessageHue,
 			&n.CampaignID, &n.Texts, &n.Link, &imageKind, &imageKey, &n.Language); err != nil {
 			return nil, fmt.Errorf("scan notification: %w", err)
 		}

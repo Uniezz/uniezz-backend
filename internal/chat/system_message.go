@@ -23,8 +23,6 @@ const (
 	systemAvatarRemoved      systemEvent = "avatar_removed"
 	systemDescriptionChanged systemEvent = "description_changed"
 	systemDescriptionRemoved systemEvent = "description_removed"
-	systemColorChanged       systemEvent = "color_changed"
-	systemColorRemoved       systemEvent = "color_removed"
 )
 
 type systemPayload struct {

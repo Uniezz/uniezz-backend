@@ -16,22 +16,22 @@ func newStyleRepository(db database.DB) *styleRepository {
 	return &styleRepository{db: db}
 }
 
-func (r *styleRepository) setNameHue(ctx context.Context, userID uuid.UUID, hue int) (bool, error) {
-	const query = `
-		INSERT INTO worn_styles AS w (user_id, name_hue) VALUES ($1, $2)
-		ON CONFLICT (user_id) DO UPDATE SET name_hue = EXCLUDED.name_hue
-		WHERE w.name_hue IS DISTINCT FROM EXCLUDED.name_hue`
+func (r *styleRepository) setHue(ctx context.Context, userID uuid.UUID, c styleColor, hue int) (bool, error) {
+	query := `
+		INSERT INTO worn_styles AS w (user_id, ` + c.column + `) VALUES ($1, $2)
+		ON CONFLICT (user_id) DO UPDATE SET ` + c.column + ` = EXCLUDED.` + c.column + `
+		WHERE w.` + c.column + ` IS DISTINCT FROM EXCLUDED.` + c.column
 	result, err := r.db.Conn(ctx).Exec(ctx, query, userID, hue)
 	if err != nil {
-		return false, fmt.Errorf("set name hue: %w", err)
+		return false, fmt.Errorf("set style hue: %w", err)
 	}
 	return result.RowsAffected() == 1, nil
 }
 
-func (r *styleRepository) clearNameHue(ctx context.Context, userID uuid.UUID) error {
-	const query = `UPDATE worn_styles SET name_hue = NULL WHERE user_id = $1`
+func (r *styleRepository) clearHue(ctx context.Context, userID uuid.UUID, c styleColor) error {
+	query := `UPDATE worn_styles SET ` + c.column + ` = NULL WHERE user_id = $1`
 	if _, err := r.db.Conn(ctx).Exec(ctx, query, userID); err != nil {
-		return fmt.Errorf("clear name hue: %w", err)
+		return fmt.Errorf("clear style hue: %w", err)
 	}
 	return nil
 }

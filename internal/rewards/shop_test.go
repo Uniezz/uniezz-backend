@@ -11,7 +11,10 @@ import (
 	"github.com/google/uuid"
 )
 
-const testNameColorPrice = 100
+const (
+	testNameColorPrice    = 100
+	testMessageColorPrice = 200
+)
 
 func (e *testEnv) give(t *testing.T, u testUser, coins int) {
 	t.Helper()
@@ -38,8 +41,8 @@ func (e *testEnv) style(t *testing.T, u testUser) StudentStyle {
 	t.Helper()
 	var s StudentStyle
 	err := e.pool.QueryRow(context.Background(), `
-		SELECT st.name_hue, st.badge, st.frame FROM users u LEFT JOIN student_styles st ON st.user_id = u.id WHERE u.id = $1`, u.id).
-		Scan(&s.NameHue, &s.Badge, &s.Frame)
+		SELECT st.name_hue, st.badge, st.frame, st.message_hue FROM users u LEFT JOIN student_styles st ON st.user_id = u.id WHERE u.id = $1`, u.id).
+		Scan(&s.NameHue, &s.Badge, &s.Frame, &s.MessageHue)
 	if err != nil {
 		t.Fatalf("style: %v", err)
 	}
@@ -132,6 +135,41 @@ func TestNameColor(t *testing.T) {
 	t.Run("a hue outside the circle is refused", func(t *testing.T) {
 		if rec := e.api.Put(path, e.user(t).bearer, color(360, testNameColorPrice)); rec.Code < 400 || rec.Code >= 500 {
 			t.Errorf("status %d", rec.Code)
+		}
+	})
+}
+
+func TestMessageColor(t *testing.T) {
+	e := newTestEnv(t)
+	const path = "/rewards/me/message-color"
+	color := func(hue, price int) map[string]any { return map[string]any{"hue": hue, "price": price} }
+
+	t.Run("a new colour costs its price, keeps the name colour and is removed for free", func(t *testing.T) {
+		u := e.user(t)
+		e.give(t, u, 500)
+		decode[CoinBalance](t, e.api.Put("/rewards/me/name-color", u.bearer, color(10, testNameColorPrice)), http.StatusOK)
+		for _, step := range []struct{ hue, left int }{{200, 200}, {200, 200}} {
+			got := decode[CoinBalance](t, e.api.Put(path, u.bearer, color(step.hue, testMessageColorPrice)), http.StatusOK)
+			if got.Coins != step.left || *e.style(t, u).MessageHue != step.hue || *e.style(t, u).NameHue != 10 {
+				t.Errorf("hue %d: coins %d, style %+v", step.hue, got.Coins, e.style(t, u))
+			}
+		}
+		if spent := e.spent(t, u); len(spent) != 2 || spent[0].Reason != SpendChatColor || spent[0].Amount != testMessageColorPrice {
+			t.Errorf("spends = %+v", spent)
+		}
+		if rec := e.api.Delete(path, u.bearer); rec.Code != http.StatusNoContent {
+			t.Fatalf("status %d", rec.Code)
+		}
+		if st := e.style(t, u); st.MessageHue != nil || st.NameHue == nil || e.balance(t, u) != 200 {
+			t.Errorf("style %+v, balance %d", st, e.balance(t, u))
+		}
+	})
+
+	t.Run("too few coins change nothing", func(t *testing.T) {
+		u := e.user(t)
+		expectError(t, e.api.Put(path, u.bearer, color(10, testMessageColorPrice)), http.StatusConflict, "not_enough_coins")
+		if e.style(t, u).MessageHue != nil {
+			t.Error("colour set without coins")
 		}
 	})
 }
@@ -259,6 +297,7 @@ func TestShopNeedsSessionAndRole(t *testing.T) {
 	expectError(t, e.api.Delete("/rewards/me/items/"+id+"/worn"), http.StatusUnauthorized, "unauthorized")
 	expectError(t, e.api.Put("/rewards/me/name-color", map[string]any{"hue": 1, "price": 1}), http.StatusUnauthorized, "unauthorized")
 	expectError(t, e.api.Delete("/rewards/me/name-color"), http.StatusUnauthorized, "unauthorized")
+	expectError(t, e.api.Put("/rewards/me/message-color", map[string]any{"hue": 1, "price": 1}), http.StatusUnauthorized, "unauthorized")
 
 	expectError(t, e.api.Get("/rewards/items", student.bearer), http.StatusForbidden, "forbidden")
 	expectError(t, e.api.Get("/rewards/items/"+id, student.bearer), http.StatusForbidden, "forbidden")

@@ -27,7 +27,6 @@ type conversationRow struct {
 	Kind            Kind
 	Name            *string
 	Description     *string
-	ColorHue        *int
 	Avatar          *media.Ref
 	PeerID          *uuid.UUID
 	LastSeq         int64
@@ -129,7 +128,7 @@ const conversationSelect = `
 		m.pinned_at IS NOT NULL,
 		m.muted AND (m.muted_until IS NULL OR m.muted_until > NOW()),
 		CASE WHEN m.muted_until > NOW() THEN m.muted_until END,
-		c.description, c.color_hue, av.kind, av.object_key
+		c.description, av.kind, av.object_key
 	FROM chat_conversations c
 	JOIN chat_members m ON m.conversation_id = c.id AND m.user_id = $1
 	LEFT JOIN ready_media av ON av.id = c.avatar_media_id`
@@ -140,7 +139,7 @@ func scanConversation(row pgx.Row) (*conversationRow, error) {
 	err := row.Scan(&c.ID, &c.Kind, &c.Name, &c.PeerID, &c.LastSeq, &c.ChangeSeq, &c.LastMessageAt, &c.CreatedAt,
 		&c.MyRole, &c.LastReadSeq, &c.UnreadCount, &c.MemberCount, &c.SortAt,
 		&c.Status, &c.Origin, &c.StartedBy, &c.Connected, &c.ClearedSeq, &c.PeerLastReadSeq,
-		&c.Pinned, &c.Muted, &c.MutedUntil, &c.Description, &c.ColorHue, &avatarKind, &avatarKey)
+		&c.Pinned, &c.Muted, &c.MutedUntil, &c.Description, &avatarKind, &avatarKey)
 	if err != nil {
 		return nil, err
 	}
@@ -370,15 +369,6 @@ func (r *conversationRepository) setDescription(ctx context.Context, id uuid.UUI
 		return fmt.Errorf("set group description: %w", err)
 	}
 	return nil
-}
-
-func (r *conversationRepository) setColor(ctx context.Context, id uuid.UUID, hue *int) (bool, error) {
-	const query = `UPDATE chat_conversations SET color_hue = $2 WHERE id = $1 AND color_hue IS DISTINCT FROM $2`
-	result, err := r.db.Conn(ctx).Exec(ctx, query, id, hue)
-	if err != nil {
-		return false, fmt.Errorf("set conversation colour: %w", err)
-	}
-	return result.RowsAffected() == 1, nil
 }
 
 func (r *conversationRepository) setAvatar(ctx context.Context, id uuid.UUID, mediaID *uuid.UUID) error {
