@@ -200,7 +200,6 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule postCards, stu
 
 func (m Module) Register(api huma.API) {
 	conversations := &conversationHandler{chat: m}
-	colors := &colorHandler{chat: m}
 	members := &memberHandler{chat: m}
 	messages := &messageHandler{chat: m}
 	stream := &streamHandler{chat: m}
@@ -217,8 +216,6 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, listChatConversationsOperation, conversations.listConversations)
 	huma.Register(api, getChatConversationOperation, conversations.getConversation)
 	huma.Register(api, updateChatConversationOperation, conversations.updateConversation)
-	huma.Register(api, setChatConversationColorOperation, colors.setColor)
-	huma.Register(api, removeChatConversationColorOperation, colors.removeColor)
 	huma.Register(api, deleteChatConversationAvatarOperation, conversations.deleteConversationAvatar)
 	huma.Register(api, updateMyChatConversationOperation, conversations.updateMyConversation)
 	huma.Register(api, deleteChatConversationOperation, conversations.deleteConversation)

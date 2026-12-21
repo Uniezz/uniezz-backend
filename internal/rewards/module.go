@@ -72,6 +72,8 @@ func (m Module) Register(api huma.API) {
 	styles := &styleHandler{rewards: m}
 	huma.Register(api, setMyNameColorOperation, styles.setMyNameColor)
 	huma.Register(api, removeMyNameColorOperation, styles.removeMyNameColor)
+	huma.Register(api, setMyMessageColorOperation, styles.setMyMessageColor)
+	huma.Register(api, removeMyMessageColorOperation, styles.removeMyMessageColor)
 	huma.Register(api, wearShopItemOperation, styles.wearShopItem)
 	huma.Register(api, takeOffShopItemOperation, styles.takeOffShopItem)
 

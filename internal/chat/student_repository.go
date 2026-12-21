@@ -45,7 +45,7 @@ func newStudentRepository(db database.DB) *studentRepository {
 func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]studentRow, error) {
 	const query = `
 		SELECT u.id, u.first_name, u.last_name, u.username, u.university_id, a.kind, a.object_key, u.roles, u.role_name,
-			st.name_hue, st.badge, st.frame
+			st.name_hue, st.badge, st.frame, st.message_hue
 		FROM public_profiles u
 		LEFT JOIN ready_media a ON a.id = u.avatar_media_id
 		LEFT JOIN student_styles st ON st.user_id = u.id
@@ -61,7 +61,7 @@ func (r *studentRepository) getMany(ctx context.Context, ids []uuid.UUID) ([]stu
 		var s studentRow
 		var kind, key *string
 		if err := rows.Scan(&s.ID, &s.FirstName, &s.LastName, &s.Username, &s.UniversityID, &kind, &key, &s.Roles, &s.RoleName,
-			&s.Style.NameHue, &s.Style.Badge, &s.Style.Frame); err != nil {
+			&s.Style.NameHue, &s.Style.Badge, &s.Style.Frame, &s.Style.MessageHue); err != nil {
 			return nil, fmt.Errorf("scan student: %w", err)
 		}
 		s.Avatar = media.RefOf(kind, key)
@@ -89,7 +89,7 @@ func (r *studentRepository) listHidden(ctx context.Context, viewerID uuid.UUID, 
 func (r *studentRepository) cards(ctx context.Context, viewerID uuid.UUID, ids []uuid.UUID) ([]profileCardRow, error) {
 	query := `
 		SELECT p.id, p.first_name, p.last_name, p.username, p.university_id, COALESCE(p.programme_name, ''), a.kind, a.object_key,
-			st.name_hue, st.badge, st.frame
+			st.name_hue, st.badge, st.frame, st.message_hue
 		FROM profile_cards p
 		LEFT JOIN ready_media a ON a.id = p.avatar_media_id
 		LEFT JOIN student_styles st ON st.user_id = p.id
@@ -106,7 +106,7 @@ func (r *studentRepository) cards(ctx context.Context, viewerID uuid.UUID, ids [
 		var c profileCardRow
 		var kind, key *string
 		if err := rows.Scan(&c.ID, &c.FirstName, &c.LastName, &c.Username, &c.UniversityID, &c.Programme, &kind, &key,
-			&c.Style.NameHue, &c.Style.Badge, &c.Style.Frame); err != nil {
+			&c.Style.NameHue, &c.Style.Badge, &c.Style.Frame, &c.Style.MessageHue); err != nil {
 			return nil, fmt.Errorf("scan profile card: %w", err)
 		}
 		c.Avatar = media.RefOf(kind, key)

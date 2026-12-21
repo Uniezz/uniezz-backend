@@ -964,7 +964,7 @@ components:
             - string
             - "null"
         reason:
-          description: "What the coins paid for. name_color: a new name colour. post_frame: a frame on a post. chat_color: a new message colour in a conversation. super_like: a super like. item: something from the shop. gift: an item for another student. More values may be added; show a generic label for unknown ones."
+          description: "What the coins paid for. name_color: a new name colour. post_frame: a frame on a post. chat_color: a new message colour. super_like: a super like. item: something from the shop. gift: an item for another student. More values may be added; show a generic label for unknown ones."
           type: string
           x-extensible-enum:
             - name_color
@@ -1089,14 +1089,6 @@ components:
           description: The viewer deleted the messages up to this position for themselves; drop them from the cache. 0 when never
           format: int64
           type: integer
-        colorHue:
-          description: Hue of the viewer's own message bubbles in degrees, the same for every member; the app picks the lightness. Null for the default colour
-          format: int64
-          maximum: 359
-          minimum: 0
-          type:
-            - integer
-            - "null"
         createdAt:
           format: date-time
           type: string
@@ -1198,7 +1190,6 @@ components:
         - name
         - description
         - avatarUrl
-        - colorHue
         - lastSeq
         - changeSeq
         - lastReadSeq
@@ -4004,7 +3995,7 @@ components:
           description: Set when kind is location and the message is not deleted
         payload:
           additionalProperties: {}
-          description: "System messages: {event, actorId, params}; empty for others. Clients translate the event code: group_created, renamed, member_added, member_removed, member_left, member_joined, owner_changed, avatar_changed, avatar_removed, description_changed, description_removed, color_changed, color_removed, or connected when the two students of a direct conversation became a Connection"
+          description: "System messages: {event, actorId, params}; empty for others. Clients translate the event code: group_created, renamed, member_added, member_removed, member_left, member_joined, owner_changed, avatar_changed, avatar_removed, description_changed, description_removed, or connected when the two students of a direct conversation became a Connection"
           type: object
         poll:
           $ref: "#/components/schemas/Poll"
@@ -6167,26 +6158,6 @@ components:
           format: uuid
           type: string
       type: object
-    SetChatConversationColorInputBody:
-      additionalProperties: false
-      properties:
-        hue:
-          description: Hue in degrees
-          examples:
-            - 200
-          format: int64
-          maximum: 359
-          minimum: 0
-          type: integer
-        price:
-          description: The price the student saw
-          format: int64
-          minimum: 0
-          type: integer
-      required:
-        - hue
-        - price
-      type: object
     SetMyNameColorInputBody:
       additionalProperties: false
       properties:
@@ -6646,6 +6617,16 @@ components:
           type:
             - string
             - "null"
+        messageHue:
+          description: Hue of the student's message bubbles in every conversation, seen by everyone; the app picks the lightness. Null for the default colour
+          examples:
+            - 200
+          format: int64
+          maximum: 359
+          minimum: 0
+          type:
+            - integer
+            - "null"
         nameHue:
           description: Hue of the student's name in degrees; the app picks the lightness, so the name stays readable. Null for the default colour
           examples:
@@ -6658,6 +6639,7 @@ components:
             - "null"
       required:
         - nameHue
+        - messageHue
         - badge
         - frame
       type: object
@@ -10022,131 +10004,6 @@ paths:
       security:
         - bearer: []
       summary: Remove a group conversation's photo
-      tags:
-        - chat
-  /chat/conversations/{id}/color:
-    delete:
-      description: Free, and gives no coins back. Those who may set the colour may remove it. Succeeds when the conversation has none.
-      operationId: removeChatConversationColor
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            format: uuid
-            type: string
-      responses:
-        "204":
-          description: No Content
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Forbidden
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Not Found
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Conflict
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Unprocessable Entity
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Internal Server Error
-      security:
-        - bearer: []
-      summary: Return a conversation to the default message colour
-      tags:
-        - chat
-    put:
-      description: "Everyone in the conversation sees it, and gets a system message. The owner sets it in a group, either student in a direct conversation; a message request must be accepted first: 409 request_pending. Every new colour costs the chat_color rate; sending the current one again changes nothing and is free. A balance below the price is 409 not_enough_coins, and a price other than the current one is 409 price_changed; neither takes coins."
-      operationId: setChatConversationColor
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            format: uuid
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SetChatConversationColorInputBody"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Conversation"
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Bad Request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Forbidden
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Not Found
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Conflict
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Unprocessable Entity
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Internal Server Error
-      security:
-        - bearer: []
-      summary: Buy a message colour for a conversation
       tags:
         - chat
   /chat/conversations/{id}/me:
@@ -19690,6 +19547,93 @@ paths:
       security:
         - bearer: []
       summary: Put on an owned badge or avatar frame
+      tags:
+        - rewards
+  /rewards/me/message-color:
+    delete:
+      description: Free, and gives no coins back. Removing it again succeeds.
+      operationId: removeMyMessageColor
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Return the logged-in student's message bubbles to the default colour
+      tags:
+        - rewards
+    put:
+      description: The same in every conversation, and everyone sees it; nobody is notified. Every new colour costs the chat_color rate; sending the current one again changes nothing and is free. A balance below the price is 409 not_enough_coins, and a price other than the current one is 409 price_changed; neither takes coins.
+      operationId: setMyMessageColor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetMyNameColorInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoinBalance"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Buy a colour for the logged-in student's message bubbles
       tags:
         - rewards
   /rewards/me/name-color:

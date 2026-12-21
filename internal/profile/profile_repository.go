@@ -72,7 +72,7 @@ const profileColumns = `
 	u.bio, u.song_url, u.interests, u.privacy, u.created_at, u.gender, u.language, u.translate_content, avatar.kind, avatar.object_key,
 	ARRAY(SELECT s.role FROM staff_roles s WHERE s.user_id = u.id ORDER BY s.role),
 	(SELECT n.name FROM staff_role_names n WHERE n.user_id = u.id),
-	st.name_hue, st.badge, st.frame`
+	st.name_hue, st.badge, st.frame, st.message_hue`
 
 const profileFrom = `
 	FROM users u
@@ -84,7 +84,7 @@ func scanProfile(row pgx.Row, extra ...any) (*profileRow, error) {
 	var avatarKind, avatarKey *string
 	dest := []any{&p.ID, &p.UniversityID, &p.Email, &p.FirstName, &p.LastName, &p.Username, &p.AvatarMediaID,
 		&p.Bio, &p.SongURL, &p.Interests, &p.Privacy, &p.CreatedAt, &p.Gender, &p.Language, &p.TranslateContent, &avatarKind, &avatarKey, &p.Roles, &p.RoleName,
-		&p.Style.NameHue, &p.Style.Badge, &p.Style.Frame}
+		&p.Style.NameHue, &p.Style.Badge, &p.Style.Frame, &p.Style.MessageHue}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return nil, err
 	}

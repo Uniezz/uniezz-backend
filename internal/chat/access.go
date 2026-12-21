@@ -26,16 +26,3 @@ func (a accessRow) groupOnly() error {
 	}
 	return nil
 }
-
-func (a accessRow) mayColor() error {
-	if a.Kind == KindGroup {
-		return a.ownerOnly()
-	}
-	if err := a.viewable(); err != nil {
-		return err
-	}
-	if a.Status == StatusPending && !a.Connected {
-		return ErrRequestPending
-	}
-	return nil
-}

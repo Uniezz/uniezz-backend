@@ -14,9 +14,10 @@ type styleHandler struct {
 }
 
 type StudentStyle struct {
-	NameHue *int    `json:"nameHue" nullable:"true" minimum:"0" maximum:"359" doc:"Hue of the student's name in degrees; the app picks the lightness, so the name stays readable. Null for the default colour" example:"340"`
-	Badge   *string `json:"badge" nullable:"true" doc:"Emoji shown beside the name; null without one" example:"🐸"`
-	Frame   *string `json:"frame" nullable:"true" doc:"Key of the frame picture around the avatar; null without one, and show none for a key the app does not have" example:"cat_ears"`
+	NameHue    *int    `json:"nameHue" nullable:"true" minimum:"0" maximum:"359" doc:"Hue of the student's name in degrees; the app picks the lightness, so the name stays readable. Null for the default colour" example:"340"`
+	MessageHue *int    `json:"messageHue" nullable:"true" minimum:"0" maximum:"359" doc:"Hue of the student's message bubbles in every conversation, seen by everyone; the app picks the lightness. Null for the default colour" example:"200"`
+	Badge      *string `json:"badge" nullable:"true" doc:"Emoji shown beside the name; null without one" example:"🐸"`
+	Frame      *string `json:"frame" nullable:"true" doc:"Key of the frame picture around the avatar; null without one, and show none for a key the app does not have" example:"cat_ears"`
 }
 
 type setMyNameColorInput struct {
@@ -42,7 +43,7 @@ func (h *styleHandler) setMyNameColor(ctx context.Context, in *setMyNameColorInp
 		return nil, httpapi.Unauthorized()
 	}
 
-	coins, err := h.rewards.setNameColor(ctx, userID, in.Body.Hue, in.Body.Price)
+	coins, err := h.rewards.setColor(ctx, userID, nameColor, in.Body.Hue, in.Body.Price)
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}
@@ -65,7 +66,52 @@ func (h *styleHandler) removeMyNameColor(ctx context.Context, _ *struct{}) (*str
 		return nil, httpapi.Unauthorized()
 	}
 
-	if err := h.rewards.removeNameColor(ctx, userID); err != nil {
+	if err := h.rewards.removeColor(ctx, userID, nameColor); err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return nil, nil
+}
+
+var setMyMessageColorOperation = auth.Authenticated(huma.Operation{
+	OperationID: "setMyMessageColor",
+	Method:      http.MethodPut,
+	Path:        "/rewards/me/message-color",
+	Summary:     "Buy a colour for the logged-in student's message bubbles",
+	Description: "The same in every conversation, and everyone sees it; nobody is notified. Every new colour costs the chat_color rate; sending the current one again changes nothing and is free. A balance below the price is 409 not_enough_coins, and a price other than the current one is 409 price_changed; neither takes coins.",
+	Tags:        []string{"rewards"},
+	Errors:      []int{http.StatusBadRequest, http.StatusConflict},
+})
+
+func (h *styleHandler) setMyMessageColor(ctx context.Context, in *setMyNameColorInput) (*coinBalanceOutput, error) {
+	userID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	coins, err := h.rewards.setColor(ctx, userID, messageColor, in.Body.Hue, in.Body.Price)
+	if err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return &coinBalanceOutput{Body: CoinBalance{Coins: coins}}, nil
+}
+
+var removeMyMessageColorOperation = auth.Authenticated(huma.Operation{
+	OperationID:   "removeMyMessageColor",
+	Method:        http.MethodDelete,
+	Path:          "/rewards/me/message-color",
+	Summary:       "Return the logged-in student's message bubbles to the default colour",
+	Description:   "Free, and gives no coins back. Removing it again succeeds.",
+	Tags:          []string{"rewards"},
+	DefaultStatus: http.StatusNoContent,
+})
+
+func (h *styleHandler) removeMyMessageColor(ctx context.Context, _ *struct{}) (*struct{}, error) {
+	userID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	if err := h.rewards.removeColor(ctx, userID, messageColor); err != nil {
 		return nil, errorResponses.Error(err)
 	}
 	return nil, nil
