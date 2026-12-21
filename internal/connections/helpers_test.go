@@ -124,7 +124,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	}
 	profiles.SetConnectionsService(module)
 
-	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
+	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("auth.New failed: %v", err)
 	}

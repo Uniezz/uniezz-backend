@@ -99,7 +99,7 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 	faqModule := faq.New(db, cfg.FAQPublisherEmails, rewardsModule)
 
 	mailModule := mail.NewResendSender(cfg)
-	authModule, err := auth.New(db, cfg, mailModule, profileModule, profileModule, profileModule, runner)
+	authModule, err := auth.New(db, cfg, mailModule, profileModule, profileModule, profileModule, studyModule, runner)
 	if err != nil {
 		return Modules{}, err
 	}
