@@ -9,6 +9,7 @@ import (
 
 	"github.com/Uniezz/uniezz-backend/internal/apify"
 	"github.com/Uniezz/uniezz-backend/internal/auth"
+	"github.com/Uniezz/uniezz-backend/internal/campaigns"
 	"github.com/Uniezz/uniezz-backend/internal/chat"
 	"github.com/Uniezz/uniezz-backend/internal/config"
 	"github.com/Uniezz/uniezz-backend/internal/connections"
@@ -42,6 +43,7 @@ type Modules struct {
 	Housing     housing.Module
 	Moderation  moderation.Module
 	Rewards     rewards.Module
+	Campaigns   campaigns.Module
 	Jobs        *jobs.Runner
 }
 
@@ -77,7 +79,7 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 
-	chatModule, err := chat.New(db, mediaModule, feedModule, studyModule, pushModule, runner)
+	chatModule, err := chat.New(db, mediaModule, feedModule, studyModule, rewardsModule, pushModule, runner)
 	if err != nil {
 		return Modules{}, err
 	}
@@ -102,12 +104,17 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 
+	campaignsModule, err := campaigns.New(db, cfg, pushModule, mail.NewResendCampaignSender(cfg), mediaModule, runner)
+	if err != nil {
+		return Modules{}, err
+	}
+
 	moderationModule, err := moderation.New(db, feedModule, profileModule, connectionsModule, studyModule, chatModule, housingModule, authModule, mailModule, pushModule, mediaModule, moderators, runner)
 	if err != nil {
 		return Modules{}, err
 	}
 
-	return Modules{Auth: authModule, Media: mediaModule, Chat: chatModule, Push: pushModule, Profile: profileModule, Feed: feedModule, FAQ: faqModule, Connections: connectionsModule, Study: studyModule, Housing: housingModule, Moderation: moderationModule, Rewards: rewardsModule, Jobs: runner}, nil
+	return Modules{Auth: authModule, Media: mediaModule, Chat: chatModule, Push: pushModule, Profile: profileModule, Feed: feedModule, FAQ: faqModule, Connections: connectionsModule, Study: studyModule, Housing: housingModule, Moderation: moderationModule, Rewards: rewardsModule, Campaigns: campaignsModule, Jobs: runner}, nil
 }
 
 func (m Modules) Register(api huma.API) {
@@ -124,4 +131,5 @@ func (m Modules) Register(api huma.API) {
 	m.Housing.Register(api)
 	m.Moderation.Register(api)
 	m.Rewards.Register(api)
+	m.Campaigns.Register(api)
 }

@@ -62,7 +62,9 @@ func TestModules_ZeroValueRegistersEveryOperation(t *testing.T) {
 }
 
 var publicOutsideAuth = map[string]bool{
-	"GET /profiles/count": true,
+	"GET /profiles/count":              true,
+	"POST /campaigns/unsubscribe/{id}": true,
+	"POST /campaigns/webhooks/resend":  true,
 }
 
 var guestOperations = map[string]bool{
@@ -138,6 +140,7 @@ var unverifiedOperations = map[string]bool{
 	"DELETE /push/tokens/me":                     true,
 	"PATCH /profile/me":                          true,
 	"PATCH /push/settings/me":                    true,
+	"PUT /campaigns/{id}/opened":                 true,
 	"POST /media/uploads":                        true,
 	"POST /moderation/verifications":             true,
 	"POST /profile/photos":                       true,

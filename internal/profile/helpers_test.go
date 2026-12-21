@@ -83,6 +83,15 @@ func (f *fakeMedia) CheckUpload(ctx context.Context, mediaID, ownerUserID uuid.U
 	return nil
 }
 
+func (f *fakeMedia) IsPendingGIF(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) (bool, error) {
+	if err := f.CheckUpload(ctx, mediaID, ownerUserID, kind); err != nil {
+		return false, err
+	}
+	var gif bool
+	err := f.pool.QueryRow(ctx, "SELECT content_type = 'image/gif' FROM media WHERE id = $1", mediaID).Scan(&gif)
+	return gif, err
+}
+
 func (f *fakeMedia) MarkReady(ctx context.Context, mediaID, ownerUserID uuid.UUID, kind media.Kind) error {
 	result, err := database.New(f.pool).Conn(ctx).Exec(ctx,
 		"UPDATE media SET status = 'ready' WHERE id = $1 AND owner_user_id = $2 AND kind = $3 AND status = 'pending'",

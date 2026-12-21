@@ -21,6 +21,7 @@ import (
 
 const (
 	likeLimit           = 50
+	superLikeLimit      = 3
 	likeWindow          = 24 * time.Hour
 	pruneDiscoveryEvery = 24 * time.Hour
 )
@@ -37,6 +38,7 @@ var _ rewardService = rewards.Module{}
 
 type rewardService interface {
 	Grant(ctx context.Context, userID uuid.UUID, reason rewards.Reason, refID, actorID *uuid.UUID) (int, error)
+	Spend(ctx context.Context, userID uuid.UUID, reason rewards.SpendReason, refID *uuid.UUID, price int) error
 	Track(ctx context.Context, userID uuid.UUID, action rewards.Action) (int, error)
 }
 
@@ -70,6 +72,7 @@ type Module struct {
 	push        notifier
 	chat        chatService
 	likes       limiter
+	superLikes  limiter
 	now         func() time.Time
 }
 
@@ -86,6 +89,7 @@ func New(pool *pgxpool.Pool, profileModule profiles, rewardsModule rewardService
 		push:        pushModule,
 		chat:        chatModule,
 		likes:       ratelimit.New(pool, "connection-like", likeLimit, likeWindow),
+		superLikes:  ratelimit.New(pool, "connection-super-like", superLikeLimit, likeWindow),
 		now:         time.Now,
 	}
 

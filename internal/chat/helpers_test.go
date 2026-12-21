@@ -18,6 +18,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/Uniezz/uniezz-backend/internal/push"
+	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/google/uuid"
@@ -158,7 +159,11 @@ func newTestEnv(t *testing.T) *testEnv {
 	pool := setupTestDB(t)
 	e := &testEnv{pool: pool, media: &fakeMedia{pool: pool}, push: &fakePush{}, now: time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)}
 	e.cards = &fakeCards{items: map[uuid.UUID]fakeCard{}}
-	module, err := New(pool, e.media, e.cards, e.cards, e.push, jobs.NewRunner(pool, 1, 0))
+	rewardsModule, err := rewards.New(pool, jobs.NewRunner(pool, 1, 0))
+	if err != nil {
+		t.Fatalf("rewards.New failed: %v", err)
+	}
+	module, err := New(pool, e.media, e.cards, e.cards, rewardsModule, e.push, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}

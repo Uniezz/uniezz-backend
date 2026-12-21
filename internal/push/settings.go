@@ -14,18 +14,22 @@ const (
 	categoryMatches  category = "matches"
 	categorySocial   category = "social"
 	categoryRewards  category = "rewards"
+
+	categoryCampaigns category = "campaigns"
 )
 
 func categoryOf(event Event) category {
 	switch event {
 	case EventMessage, EventRequest, EventReaction, EventGroupAdded:
 		return categoryMessages
-	case EventMatch:
+	case EventMatch, EventSuperLike:
 		return categoryMatches
 	case EventComment, EventReply, EventFollow, EventPostLike, EventCommentLike, EventCourseComment:
 		return categorySocial
-	case EventReferral:
+	case EventReferral, EventGift:
 		return categoryRewards
+	case EventCampaign, EventNudge:
+		return categoryCampaigns
 	}
 	return categoryAny
 }
@@ -36,6 +40,9 @@ type settingsChange struct {
 	Matches  *bool
 	Social   *bool
 	Rewards  *bool
+
+	Campaigns *bool
+	EmailNews *bool
 }
 
 func (c settingsChange) fields() settingsFields {
@@ -59,5 +66,5 @@ func (m Module) updateSettings(ctx context.Context, userID uuid.UUID, c settings
 }
 
 func toSettings(row settingsRow) *NotificationSettings {
-	return &NotificationSettings{Enabled: row.Enabled, Messages: row.Messages, Matches: row.Matches, Social: row.Social, Rewards: row.Rewards}
+	return &NotificationSettings{Enabled: row.Enabled, Messages: row.Messages, Matches: row.Matches, Social: row.Social, Rewards: row.Rewards, Campaigns: row.Campaigns, EmailNews: row.EmailNews}
 }

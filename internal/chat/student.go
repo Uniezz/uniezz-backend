@@ -30,6 +30,7 @@ func (m Module) studentMap(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]
 			AvatarURL:    m.media.URLOrNil(ctx, row.Avatar),
 			Roles:        text.NonNil(row.Roles),
 			RoleName:     row.RoleName,
+			Style:        row.Style,
 		}
 	}
 	return students, nil

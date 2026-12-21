@@ -7,6 +7,7 @@ import (
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 )
@@ -16,12 +17,13 @@ type blockHandler struct {
 }
 
 type BlockedStudent struct {
-	ID           uuid.UUID `json:"id" format:"uuid"`
-	FirstName    *string   `json:"firstName" nullable:"true" example:"Jan"`
-	LastName     *string   `json:"lastName" nullable:"true" example:"Kowalski"`
-	UniversityID string    `json:"universityId" example:"umcs"`
-	AvatarURL    *string   `json:"avatarUrl" nullable:"true"`
-	BlockedAt    time.Time `json:"blockedAt"`
+	ID           uuid.UUID            `json:"id" format:"uuid"`
+	FirstName    *string              `json:"firstName" nullable:"true" example:"Jan"`
+	LastName     *string              `json:"lastName" nullable:"true" example:"Kowalski"`
+	UniversityID string               `json:"universityId" example:"umcs"`
+	AvatarURL    *string              `json:"avatarUrl" nullable:"true"`
+	Style        rewards.StudentStyle `json:"style" doc:"What the student wears from the shop; show it wherever the name or avatar is shown"`
+	BlockedAt    time.Time            `json:"blockedAt"`
 }
 
 type listBlockedStudentsInput struct {

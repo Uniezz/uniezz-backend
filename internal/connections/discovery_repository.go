@@ -22,6 +22,7 @@ type cardRow struct {
 	UniversityID    string
 	Level           *string
 	Age             *int
+	SuperLiked      bool
 }
 
 type snapshotRow struct {
@@ -99,14 +100,16 @@ func (r *discoveryRepository) find(ctx context.Context, f discoveryFilter) ([]ca
 	query := `
 		SELECT t.user_id, t.intent, COALESCE(tr.bio, p.bio), p.interests,
 			ARRAY(SELECT i FROM unnest(p.interests) i WHERE i = ANY(vp.interests)),
-			p.university_id, p.level, EXTRACT(YEAR FROM age(CURRENT_DATE, t.birth_date))::int
+			p.university_id, p.level, EXTRACT(YEAR FROM age(CURRENT_DATE, t.birth_date))::int, sl.viewer_id IS NOT NULL
 		FROM connection_profiles v
 		JOIN discovery_profiles vp ON vp.id = v.user_id
 		JOIN connection_profiles t ON t.user_id <> v.user_id
 		JOIN discovery_profiles p ON p.id = t.user_id
 		LEFT JOIN bio_translations tr ON tr.user_id = t.user_id AND tr.language = ` + arg(f.Language) + `
+		LEFT JOIN connection_actions sl ON sl.viewer_id = t.user_id AND sl.target_id = v.user_id AND sl.super
+			AND sl.mode = ` + arg(f.Mode) + ` AND sl.action = ` + arg(actionLike) + `
 		WHERE ` + strings.Join(where, " AND ") + `
-		ORDER BY CASE WHEN p.programme = vp.programme THEN 2 ELSE 0 END
+		ORDER BY sl.viewer_id IS NOT NULL DESC, CASE WHEN p.programme = vp.programme THEN 2 ELSE 0 END
 				+ CASE WHEN p.faculty = vp.faculty THEN 1 ELSE 0 END
 				+ CASE WHEN p.interests && vp.interests THEN 1 ELSE 0 END DESC,
 			t.user_id
@@ -122,7 +125,7 @@ func (r *discoveryRepository) find(ctx context.Context, f discoveryFilter) ([]ca
 	for rows.Next() {
 		var c cardRow
 		if err := rows.Scan(&c.UserID, &c.Intent, &c.Bio, &c.Interests, &c.SharedInterests,
-			&c.UniversityID, &c.Level, &c.Age); err != nil {
+			&c.UniversityID, &c.Level, &c.Age, &c.SuperLiked); err != nil {
 			return nil, fmt.Errorf("scan candidate: %w", err)
 		}
 		cards = append(cards, c)
@@ -216,16 +219,17 @@ func (r *discoveryRepository) canMeet(ctx context.Context, viewerID, targetID uu
 	return ok, nil
 }
 
-func (r *discoveryRepository) act(ctx context.Context, viewerID, targetID uuid.UUID, mode Mode, a action) error {
+func (r *discoveryRepository) act(ctx context.Context, viewerID, targetID uuid.UUID, mode Mode, a action, super bool) (bool, error) {
 	const query = `
-		INSERT INTO connection_actions (viewer_id, target_id, mode, action)
-		VALUES ($1, $2, $3, $4)
+		INSERT INTO connection_actions (viewer_id, target_id, mode, action, super)
+		VALUES ($1, $2, $3, $4, $6)
 		ON CONFLICT (viewer_id, target_id, mode, action) DO UPDATE SET created_at = NOW()
 		WHERE connection_actions.action = $5`
-	if _, err := r.db.Conn(ctx).Exec(ctx, query, viewerID, targetID, mode, a, actionPass); err != nil {
-		return fmt.Errorf("save connection action: %w", err)
+	result, err := r.db.Conn(ctx).Exec(ctx, query, viewerID, targetID, mode, a, actionPass, super)
+	if err != nil {
+		return false, fmt.Errorf("save connection action: %w", err)
 	}
-	return nil
+	return result.RowsAffected() == 1, nil
 }
 
 func (r *discoveryRepository) liked(ctx context.Context, viewerID, targetID uuid.UUID, mode Mode) (bool, error) {

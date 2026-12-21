@@ -6,6 +6,7 @@ import (
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 )
@@ -15,26 +16,27 @@ type publicProfileHandler struct {
 }
 
 type PublicProfile struct {
-	ID             uuid.UUID         `json:"id" format:"uuid"`
-	Email          *string           `json:"email" nullable:"true" doc:"Null unless the student shows it"`
-	FirstName      *string           `json:"firstName" nullable:"true" example:"Jan"`
-	LastName       *string           `json:"lastName" nullable:"true" example:"Kowalski"`
-	Username       *string           `json:"username" nullable:"true" doc:"Null until set; shown when the student has no first or last name"`
-	Gender         *Gender           `json:"gender" nullable:"true" enum:"male,female" doc:"Null until set; always visible to other students, with no privacy toggle"`
-	Age            *int              `json:"age" nullable:"true" doc:"Age in years; null until birth date is set"`
-	UniversityID   string            `json:"universityId" example:"umcs"`
-	AvatarURL      *string           `json:"avatarUrl" nullable:"true"`
-	Photos         []string          `json:"photos" doc:"Avatar first, followed by additional photos"`
-	BannerURL      *string           `json:"bannerUrl" nullable:"true" doc:"URL of the banner image, null when the student has none"`
-	Bio            *string           `json:"bio" nullable:"true"`
-	SongURL        *string           `json:"songUrl" nullable:"true" doc:"Link to the song the student associates with themselves. Null when unset. Always visible, with no privacy toggle."`
-	Interests      []string          `json:"interests"`
-	Programmes     []PublicProgramme `json:"programmes" doc:"Primary first"`
-	FollowersCount int64             `json:"followersCount" minimum:"0"`
-	FollowingCount int64             `json:"followingCount" minimum:"0"`
-	FollowedByMe   bool              `json:"followedByMe" doc:"True when the signed-in viewer follows this student"`
-	Roles          []auth.Role       `json:"roles" doc:"Staff roles of the student; empty for students without one. Set by Uniezz, never by the student"`
-	RoleName       *string           `json:"roleName" nullable:"true" doc:"Name of the student's staff role as set in the admin panel; null for students without one" example:"FAQ editor"`
+	ID             uuid.UUID            `json:"id" format:"uuid"`
+	Email          *string              `json:"email" nullable:"true" doc:"Null unless the student shows it"`
+	FirstName      *string              `json:"firstName" nullable:"true" example:"Jan"`
+	LastName       *string              `json:"lastName" nullable:"true" example:"Kowalski"`
+	Username       *string              `json:"username" nullable:"true" doc:"Null until set; shown when the student has no first or last name"`
+	Gender         *Gender              `json:"gender" nullable:"true" enum:"male,female" doc:"Null until set; always visible to other students, with no privacy toggle"`
+	Age            *int                 `json:"age" nullable:"true" doc:"Age in years; null until birth date is set"`
+	UniversityID   string               `json:"universityId" example:"umcs"`
+	AvatarURL      *string              `json:"avatarUrl" nullable:"true"`
+	Photos         []string             `json:"photos" doc:"Avatar first, followed by additional photos"`
+	BannerURL      *string              `json:"bannerUrl" nullable:"true" doc:"URL of the banner image, null when the student has none"`
+	Bio            *string              `json:"bio" nullable:"true"`
+	SongURL        *string              `json:"songUrl" nullable:"true" doc:"Link to the song the student associates with themselves. Null when unset. Always visible, with no privacy toggle."`
+	Interests      []string             `json:"interests"`
+	Programmes     []PublicProgramme    `json:"programmes" doc:"Primary first"`
+	FollowersCount int64                `json:"followersCount" minimum:"0"`
+	FollowingCount int64                `json:"followingCount" minimum:"0"`
+	FollowedByMe   bool                 `json:"followedByMe" doc:"True when the signed-in viewer follows this student"`
+	Roles          []auth.Role          `json:"roles" doc:"Staff roles of the student; empty for students without one. Set by Uniezz, never by the student"`
+	RoleName       *string              `json:"roleName" nullable:"true" doc:"Name of the student's staff role as set in the admin panel; null for students without one" example:"FAQ editor"`
+	Style          rewards.StudentStyle `json:"style" doc:"What the student wears from the shop; show it wherever the name or avatar is shown"`
 }
 
 type PublicProgramme struct {
@@ -48,15 +50,16 @@ type PublicProgramme struct {
 }
 
 type ProfileSummary struct {
-	ID           uuid.UUID   `json:"id" format:"uuid"`
-	FirstName    *string     `json:"firstName" nullable:"true" example:"Jan"`
-	LastName     *string     `json:"lastName" nullable:"true" example:"Kowalski"`
-	Username     *string     `json:"username" nullable:"true" doc:"Null until set; shown when the student has no first or last name"`
-	Gender       *Gender     `json:"gender" nullable:"true" enum:"male,female" doc:"Null until set; always visible to other students, with no privacy toggle"`
-	UniversityID string      `json:"universityId" example:"umcs"`
-	AvatarURL    *string     `json:"avatarUrl" nullable:"true"`
-	Roles        []auth.Role `json:"roles" doc:"Staff roles of the student; empty for students without one. Set by Uniezz, never by the student"`
-	RoleName     *string     `json:"roleName" nullable:"true" doc:"Name of the student's staff role as set in the admin panel; null for students without one" example:"FAQ editor"`
+	ID           uuid.UUID            `json:"id" format:"uuid"`
+	FirstName    *string              `json:"firstName" nullable:"true" example:"Jan"`
+	LastName     *string              `json:"lastName" nullable:"true" example:"Kowalski"`
+	Username     *string              `json:"username" nullable:"true" doc:"Null until set; shown when the student has no first or last name"`
+	Gender       *Gender              `json:"gender" nullable:"true" enum:"male,female" doc:"Null until set; always visible to other students, with no privacy toggle"`
+	UniversityID string               `json:"universityId" example:"umcs"`
+	AvatarURL    *string              `json:"avatarUrl" nullable:"true"`
+	Roles        []auth.Role          `json:"roles" doc:"Staff roles of the student; empty for students without one. Set by Uniezz, never by the student"`
+	RoleName     *string              `json:"roleName" nullable:"true" doc:"Name of the student's staff role as set in the admin panel; null for students without one" example:"FAQ editor"`
+	Style        rewards.StudentStyle `json:"style" doc:"What the student wears from the shop; show it wherever the name or avatar is shown"`
 }
 
 type listProfilesInput struct {

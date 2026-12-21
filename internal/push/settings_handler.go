@@ -18,7 +18,10 @@ type NotificationSettings struct {
 	Messages bool `json:"messages" doc:"Messages, chat requests, reactions to the student's messages and being added to a group"`
 	Matches  bool `json:"matches" doc:"New matches"`
 	Social   bool `json:"social" doc:"Comments, replies, likes, new followers and comments on the student's courses"`
-	Rewards  bool `json:"rewards" doc:"Friends who joined with the student's invite"`
+	Rewards  bool `json:"rewards" doc:"Friends who joined with the student's invite, and gifts"`
+
+	Campaigns bool `json:"campaigns" doc:"News from uniezz"`
+	EmailNews bool `json:"emailNews" doc:"News from uniezz by email; false until the student turns it on"`
 }
 
 type getMyPushSettingsOutput struct {
@@ -52,7 +55,10 @@ type updateMyPushSettingsInput struct {
 		Messages *bool `json:"messages,omitempty" doc:"Messages, chat requests, reactions and group invites"`
 		Matches  *bool `json:"matches,omitempty" doc:"New matches"`
 		Social   *bool `json:"social,omitempty" doc:"Comments, replies, likes, followers and course comments"`
-		Rewards  *bool `json:"rewards,omitempty" doc:"Friends who joined with the student's invite"`
+		Rewards  *bool `json:"rewards,omitempty" doc:"Friends who joined with the student's invite, and gifts"`
+
+		Campaigns *bool `json:"campaigns,omitempty" doc:"News from uniezz"`
+		EmailNews *bool `json:"emailNews,omitempty" doc:"The student's consent to news by email; works whatever enabled is"`
 	}
 }
 
@@ -81,6 +87,9 @@ func (h *settingsHandler) updateSettings(ctx context.Context, in *updateMyPushSe
 		Matches:  in.Body.Matches,
 		Social:   in.Body.Social,
 		Rewards:  in.Body.Rewards,
+
+		Campaigns: in.Body.Campaigns,
+		EmailNews: in.Body.EmailNews,
 	})
 	if err != nil {
 		return nil, errorResponses.Error(err)

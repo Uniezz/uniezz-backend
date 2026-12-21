@@ -40,7 +40,7 @@ func (m Module) listNotifications(ctx context.Context, q notificationQuery) ([]N
 		n := Notification{
 			ID:        row.ID,
 			Event:     row.Event,
-			Actor:     Actor{ID: row.ActorID, FirstName: row.FirstName, LastName: row.LastName, Username: row.Username},
+			Actor:     Actor{ID: row.ActorID, FirstName: row.FirstName, LastName: row.LastName, Username: row.Username, Style: row.Style},
 			Others:    row.Others,
 			PostID:    row.PostID,
 			CommentID: row.CommentID,
@@ -49,6 +49,13 @@ func (m Module) listNotifications(ctx context.Context, q notificationQuery) ([]N
 		}
 		if row.Preview != "" {
 			n.Preview = &row.Preview
+		}
+		if row.Mode != "" {
+			n.Mode = &row.Mode
+		}
+		if row.CampaignID != nil {
+			t := CampaignTextIn(row.Texts, row.Language)
+			n.Campaign = &NotificationCampaign{ID: *row.CampaignID, Title: t.Title, Text: t.Text, Link: row.Link, ImageURL: m.media.URLOrNil(ctx, row.Image)}
 		}
 		if row.Avatar != nil {
 			url, err := m.media.URLOf(ctx, *row.Avatar)

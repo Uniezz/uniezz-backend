@@ -119,7 +119,7 @@ func TestGetUniversities(t *testing.T) {
 			t.Fatalf("expected umcs and umlub first, got %v", list)
 		}
 		umcs := byID["umcs"]
-		if umcs.AuthMethod != "USOS" || len(umcs.Faculties) != 12 || umcs.Domains == nil || len(umcs.Domains) != 0 {
+		if umcs.AuthMethod != "USOS" || umcs.City != "Lublin" || len(umcs.Faculties) != 12 || umcs.Domains == nil || len(umcs.Domains) != 0 {
 			t.Errorf("umcs = %+v", umcs)
 		}
 		if umcs.RadonInstitutionID == nil || umcs.RadonInstitutionID.String() != "a013df22-d5c5-4871-849c-69e8c6e7e912" {

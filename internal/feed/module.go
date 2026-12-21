@@ -60,6 +60,7 @@ type mediaService interface {
 
 type rewardService interface {
 	Grant(ctx context.Context, userID uuid.UUID, reason rewards.Reason, refID, actorID *uuid.UUID) (int, error)
+	Spend(ctx context.Context, userID uuid.UUID, reason rewards.SpendReason, refID *uuid.UUID, price int) error
 	Progress(ctx context.Context, userID uuid.UUID, quest rewards.Quest) (int, error)
 }
 

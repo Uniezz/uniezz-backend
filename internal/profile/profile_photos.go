@@ -35,7 +35,10 @@ func (m Module) addProfilePhoto(ctx context.Context, userID, mediaID uuid.UUID) 
 		return ErrProfilePhotoLimit
 	}
 
-	err = m.media.CheckUpload(ctx, mediaID, userID, media.KindAvatar)
+	err = m.checkGIF(ctx, userID, mediaID, media.KindAvatar)
+	if err == nil {
+		err = m.media.CheckUpload(ctx, mediaID, userID, media.KindAvatar)
+	}
 	if errors.Is(err, media.ErrNotFound) || errors.Is(err, media.ErrUploadMismatch) {
 		return errors.Join(ErrInvalidProfilePhoto, err)
 	}

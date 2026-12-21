@@ -22,6 +22,7 @@ func newUniversityRepository(db database.DB) *universityRepository {
 type universityRow struct {
 	ID                 UniversityID
 	Name               string
+	City               string
 	AuthType           AuthType
 	Position           int
 	RadonInstitutionID *uuid.UUID
@@ -56,7 +57,7 @@ type facultyFields struct {
 	Position  int
 }
 
-const universityColumns = `u.id, u.name, u.auth_type, u.position, u.radon_institution_id,
+const universityColumns = `u.id, u.name, u.city, u.auth_type, u.position, u.radon_institution_id,
 	COALESCE((SELECT array_agg(d.domain ORDER BY d.domain) FROM university_domains d WHERE d.university_id = u.id), '{}'),
 	COALESCE((
 		SELECT json_agg(json_build_object('id', f.id, 'name', f.name, 'address', f.address, 'latitude', f.latitude, 'longitude', f.longitude) ORDER BY f.position)
@@ -65,7 +66,7 @@ const universityColumns = `u.id, u.name, u.auth_type, u.position, u.radon_instit
 
 func scanUniversity(row pgx.Row) (universityRow, error) {
 	var u universityRow
-	err := row.Scan(&u.ID, &u.Name, &u.AuthType, &u.Position, &u.RadonInstitutionID, &u.Domains, &u.Faculties)
+	err := row.Scan(&u.ID, &u.Name, &u.City, &u.AuthType, &u.Position, &u.RadonInstitutionID, &u.Domains, &u.Faculties)
 	return u, err
 }
 

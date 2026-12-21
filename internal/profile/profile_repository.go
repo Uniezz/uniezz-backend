@@ -10,6 +10,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -41,6 +42,7 @@ type profileRow struct {
 	SearchRank       int
 	Roles            []auth.Role
 	RoleName         *string
+	Style            rewards.StudentStyle
 }
 
 type leaverRow struct {
@@ -69,17 +71,20 @@ const profileColumns = `
 	u.id, u.university_id, u.email, u.first_name, u.last_name, u.username, u.avatar_media_id,
 	u.bio, u.song_url, u.interests, u.privacy, u.created_at, u.gender, u.language, u.translate_content, avatar.kind, avatar.object_key,
 	ARRAY(SELECT s.role FROM staff_roles s WHERE s.user_id = u.id ORDER BY s.role),
-	(SELECT n.name FROM staff_role_names n WHERE n.user_id = u.id)`
+	(SELECT n.name FROM staff_role_names n WHERE n.user_id = u.id),
+	st.name_hue, st.badge, st.frame`
 
 const profileFrom = `
 	FROM users u
-	LEFT JOIN ready_media avatar ON avatar.id = u.avatar_media_id`
+	LEFT JOIN ready_media avatar ON avatar.id = u.avatar_media_id
+	LEFT JOIN student_styles st ON st.user_id = u.id`
 
 func scanProfile(row pgx.Row, extra ...any) (*profileRow, error) {
 	var p profileRow
 	var avatarKind, avatarKey *string
 	dest := []any{&p.ID, &p.UniversityID, &p.Email, &p.FirstName, &p.LastName, &p.Username, &p.AvatarMediaID,
-		&p.Bio, &p.SongURL, &p.Interests, &p.Privacy, &p.CreatedAt, &p.Gender, &p.Language, &p.TranslateContent, &avatarKind, &avatarKey, &p.Roles, &p.RoleName}
+		&p.Bio, &p.SongURL, &p.Interests, &p.Privacy, &p.CreatedAt, &p.Gender, &p.Language, &p.TranslateContent, &avatarKind, &avatarKey, &p.Roles, &p.RoleName,
+		&p.Style.NameHue, &p.Style.Badge, &p.Style.Frame}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return nil, err
 	}
@@ -417,6 +422,15 @@ func (r *profileRepository) hidden(ctx context.Context, viewerID, userID uuid.UU
 		return false, fmt.Errorf("check hidden profile: %w", err)
 	}
 	return found, nil
+}
+
+func (r *profileRepository) olderThan(ctx context.Context, userID uuid.UUID, age time.Duration) (bool, error) {
+	const query = `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND created_at <= NOW() - $2::interval)`
+	var older bool
+	if err := r.db.Conn(ctx).QueryRow(ctx, query, userID, age).Scan(&older); err != nil {
+		return false, fmt.Errorf("check account age: %w", err)
+	}
+	return older, nil
 }
 
 func (r *profileRepository) isComplete(ctx context.Context, userID uuid.UUID) (bool, error) {

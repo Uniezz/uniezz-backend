@@ -127,7 +127,7 @@ func TestReasonEnumListsEveryReason(t *testing.T) {
 	slices.Sort(listed)
 
 	reasons := []string{string(ReasonChallenge)}
-	for r := range amounts {
+	for _, r := range rateSeeds(t, RateReward) {
 		reasons = append(reasons, string(r))
 	}
 	slices.Sort(reasons)

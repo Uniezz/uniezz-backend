@@ -7,6 +7,7 @@ import (
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 )
@@ -16,14 +17,15 @@ type postHandler struct {
 }
 
 type Author struct {
-	ID           uuid.UUID   `json:"id" format:"uuid"`
-	FirstName    *string     `json:"firstName" nullable:"true" example:"Jan"`
-	LastName     *string     `json:"lastName" nullable:"true" example:"Kowalski"`
-	Username     *string     `json:"username" nullable:"true" doc:"Shown when the author has no first or last name"`
-	UniversityID string      `json:"universityId" example:"umcs"`
-	AvatarURL    *string     `json:"avatarUrl" nullable:"true"`
-	Roles        []auth.Role `json:"roles" doc:"Staff roles of the student; empty for students without one. Set by Uniezz, never by the student"`
-	RoleName     *string     `json:"roleName" nullable:"true" doc:"Name of the student's staff role as set in the admin panel; null for students without one" example:"FAQ editor"`
+	ID           uuid.UUID            `json:"id" format:"uuid"`
+	FirstName    *string              `json:"firstName" nullable:"true" example:"Jan"`
+	LastName     *string              `json:"lastName" nullable:"true" example:"Kowalski"`
+	Username     *string              `json:"username" nullable:"true" doc:"Shown when the author has no first or last name"`
+	UniversityID string               `json:"universityId" example:"umcs"`
+	AvatarURL    *string              `json:"avatarUrl" nullable:"true"`
+	Roles        []auth.Role          `json:"roles" doc:"Staff roles of the student; empty for students without one. Set by Uniezz, never by the student"`
+	RoleName     *string              `json:"roleName" nullable:"true" doc:"Name of the student's staff role as set in the admin panel; null for students without one" example:"FAQ editor"`
+	Style        rewards.StudentStyle `json:"style" doc:"What the student wears from the shop; show it wherever the name or avatar is shown"`
 }
 
 type Post struct {
@@ -40,8 +42,14 @@ type Post struct {
 	CommentsCount int        `json:"commentsCount"`
 	LikedByMe     bool       `json:"likedByMe"`
 	SavedByMe     bool       `json:"savedByMe"`
+	FrameHue      *int       `json:"frameHue" nullable:"true" minimum:"0" maximum:"359" doc:"Hue in degrees of the coloured frame the author bought for the post; null without one" example:"340"`
 	CreatedAt     time.Time  `json:"createdAt"`
 	EditedAt      *time.Time `json:"editedAt" nullable:"true"`
+}
+
+type PostFrame struct {
+	Hue   int `json:"hue" minimum:"0" maximum:"359" doc:"Hue in degrees" example:"340"`
+	Price int `json:"price" minimum:"0" doc:"The post_frame rate the student saw"`
 }
 
 type createPostInput struct {
@@ -54,6 +62,7 @@ type createPostInput struct {
 		Tags       []string    `json:"tags,omitempty" maxItems:"20" doc:"Up to 10 tags of up to 30 characters"`
 		EventDate  *time.Time  `json:"eventDate,omitempty" doc:"Required for event posts, not allowed for others"`
 		MediaIDs   []uuid.UUID `json:"mediaIds,omitempty" maxItems:"10" uniqueItems:"true" doc:"Uploads of kind feed, shown in this order"`
+		Frame      *PostFrame  `json:"frame,omitempty" doc:"Buys a coloured frame for the post"`
 	}
 }
 
@@ -70,10 +79,10 @@ var createPostOperation = auth.Authenticated(huma.Operation{
 	Method:        http.MethodPost,
 	Path:          "/feed/posts",
 	Summary:       "Create a feed post",
-	Description:   "At most 1 post every 2 minutes and 5 per hour; a retry with the same Idempotency-Key returns the first post and does not count again.",
+	Description:   "At most 1 post every 2 minutes and 5 per hour; a retry with the same Idempotency-Key returns the first post and does not count or charge again. A frame costs the post_frame rate: a balance below it is 409 not_enough_coins, a price other than the current one is 409 price_changed, and neither creates the post.",
 	Tags:          []string{"feed"},
 	DefaultStatus: http.StatusCreated,
-	Errors:        []int{http.StatusBadRequest, http.StatusGone, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
+	Errors:        []int{http.StatusBadRequest, http.StatusConflict, http.StatusGone, http.StatusUnprocessableEntity, http.StatusTooManyRequests},
 })
 
 func (h *postHandler) createPost(ctx context.Context, in *createPostInput) (*createPostOutput, error) {
@@ -90,6 +99,7 @@ func (h *postHandler) createPost(ctx context.Context, in *createPostInput) (*cre
 		Tags:       in.Body.Tags,
 		EventDate:  in.Body.EventDate,
 		MediaIDs:   in.Body.MediaIDs,
+		Frame:      in.Body.Frame,
 	}, in.IdempotencyKey)
 	if err != nil {
 		return nil, errorResponses.Error(err)

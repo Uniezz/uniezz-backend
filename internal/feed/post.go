@@ -30,6 +30,7 @@ type postInput struct {
 	Tags       []string    `json:"tags"`
 	EventDate  *time.Time  `json:"eventDate"`
 	MediaIDs   []uuid.UUID `json:"mediaIds"`
+	Frame      *PostFrame  `json:"frame,omitempty"`
 }
 
 func (in postInput) clean() (postInput, error) {
@@ -122,9 +123,13 @@ func (m Module) createPost(ctx context.Context, userID uuid.UUID, in postInput, 
 		if err := allow(ctx, userID, m.postBursts, m.postsHourly); err != nil {
 			return err
 		}
+		var frameHue *int
+		if in.Frame != nil {
+			frameHue = &in.Frame.Hue
+		}
 		err := m.posts.insert(ctx, newPost{
 			ID: postID, AuthorID: userID, UniversityID: in.University, Type: in.Type,
-			Title: in.Title, Content: in.Content, EventDate: in.EventDate, Tags: in.Tags,
+			Title: in.Title, Content: in.Content, EventDate: in.EventDate, Tags: in.Tags, FrameHue: frameHue,
 		})
 		if err != nil {
 			return err
@@ -141,6 +146,11 @@ func (m Module) createPost(ctx context.Context, userID uuid.UUID, in postInput, 
 		}
 		if err := m.jobs.Enqueue(ctx, TranslatePostArgs{PostID: postID}); err != nil {
 			return err
+		}
+		if in.Frame != nil {
+			if err := m.rewards.Spend(ctx, userID, rewards.SpendPostFrame, &postID, in.Frame.Price); err != nil {
+				return frameError(err)
+			}
 		}
 		earned, err = m.rewards.Progress(ctx, userID, rewards.QuestPost)
 		return err
@@ -188,6 +198,16 @@ func (m Module) checkUploads(ctx context.Context, userID uuid.UUID, ids []uuid.U
 		})
 	}
 	return g.Wait()
+}
+
+func frameError(err error) error {
+	if errors.Is(err, rewards.ErrNotEnoughCoins) {
+		return ErrNotEnoughCoins
+	}
+	if errors.Is(err, rewards.ErrPriceChanged) {
+		return ErrPriceChanged
+	}
+	return err
 }
 
 func mediaError(err error) error {
@@ -397,6 +417,7 @@ func (m Module) toPosts(ctx context.Context, rows []postRow) ([]Post, error) {
 			CommentsCount: row.CommentsCount,
 			LikedByMe:     row.LikedByMe,
 			SavedByMe:     row.SavedByMe,
+			FrameHue:      row.FrameHue,
 			CreatedAt:     row.CreatedAt,
 			EditedAt:      row.EditedAt,
 		})
@@ -414,6 +435,7 @@ func (m Module) toAuthor(ctx context.Context, a authorRow) Author {
 		AvatarURL:    m.media.URLOrNil(ctx, a.Avatar),
 		Roles:        text.NonNil(a.Roles),
 		RoleName:     a.RoleName,
+		Style:        a.Style,
 	}
 }
 

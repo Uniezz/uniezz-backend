@@ -27,6 +27,7 @@ type Faculty struct {
 type University struct {
 	ID                 string     `json:"id" doc:"Unique identifier of the university" example:"umcs"`
 	Name               string     `json:"name" doc:"Display name of the university" example:"Uniwersytet Marii Curie-Skłodowskiej"`
+	City               string     `json:"city" example:"Lublin"`
 	AuthMethod         string     `json:"authMethod" doc:"Authentication method used by the university: USOS, OTP or DOCUMENT (sign in with Google or Apple, verify with a student ID photo); more may be added" example:"USOS"`
 	Position           int        `json:"position" doc:"Display order, lowest first" example:"1"`
 	RadonInstitutionID *uuid.UUID `json:"radonInstitutionId" format:"uuid" nullable:"true" doc:"POL-on institution whose professors are imported; null when none are imported"`

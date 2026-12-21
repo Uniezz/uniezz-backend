@@ -45,7 +45,7 @@ var listMyCoinGrantsOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/rewards/me/grants",
 	Summary:     "List the coins the logged-in student has earned",
-	Description: "Newest first, paginated by cursor. Coins are only earned; nothing spends them yet.",
+	Description: "Newest first, paginated by cursor. What the student spent is in listMyCoinSpends.",
 	Tags:        []string{"rewards"},
 	Errors:      []int{http.StatusBadRequest},
 })
