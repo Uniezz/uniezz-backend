@@ -19329,7 +19329,7 @@ paths:
         - rewards
   /rewards/me/items:
     get:
-      description: Newest first. An owned item stays in the list after its sale ends.
+      description: Newest first. An owned item stays in the list after its sale ends. With kind, only items of that kind, so each shelf of the shop pages on its own.
       operationId: listMyShopItems
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -19351,6 +19351,17 @@ paths:
             maximum: 50
             minimum: 1
             type: integer
+        - description: Only items of this kind; omit for all
+          explode: false
+          in: query
+          name: kind
+          schema:
+            description: Only items of this kind; omit for all
+            enum:
+              - badge
+              - frame
+              - perk
+            type: string
       responses:
         "200":
           content:

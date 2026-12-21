@@ -191,18 +191,23 @@ var listMyShopItemsOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/rewards/me/items",
 	Summary:     "List the shop items on sale now and those the logged-in student owns",
-	Description: "Newest first. An owned item stays in the list after its sale ends.",
+	Description: "Newest first. An owned item stays in the list after its sale ends. With kind, only items of that kind, so each shelf of the shop pages on its own.",
 	Tags:        []string{"rewards"},
 	Errors:      []int{http.StatusBadRequest},
 })
 
-func (h *itemHandler) listMyShopItems(ctx context.Context, in *listShopItemsInput) (*listMyShopItemsOutput, error) {
+type listMyShopItemsInput struct {
+	httpapi.PageQuery
+	Kind string `query:"kind" enum:"badge,frame,perk" doc:"Only items of this kind; omit for all"`
+}
+
+func (h *itemHandler) listMyShopItems(ctx context.Context, in *listMyShopItemsInput) (*listMyShopItemsOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)
 	if !ok {
 		return nil, httpapi.Unauthorized()
 	}
 
-	items, next, err := h.rewards.myItems(ctx, userID, itemQuery{Cursor: in.Cursor, Limit: in.Limit})
+	items, next, err := h.rewards.myItems(ctx, userID, itemQuery{Cursor: in.Cursor, Limit: in.Limit, Kind: ItemKind(in.Kind)})
 	if err != nil {
 		return nil, errorResponses.Error(err)
 	}

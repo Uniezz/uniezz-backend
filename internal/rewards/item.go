@@ -35,10 +35,11 @@ func (t itemTerms) check() error {
 type itemQuery struct {
 	Cursor string
 	Limit  int
+	Kind   ItemKind
 }
 
 func (q itemQuery) filter() (itemFilter, error) {
-	filter := itemFilter{Limit: q.Limit + 1}
+	filter := itemFilter{Limit: q.Limit + 1, Kind: q.Kind}
 	if q.Cursor != "" {
 		var after itemCursor
 		if err := httpapi.DecodeCursor(q.Cursor, &after); err != nil {
