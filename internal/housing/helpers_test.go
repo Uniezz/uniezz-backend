@@ -17,6 +17,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/google/uuid"
@@ -66,7 +67,12 @@ func newTestEnv(t *testing.T) *testEnv {
 	moderators := &fakeAnnouncer{}
 	places := &fakePlaces{enabled: true, places: map[string]apify.Place{}}
 	words := &fakeTranslator{}
-	module, err := New(pool, fake, places, moderators, words, jobs.NewRunner(pool, 1, time.Hour))
+	runner := jobs.NewRunner(pool, 1, time.Hour)
+	rewardsModule, err := rewards.New(pool, nil, runner)
+	if err != nil {
+		t.Fatalf("rewards.New failed: %v", err)
+	}
+	module, err := New(pool, fake, places, moderators, words, rewardsModule, runner)
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}

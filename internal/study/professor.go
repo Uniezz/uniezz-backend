@@ -86,7 +86,7 @@ func (m Module) rateProfessor(ctx context.Context, userID, id uuid.UUID, rating 
 		if err := m.professors.addToRating(ctx, id, 1, rating); err != nil {
 			return err
 		}
-		_, err = m.rewards.Track(ctx, userID, rewards.ActionProfessorRated)
+		_, err = m.rewards.Grant(ctx, userID, rewards.ReasonProfessorRated, &id, nil)
 		return err
 	})
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
+	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/google/uuid"
 )
 
@@ -61,8 +62,13 @@ func (m Module) reviewDorm(ctx context.Context, userID uuid.UUID, change reviewC
 			if err := m.dorms.addToRating(ctx, change.DormID, 0, change.Rating-old); err != nil {
 				return err
 			}
-		} else if err := m.dorms.addToRating(ctx, change.DormID, 1, change.Rating); err != nil {
-			return err
+		} else {
+			if err := m.dorms.addToRating(ctx, change.DormID, 1, change.Rating); err != nil {
+				return err
+			}
+			if _, err := m.rewards.Grant(ctx, userID, rewards.ReasonDormReviewed, &change.DormID, nil); err != nil {
+				return err
+			}
 		}
 		if found && !changed {
 			return nil
