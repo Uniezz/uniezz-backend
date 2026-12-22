@@ -18,6 +18,7 @@ var (
 	ErrPriceChanged          = errors.New("the price is not the one the student saw")
 	ErrBirthDateImmutable    = errors.New("birth date cannot be changed once set")
 	ErrDatingRequiresProfile = errors.New("dating requires a birth date and gender")
+	ErrTargetIsStaff         = errors.New("target has a staff role")
 )
 
 var errorResponses = httpapi.ErrorResponses{
@@ -32,4 +33,5 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrPriceChanged, Status: http.StatusConflict, Code: "price_changed"},
 	{Err: httpapi.ErrInvalidCursor, Status: http.StatusBadRequest, Code: "invalid_cursor"},
 	{Err: ErrDatingRequiresProfile, Status: http.StatusBadRequest, Code: "dating_requires_profile"},
+	{Err: ErrTargetIsStaff, Status: http.StatusConflict, Code: "target_is_staff"},
 }

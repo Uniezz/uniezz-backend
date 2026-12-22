@@ -12319,7 +12319,7 @@ paths:
       tags:
         - connections
     put:
-      description: "Each student stops seeing the other in discovery, the profile list, the profile, connections, and the feed: posts, comments and the featured list. Blocking also removes follows in both directions and prevents new ones until unblocked. Blocking twice changes nothing."
+      description: "Each student stops seeing the other in discovery, the profile list, the profile, connections, and the feed: posts, comments and the featured list. Blocking also removes follows in both directions and prevents new ones until unblocked. Blocking twice changes nothing. A student with a staff role cannot be blocked: 409 target_is_staff."
       operationId: blockStudent
       parameters:
         - description: The blocked student's profile id
@@ -12351,6 +12351,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
         "422":
           content:
             application/json:

@@ -84,9 +84,11 @@ func roleNameError(err error, verb string) error {
 }
 
 // grant gives a user a built-in role, and leaves an admin as admin, so granting moderator never demotes one.
+// Staff cannot be blocked, so it lifts every block on the user.
 func (r *roleRepository) grant(ctx context.Context, userID uuid.UUID, role Role) (bool, error) {
 	const query = `
 		WITH target AS (SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL AND banned_at IS NULL),
+		unblocked AS (DELETE FROM blocks WHERE blocked_id IN (SELECT id FROM target)),
 		granted AS (
 			INSERT INTO user_roles (user_id, role) SELECT id, $2 FROM target
 			ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, created_at = NOW()
@@ -239,10 +241,12 @@ func (r *roleRepository) countMembers(ctx context.Context, key string) (int, err
 	return n, nil
 }
 
-// assign replaces the user's role; it returns false when the user does not exist, is deleted or banned.
+// assign replaces the user's role and lifts every block on the user, as staff cannot be blocked; it returns
+// false when the user does not exist, is deleted or banned.
 func (r *roleRepository) assign(ctx context.Context, userID uuid.UUID, key string) (bool, error) {
 	const query = `
 		WITH target AS (SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL AND banned_at IS NULL),
+		unblocked AS (DELETE FROM blocks WHERE blocked_id IN (SELECT id FROM target)),
 		assigned AS (
 			INSERT INTO user_roles (user_id, role) SELECT id, $2 FROM target
 			ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, created_at = NOW()

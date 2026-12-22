@@ -77,10 +77,10 @@ var blockStudentOperation = auth.Authenticated(auth.AllowUnverified(huma.Operati
 	Method:        http.MethodPut,
 	Path:          "/connections/blocks/{id}",
 	Summary:       "Block a student",
-	Description:   "Each student stops seeing the other in discovery, the profile list, the profile, connections, and the feed: posts, comments and the featured list. Blocking also removes follows in both directions and prevents new ones until unblocked. Blocking twice changes nothing.",
+	Description:   "Each student stops seeing the other in discovery, the profile list, the profile, connections, and the feed: posts, comments and the featured list. Blocking also removes follows in both directions and prevents new ones until unblocked. Blocking twice changes nothing. A student with a staff role cannot be blocked: 409 target_is_staff.",
 	Tags:          []string{"connections"},
 	DefaultStatus: http.StatusNoContent,
-	Errors:        []int{http.StatusBadRequest, http.StatusNotFound},
+	Errors:        []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict},
 }))
 
 func (h *blockHandler) blockStudent(ctx context.Context, in *blockStudentInput) (*struct{}, error) {

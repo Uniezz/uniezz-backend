@@ -8,6 +8,7 @@ import (
 
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -32,8 +33,30 @@ func newBlockRepository(db database.DB) *blockRepository {
 }
 
 func (r *blockRepository) insert(ctx context.Context, blockerID, blockedID uuid.UUID) error {
-	const query = `INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`
-	_, err := r.db.Conn(ctx).Exec(ctx, query, blockerID, blockedID)
+	// Staff cannot be blocked. The lock orders the block against a role granted at the same time, as a ban does;
+	// it takes both students in id order, as a follow does, so the two never deadlock.
+	const query = `
+		WITH locked AS (
+			SELECT id FROM users WHERE id IN ($1, $2) ORDER BY id FOR UPDATE
+		),
+		target AS (
+			SELECT l.id, EXISTS (SELECT 1 FROM staff_role_names s WHERE s.user_id = l.id) AS staff
+			FROM locked l
+			WHERE l.id = $2
+		),
+		blocked AS (
+			INSERT INTO blocks (blocker_id, blocked_id) SELECT $1, id FROM target WHERE NOT staff
+			ON CONFLICT DO NOTHING
+		)
+		SELECT staff FROM target`
+	var staff bool
+	err := r.db.Conn(ctx).QueryRow(ctx, query, blockerID, blockedID).Scan(&staff)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err == nil && staff {
+		return ErrTargetIsStaff
+	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
 		return ErrNotFound
