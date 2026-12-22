@@ -26,7 +26,8 @@ func (RateKey) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.Schem
 	}
 	schema.Extensions["x-extensible-enum"] = []any{
 		ReasonWelcome, ReasonLikeGiven, ReasonLikeReceived, ReasonComment, ReasonProfileComplete, ReasonBirthDate,
-		ReasonReferral, ReasonReferralJoined, ReasonDailyQuests, ReasonFAQApproved, SpendNameColor, SpendPostFrame, SpendChatColor, SpendSuperLike,
+		ReasonReferral, ReasonReferralJoined, ReasonDailyQuests, ReasonFAQApproved,
+		ReasonCourseRated, ReasonProfessorRated, ReasonFileUploaded, ReasonDormReviewed, SpendNameColor, SpendPostFrame, SpendChatColor, SpendSuperLike,
 	}
 	return schema
 }

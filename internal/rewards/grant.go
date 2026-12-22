@@ -21,6 +21,10 @@ const (
 	ReasonDailyQuests     Reason = "daily_quests"
 	ReasonFAQApproved     Reason = "faq_approved"
 	ReasonChallenge       Reason = "challenge"
+	ReasonCourseRated     Reason = "course_rated"
+	ReasonProfessorRated  Reason = "professor_rated"
+	ReasonFileUploaded    Reason = "file_uploaded"
+	ReasonDormReviewed    Reason = "dorm_reviewed"
 )
 
 // Grant pays userID for one action, at most once per (reason, refID, actorID), counts a paid action

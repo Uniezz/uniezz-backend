@@ -13,6 +13,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
+	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/Uniezz/uniezz-backend/internal/telegram"
 	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/danielgtaylor/huma/v2"
@@ -26,11 +27,12 @@ const (
 )
 
 var (
-	_ mediaService = media.Module{}
-	_ announcer    = telegram.Thread{}
-	_ placeReader  = apify.Client{}
-	_ limiter      = (*ratelimit.Limiter)(nil)
-	_ translator   = translate.Client{}
+	_ mediaService  = media.Module{}
+	_ announcer     = telegram.Thread{}
+	_ placeReader   = apify.Client{}
+	_ limiter       = (*ratelimit.Limiter)(nil)
+	_ translator    = translate.Client{}
+	_ rewardService = rewards.Module{}
 )
 
 type translator interface {
@@ -57,6 +59,10 @@ type announcer interface {
 	Send(ctx context.Context, text string) error
 }
 
+type rewardService interface {
+	Grant(ctx context.Context, userID uuid.UUID, reason rewards.Reason, refID, actorID *uuid.UUID) (int, error)
+}
+
 type limiter interface {
 	Allow(ctx context.Context, key string) error
 }
@@ -73,10 +79,11 @@ type Module struct {
 	moderators    announcer
 	limiter       limiter
 	translator    translator
+	rewards       rewardService
 	jobs          *jobs.Runner
 }
 
-func New(pool *pgxpool.Pool, mediaModule mediaService, places placeReader, moderators announcer, translator translator, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, mediaModule mediaService, places placeReader, moderators announcer, translator translator, rewardsModule rewardService, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:            db,
@@ -90,6 +97,7 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, places placeReader, moder
 		moderators:    moderators,
 		limiter:       ratelimit.New(pool, "housing-create", createLimit, createWindow),
 		translator:    translator,
+		rewards:       rewardsModule,
 		jobs:          runner,
 	}
 

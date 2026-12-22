@@ -31,6 +31,16 @@ func (e *testEnv) challengeProgress(t *testing.T, userID, challengeID uuid.UUID)
 	return progress
 }
 
+func (e *testEnv) coins(t *testing.T, userID uuid.UUID, reason rewards.Reason) int {
+	t.Helper()
+	var coins int
+	if err := e.pool.QueryRow(context.Background(),
+		"SELECT COALESCE(SUM(amount), 0)::int FROM coin_grants WHERE user_id = $1 AND reason = $2", userID, reason).Scan(&coins); err != nil {
+		t.Fatal(err)
+	}
+	return coins
+}
+
 func TestChallengeActions(t *testing.T) {
 	e := newTestEnv(t)
 
@@ -40,8 +50,12 @@ func TestChallengeActions(t *testing.T) {
 		course := e.course(t, owner, nil)
 
 		e.file(t, owner, course.ID, "Final exam")
-		if got := e.challengeProgress(t, owner.id, challenge); got != 1 {
-			t.Errorf("progress = %d, want 1", got)
+		e.file(t, owner, course.ID, "Midterm")
+		if got := e.challengeProgress(t, owner.id, challenge); got != 2 {
+			t.Errorf("progress = %d, want 2", got)
+		}
+		if got := e.coins(t, owner.id, rewards.ReasonFileUploaded); got != 20 {
+			t.Errorf("coins = %d, want 20 for two files", got)
 		}
 	})
 
@@ -55,6 +69,25 @@ func TestChallengeActions(t *testing.T) {
 		}
 		if got := e.challengeProgress(t, owner.id, challenge); got != 1 {
 			t.Errorf("progress = %d, want 1", got)
+		}
+		if got := e.coins(t, owner.id, rewards.ReasonCourseRated); got != 10 {
+			t.Errorf("coins = %d, want 10", got)
+		}
+	})
+
+	t.Run("rating a professor pays once, however often the rating changes", func(t *testing.T) {
+		challenge := e.challenge(t, rewards.ActionProfessorRated)
+		student := e.student(t)
+		path := "/study/professors/" + e.professor(t).String() + "/rating"
+
+		for _, rating := range []int{2, 5} {
+			decode[Professor](t, e.api.Put(path, student.bearer, map[string]any{"rating": rating}), http.StatusOK)
+		}
+		if got := e.challengeProgress(t, student.id, challenge); got != 1 {
+			t.Errorf("progress = %d, want 1", got)
+		}
+		if got := e.coins(t, student.id, rewards.ReasonProfessorRated); got != 10 {
+			t.Errorf("coins = %d, want 10", got)
 		}
 	})
 
@@ -76,6 +109,9 @@ func TestChallengeActions(t *testing.T) {
 		}
 		if progress := e.challengeProgress(t, owner.id, challenge); progress != 1 {
 			t.Errorf("progress = %d, want 1", progress)
+		}
+		if coins := e.coins(t, owner.id, rewards.ReasonCourseRated); coins != 10 {
+			t.Errorf("coins = %d, want 10", coins)
 		}
 	})
 }

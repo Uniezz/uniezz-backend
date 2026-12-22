@@ -13,6 +13,9 @@ var grantActions = map[Reason]Action{
 	ReasonProfileComplete: ActionProfileCompleted,
 	ReasonReferral:        ActionFriendInvited,
 	ReasonFAQApproved:     ActionFAQApproved,
+	ReasonCourseRated:     ActionCourseRated,
+	ReasonProfessorRated:  ActionProfessorRated,
+	ReasonFileUploaded:    ActionFileUploaded,
 }
 
 var questActions = map[Quest]Action{

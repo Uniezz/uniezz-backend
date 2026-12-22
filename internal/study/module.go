@@ -39,7 +39,7 @@ type mediaService interface {
 var _ rewardService = rewards.Module{}
 
 type rewardService interface {
-	Track(ctx context.Context, userID uuid.UUID, action rewards.Action) (int, error)
+	Grant(ctx context.Context, userID uuid.UUID, reason rewards.Reason, refID, actorID *uuid.UUID) (int, error)
 }
 
 var _ notifier = push.Module{}

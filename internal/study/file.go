@@ -106,7 +106,7 @@ func (m Module) addFile(ctx context.Context, userID uuid.UUID, change fileChange
 		if err := m.jobs.Enqueue(ctx, TranslateCourseFileArgs{FileID: id}); err != nil {
 			return err
 		}
-		_, err = m.rewards.Track(ctx, userID, rewards.ActionFileUploaded)
+		_, err = m.rewards.Grant(ctx, userID, rewards.ReasonFileUploaded, &id, nil)
 		return err
 	})
 	if err != nil {
