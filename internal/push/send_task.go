@@ -33,6 +33,12 @@ const (
 	EventRead          Event = "read"
 	EventModeration    Event = "moderation"
 
+	// The pushes that call a student back: at most one of them a day each, and never in the notification list.
+	EventLikesWaiting  Event = "likes_waiting"
+	EventQuestsWaiting Event = "quests_waiting"
+	EventWeeklyDigest  Event = "weekly_digest"
+	EventPostMilestone Event = "post_milestone"
+
 	EventVerificationApproved Event = "verification_approved"
 	EventVerificationDeclined Event = "verification_declined"
 )
@@ -53,6 +59,8 @@ type SendArgs struct {
 	Preview        string                  `json:"preview,omitempty"`
 	Emoji          string                  `json:"emoji,omitempty"`
 	Others         int                     `json:"others,omitempty"`
+	Count          int                     `json:"count,omitempty"`
+	Coins          int                     `json:"coins,omitempty"`
 	Badges         map[uuid.UUID]int       `json:"badges,omitempty"`
 	Quiet          []uuid.UUID             `json:"quiet,omitempty"`
 	Notifications  map[uuid.UUID]uuid.UUID `json:"notifications,omitempty"`
@@ -132,6 +140,12 @@ func message(args SendArgs, name *string, t targetRow) expoMessage {
 		title, body = fallbackTitle, phrase(args.Event, t.Language)
 	case EventCampaign:
 		return campaignMessage(*args.Campaign, t, data)
+	case EventLikesWaiting, EventPostMilestone:
+		title, body = fallbackTitle, fmt.Sprintf(phrase(args.Event, t.Language), args.Count)
+	case EventQuestsWaiting:
+		title, body = fallbackTitle, phrase(args.Event, t.Language)
+	case EventWeeklyDigest:
+		title, body = fallbackTitle, fmt.Sprintf(phrase(args.Event, t.Language), args.Count, args.Coins)
 	default:
 		data["userId"] = args.ActorID.String()
 		if args.Others > 0 {

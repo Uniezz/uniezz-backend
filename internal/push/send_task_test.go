@@ -173,6 +173,37 @@ func TestSendEvents(t *testing.T) {
 		}
 	})
 
+	t.Run("the pushes that call a student back come from uniezz with their numbers", func(t *testing.T) {
+		student := e.user(t, "en")
+		token := newToken()
+		e.register(t, student, token)
+		postID := uuid.New()
+		for _, args := range []SendArgs{
+			{Event: EventLikesWaiting, Count: 8},
+			{Event: EventQuestsWaiting},
+			{Event: EventWeeklyDigest, Count: 12, Coins: 40},
+			{Event: EventPostMilestone, Count: 25, PostID: &postID},
+		} {
+			args.RecipientIDs = []uuid.UUID{student.id}
+			if err := e.module.send(ctx, args); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got := e.expo.to(token)
+		want := []string{"People who like you: 8. Open Meet to answer.", phrases[EventQuestsWaiting]["en"], "Your week on uniezz: likes 12 · coins +40", "Your post has 25 likes"}
+		if len(got) != len(want) {
+			t.Fatalf("messages = %+v", got)
+		}
+		for i, m := range got {
+			if m.Title != fallbackTitle || m.Body != want[i] || m.Data["userId"] != "" {
+				t.Errorf("message %d = %+v, want %q", i, m, want[i])
+			}
+		}
+		if got[3].Data["postId"] != postID.String() {
+			t.Errorf("milestone data = %+v", got[3].Data)
+		}
+	})
+
 	t.Run("a turned off category stops only its own pushes", func(t *testing.T) {
 		actor, recipient := e.user(t, "pl"), e.user(t, "pl")
 		token := newToken()

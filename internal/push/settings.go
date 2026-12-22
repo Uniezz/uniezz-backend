@@ -22,11 +22,11 @@ func categoryOf(event Event) category {
 	switch event {
 	case EventMessage, EventRequest, EventReaction, EventGroupAdded:
 		return categoryMessages
-	case EventMatch, EventSuperLike:
+	case EventMatch, EventSuperLike, EventLikesWaiting:
 		return categoryMatches
-	case EventComment, EventReply, EventFollow, EventPostLike, EventCommentLike, EventCourseComment:
+	case EventComment, EventReply, EventFollow, EventPostLike, EventCommentLike, EventCourseComment, EventWeeklyDigest, EventPostMilestone:
 		return categorySocial
-	case EventReferral, EventGift:
+	case EventReferral, EventGift, EventQuestsWaiting:
 		return categoryRewards
 	case EventCampaign, EventNudge:
 		return categoryCampaigns

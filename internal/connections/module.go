@@ -99,6 +99,12 @@ func New(pool *pgxpool.Pool, profileModule profiles, rewardsModule rewardService
 	if err := jobs.Schedule(runner, "connections-prune-discovery", PruneDiscoveryArgs{}, pruneDiscoveryEvery); err != nil {
 		return Module{}, fmt.Errorf("connections: %w", err)
 	}
+	if err := jobs.Register(runner, m.likesWaiting, jobs.Options{Timeout: 5 * time.Minute, MaxAttempts: 3}); err != nil {
+		return Module{}, fmt.Errorf("connections: %w", err)
+	}
+	if err := jobs.Schedule(runner, "connections-likes-waiting", LikesWaitingArgs{}, likesWaitingEvery); err != nil {
+		return Module{}, fmt.Errorf("connections: %w", err)
+	}
 	return m, nil
 }
 

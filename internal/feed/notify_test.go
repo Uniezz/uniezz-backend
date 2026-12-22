@@ -69,3 +69,17 @@ func TestActivityPushes(t *testing.T) {
 		}
 	})
 }
+
+func TestPostMilestonePush(t *testing.T) {
+	e := newTestEnv(t)
+	author := e.user(t)
+	post := e.createPost(t, author, nil)
+	path := "/feed/posts/" + post.ID.String() + "/like"
+	for range 10 {
+		decode[LikeState](t, e.api.Put(path, e.user(t).bearer), 200)
+	}
+	got := e.push.of(push.EventPostMilestone, author.id)
+	if len(got) != 1 || got[0].Count != 10 || *got[0].PostID != post.ID {
+		t.Errorf("milestone pushes = %+v, want one at 10 likes", got)
+	}
+}

@@ -159,7 +159,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	pool := setupTestDB(t)
 	e := &testEnv{pool: pool, media: &fakeMedia{pool: pool}, push: &fakePush{}, now: time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)}
 	e.cards = &fakeCards{items: map[uuid.UUID]fakeCard{}}
-	rewardsModule, err := rewards.New(pool, jobs.NewRunner(pool, 1, 0))
+	rewardsModule, err := rewards.New(pool, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("rewards.New failed: %v", err)
 	}

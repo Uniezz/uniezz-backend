@@ -9,10 +9,24 @@ import (
 )
 
 const (
-	reactionCollapseWindow = time.Minute
-	likeCollapseWindow     = time.Hour
-	followCollapseWindow   = 24 * time.Hour
+	reactionCollapseWindow  = time.Minute
+	likeCollapseWindow      = time.Hour
+	followCollapseWindow    = 24 * time.Hour
+	milestoneCollapseWindow = 24 * time.Hour
+	// a student gets at most one push that calls them back a day, whichever comes first
+	engagementWindow = 20 * time.Hour
 )
+
+// engagementKey keys the one daily push that calls a student back, shared by all such events.
+var engagementKey = uuid.MustParse("5b0f3c3e-6f39-4d0e-9a51-2a7c1e0d8f41")
+
+func isEngagement(event Event) bool {
+	switch event {
+	case EventLikesWaiting, EventQuestsWaiting, EventWeeklyDigest, EventPostMilestone:
+		return true
+	}
+	return false
+}
 
 func (m Module) Notify(ctx context.Context, args SendArgs) error {
 	args.Preview = shortPreview(args.Preview)
@@ -39,6 +53,13 @@ func (m Module) Notify(ctx context.Context, args SendArgs) error {
 	}
 	if key, window := collapseKey(args); key != nil {
 		allowed, err := m.deliveries.claim(ctx, args.RecipientIDs, uuid.NewSHA1(*key, []byte(args.Event)), window)
+		if err != nil {
+			return err
+		}
+		args.RecipientIDs = allowed
+	}
+	if isEngagement(args.Event) && len(args.RecipientIDs) > 0 {
+		allowed, err := m.deliveries.claim(ctx, args.RecipientIDs, engagementKey, engagementWindow)
 		if err != nil {
 			return err
 		}
@@ -84,6 +105,8 @@ func collapseKey(args SendArgs) (*uuid.UUID, time.Duration) {
 		return args.CommentID, likeCollapseWindow
 	case EventFollow:
 		return &args.ActorID, followCollapseWindow
+	case EventPostMilestone:
+		return args.PostID, milestoneCollapseWindow
 	}
 	return nil, 0
 }

@@ -60,7 +60,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	_, api := humatest.New(t, httpapi.NewConfig(&config.Config{}))
 	api.UseMiddleware(authModule.Guard(api))
 	publisher := "Staff-" + uuid.NewString() + "@example.test"
-	rewardsModule, err := rewards.New(pool, jobs.NewRunner(pool, 1, 0))
+	rewardsModule, err := rewards.New(pool, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("rewards.New failed: %v", err)
 	}

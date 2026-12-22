@@ -59,7 +59,7 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 
-	rewardsModule, err := rewards.New(db, runner)
+	rewardsModule, err := rewards.New(db, pushModule, runner)
 	if err != nil {
 		return Modules{}, err
 	}

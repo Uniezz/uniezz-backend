@@ -55,6 +55,23 @@ type testEnv struct {
 	pool   *pgxpool.Pool
 	api    humatest.TestAPI
 	module Module
+	// what the reminders were asked to send
+	reminder *fakeReminder
+}
+
+type fakeReminder struct {
+	reminded []uuid.UUID
+	digests  map[uuid.UUID][2]int
+}
+
+func (f *fakeReminder) RemindQuests(_ context.Context, userIDs []uuid.UUID) error {
+	f.reminded = append(f.reminded, userIDs...)
+	return nil
+}
+
+func (f *fakeReminder) SendWeeklyDigest(_ context.Context, userID uuid.UUID, likes, coins int) error {
+	f.digests[userID] = [2]int{likes, coins}
+	return nil
 }
 
 type testUser struct {
@@ -65,7 +82,8 @@ type testUser struct {
 func newTestEnv(t *testing.T) *testEnv {
 	t.Helper()
 	pool := setupTestDB(t)
-	module, err := New(pool, jobs.NewRunner(pool, 1, 0))
+	reminder := &fakeReminder{digests: map[uuid.UUID][2]int{}}
+	module, err := New(pool, reminder, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
@@ -77,7 +95,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	_, api := humatest.New(t, httpapi.NewConfig(&config.Config{}))
 	api.UseMiddleware(authModule.Guard(api))
 	module.Register(api)
-	return &testEnv{pool: pool, api: api, module: module}
+	return &testEnv{pool: pool, api: api, module: module, reminder: reminder}
 }
 
 func (e *testEnv) user(t *testing.T) testUser {
@@ -113,7 +131,7 @@ func expectError(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int, w
 
 func newModule(t *testing.T, pool *pgxpool.Pool) Module {
 	t.Helper()
-	m, err := New(pool, jobs.NewRunner(pool, 1, 0))
+	m, err := New(pool, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}

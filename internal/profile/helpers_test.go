@@ -383,7 +383,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	study := &fakeForgetter{failFor: map[uuid.UUID]error{}}
 	chat := &fakeForgetter{failFor: map[uuid.UUID]error{}}
 	runner := jobs.NewRunner(pool, 1, 0)
-	rewardsModule, err := rewards.New(pool, runner)
+	rewardsModule, err := rewards.New(pool, nil, runner)
 	if err != nil {
 		t.Fatalf("rewards.New failed: %v", err)
 	}
