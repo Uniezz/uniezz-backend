@@ -325,7 +325,9 @@ func TestGrantRole_KeepsAdmin(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		t.Cleanup(func() { _, _ = e.pool.Exec(context.Background(), "DELETE FROM blocks WHERE blocker_id = ANY($1)", []uuid.UUID{blocker.id, assigned.id, granted.id}) })
+		t.Cleanup(func() {
+			_, _ = e.pool.Exec(context.Background(), "DELETE FROM blocks WHERE blocker_id = ANY($1)", []uuid.UUID{blocker.id, assigned.id, granted.id})
+		})
 
 		if rec := e.api.Put("/auth/roles/"+role.ID.String()+"/members/"+assigned.id.String(), admin.bearer); rec.Code != http.StatusNoContent {
 			t.Fatalf("assign: %d", rec.Code)
