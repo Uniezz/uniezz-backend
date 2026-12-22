@@ -16,6 +16,42 @@ const (
 var tokenPattern = regexp.MustCompile(`^Expo(nent)?PushToken\[[A-Za-z0-9_-]{1,190}\]$`)
 
 var phrases = map[Event]map[string]string{
+	EventLikesWaiting: {
+		"pl": "Osoby, którym się podobasz: %d. Zajrzyj do Poznaj i odpowiedz.",
+		"en": "People who like you: %d. Open Meet to answer.",
+		"uk": "Люди, яким ви подобаєтеся: %d. Зазирніть у Знайомства й відповідайте.",
+		"ru": "Люди, которым вы нравитесь: %d. Загляните в Знакомства и ответьте.",
+		"be": "Людзі, якім вы падабаецеся: %d. Зазірніце ў Знаёмствы і адкажыце.",
+		"de": "Personen, denen du gefällst: %d. Öffne Leute und antworte.",
+		"es": "Personas a las que les gustas: %d. Abre Conocer y responde.",
+	},
+	EventQuestsWaiting: {
+		"pl": "Dzisiejsze zadania wciąż czekają. Zrób je i zgarnij monety.",
+		"en": "Today's quests are still waiting. Finish them to earn coins.",
+		"uk": "Сьогоднішні завдання ще чекають. Виконайте їх і отримайте монети.",
+		"ru": "Сегодняшние задания всё ещё ждут. Выполните их и получите монеты.",
+		"be": "Сённяшнія заданні яшчэ чакаюць. Выканайце іх і атрымайце манеты.",
+		"de": "Die Aufgaben von heute warten noch. Erledige sie und sammle Münzen.",
+		"es": "Las misiones de hoy siguen esperando. Complétalas y gana monedas.",
+	},
+	EventWeeklyDigest: {
+		"pl": "Twój tydzień w uniezz: polubienia %d · monety +%d",
+		"en": "Your week on uniezz: likes %d · coins +%d",
+		"uk": "Ваш тиждень в uniezz: вподобання %d · монети +%d",
+		"ru": "Ваша неделя в uniezz: лайки %d · монеты +%d",
+		"be": "Ваш тыдзень у uniezz: лайкі %d · манеты +%d",
+		"de": "Deine Woche bei uniezz: Likes %d · Münzen +%d",
+		"es": "Tu semana en uniezz: me gusta %d · monedas +%d",
+	},
+	EventPostMilestone: {
+		"pl": "Twój post ma już %d polubień",
+		"en": "Your post has %d likes",
+		"uk": "Ваш допис має вже %d вподобань",
+		"ru": "У вашего поста уже %d лайков",
+		"be": "У вашага допісу ўжо %d лайкаў",
+		"de": "Dein Beitrag hat schon %d Likes",
+		"es": "Tu publicación ya tiene %d me gusta",
+	},
 	EventVerificationApproved: {
 		"pl": "Twój status studenta jest potwierdzony. Możesz już publikować i pisać do innych.",
 		"en": "Your student status is verified. You can now post and message others.",

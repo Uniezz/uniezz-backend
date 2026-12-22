@@ -92,3 +92,23 @@ func scanQuest(row pgx.Row) (*questRow, error) {
 	}
 	return &q, nil
 }
+
+// idleToday lists the students who did quests on one of the last days and none today, in the zone's days.
+func (r *questRepository) idleToday(ctx context.Context, zone string, days int) ([]uuid.UUID, error) {
+	const query = `
+		SELECT DISTINCT q.user_id FROM daily_quests q
+		WHERE q.day >= (NOW() AT TIME ZONE $1)::date - $2::int
+		  AND q.day < (NOW() AT TIME ZONE $1)::date
+		  AND NOT EXISTS (
+			SELECT 1 FROM daily_quests t
+			WHERE t.user_id = q.user_id AND t.day = (NOW() AT TIME ZONE $1)::date)`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, zone, days)
+	if err != nil {
+		return nil, fmt.Errorf("list idle quest students: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("list idle quest students: %w", err)
+	}
+	return ids, nil
+}

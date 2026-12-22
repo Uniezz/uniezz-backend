@@ -242,7 +242,7 @@ func buildTestEnv(t *testing.T, limited bool) *testEnv {
 	pool := setupTestDB(t)
 	fm := &fakeMedia{pool: pool}
 	runner := jobs.NewRunner(pool, 1, 0)
-	rewardsModule, err := rewards.New(pool, runner)
+	rewardsModule, err := rewards.New(pool, nil, runner)
 	if err != nil {
 		t.Fatalf("rewards.New failed: %v", err)
 	}

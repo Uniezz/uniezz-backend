@@ -2,12 +2,16 @@ package feed
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/google/uuid"
 )
+
+// the like counts at which the author hears that their post is taking off
+var postMilestones = []int{10, 25, 50, 100}
 
 func (m Module) setPostLike(ctx context.Context, userID, postID uuid.UUID, liked bool) (*LikeState, int, error) {
 	var state *LikeState
@@ -36,6 +40,12 @@ func (m Module) setPostLike(ctx context.Context, userID, postID uuid.UUID, liked
 		err = m.push.Notify(ctx, push.SendArgs{Event: push.EventPostLike, RecipientIDs: []uuid.UUID{post.AuthorID}, ActorID: userID, PostID: &postID, Others: state.LikesCount - 1})
 		if err != nil {
 			return err
+		}
+		if slices.Contains(postMilestones, state.LikesCount) {
+			err = m.push.Notify(ctx, push.SendArgs{Event: push.EventPostMilestone, RecipientIDs: []uuid.UUID{post.AuthorID}, PostID: &postID, Count: state.LikesCount})
+			if err != nil {
+				return err
+			}
 		}
 		paid, err := m.rewards.Grant(ctx, userID, rewards.ReasonLikeGiven, &postID, nil)
 		if err != nil || paid == 0 {

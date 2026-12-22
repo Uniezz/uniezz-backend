@@ -191,3 +191,31 @@ func (r *coinRepository) listGrants(ctx context.Context, userID uuid.UUID, after
 	}
 	return grants, nil
 }
+
+type weekRow struct {
+	UserID uuid.UUID
+	Likes  int
+	Coins  int
+}
+
+// lastWeek sums, per student who earned coins in the last seven days, the likes their posts got and the coins.
+func (r *coinRepository) lastWeek(ctx context.Context) ([]weekRow, error) {
+	const query = `
+		SELECT user_id, COUNT(*) FILTER (WHERE reason = $1)::int, SUM(amount)::int
+		FROM coin_grants
+		WHERE created_at > NOW() - INTERVAL '7 days'
+		GROUP BY user_id`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, ReasonLikeReceived)
+	if err != nil {
+		return nil, fmt.Errorf("sum last week's grants: %w", err)
+	}
+	weeks, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (weekRow, error) {
+		var w weekRow
+		err := row.Scan(&w.UserID, &w.Likes, &w.Coins)
+		return w, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("sum last week's grants: %w", err)
+	}
+	return weeks, nil
+}

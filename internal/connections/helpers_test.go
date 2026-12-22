@@ -51,11 +51,12 @@ func setupTestDB(t *testing.T) *pgxpool.Pool {
 }
 
 type testEnv struct {
-	pool  *pgxpool.Pool
-	api   humatest.TestAPI
-	push  *fakePush
-	chats *fakeChat
-	tag   string
+	pool   *pgxpool.Pool
+	api    humatest.TestAPI
+	module Module
+	push   *fakePush
+	chats  *fakeChat
+	tag    string
 }
 
 type fakeChat struct {
@@ -105,7 +106,7 @@ func newTestEnv(t *testing.T) *testEnv {
 
 	pool := setupTestDB(t)
 	runner := newRunner(pool)
-	rewardsModule, err := rewards.New(pool, runner)
+	rewardsModule, err := rewards.New(pool, nil, runner)
 	if err != nil {
 		t.Fatalf("rewards.New failed: %v", err)
 	}
@@ -133,7 +134,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	api.UseMiddleware(authModule.Guard(api))
 	profiles.Register(api)
 	module.Register(api)
-	return &testEnv{pool: pool, api: api, push: pushes, chats: chats, tag: "test-" + uuid.NewString()}
+	return &testEnv{pool: pool, api: api, module: module, push: pushes, chats: chats, tag: "test-" + uuid.NewString()}
 }
 
 func newRunner(pool *pgxpool.Pool) *jobs.Runner {

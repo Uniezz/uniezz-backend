@@ -65,7 +65,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	api.UseMiddleware(authModule.Guard(api))
 	fake := &fakeMedia{pool: pool}
 	runner := jobs.NewRunner(pool, 1, time.Hour)
-	rewardsModule, err := rewards.New(pool, runner)
+	rewardsModule, err := rewards.New(pool, nil, runner)
 	if err != nil {
 		t.Fatalf("rewards.New failed: %v", err)
 	}

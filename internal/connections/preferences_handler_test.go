@@ -209,7 +209,7 @@ func TestBirthDateCoins(t *testing.T) {
 	e := newTestEnv(t)
 	coins := func(t *testing.T, u testUser) int {
 		t.Helper()
-		m, err := rewards.New(e.pool, jobs.NewRunner(e.pool, 1, 0))
+		m, err := rewards.New(e.pool, nil, jobs.NewRunner(e.pool, 1, 0))
 		if err != nil {
 			t.Fatalf("rewards.New: %v", err)
 		}

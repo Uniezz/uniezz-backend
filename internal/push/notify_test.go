@@ -79,3 +79,22 @@ func TestNotify(t *testing.T) {
 		}
 	})
 }
+
+func TestEngagementCap(t *testing.T) {
+	e := newTestEnv(t)
+	ctx := context.Background()
+	u := e.user(t, "pl")
+	for _, args := range []SendArgs{
+		{Event: EventLikesWaiting, Count: 3},
+		{Event: EventQuestsWaiting},
+		{Event: EventWeeklyDigest, Count: 2, Coins: 5},
+	} {
+		args.RecipientIDs = []uuid.UUID{u.id}
+		if err := e.module.Notify(ctx, args); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if jobs := e.queued(t, u.id); len(jobs) != 1 || !strings.Contains(jobs[0].Preview, string(EventLikesWaiting)) {
+		t.Errorf("queued %+v, want only the first push of the day", jobs)
+	}
+}

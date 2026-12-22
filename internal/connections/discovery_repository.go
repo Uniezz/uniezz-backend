@@ -284,3 +284,45 @@ func (r *discoveryRepository) prunePasses(ctx context.Context, olderThan time.Du
 	}
 	return nil
 }
+
+type waitingRow struct {
+	UserID uuid.UUID
+	Count  int
+}
+
+// likesWaiting counts, per student, the likes they have not answered yet from students they can still meet
+// in that mode; only those liked by someone new in the last day are listed.
+func (r *discoveryRepository) likesWaiting(ctx context.Context) ([]waitingRow, error) {
+	query := `
+		SELECT a.target_id, COUNT(*)::int
+		FROM connection_actions a
+		JOIN connection_profiles v ON v.user_id = a.target_id
+		JOIN connection_profiles t ON t.user_id = a.viewer_id
+		WHERE a.action = $1
+		  AND v.open_to @> ARRAY[a.mode] AND t.open_to @> ARRAY[a.mode]
+		  AND (a.mode <> $2 OR (v.birth_date <= CURRENT_DATE - make_interval(years => $3)
+		                        AND t.birth_date <= CURRENT_DATE - make_interval(years => $3)))
+		  AND ` + auth.NotHidden("v.user_id", "t.user_id") + `
+		  AND NOT EXISTS (
+			SELECT 1 FROM connections c
+			WHERE c.user_low = LEAST(v.user_id, t.user_id) AND c.user_high = GREATEST(v.user_id, t.user_id))
+		  AND NOT EXISTS (
+			SELECT 1 FROM connection_actions b
+			WHERE b.viewer_id = a.target_id AND b.target_id = a.viewer_id AND b.mode = a.mode)
+		  AND NOT EXISTS (SELECT 1 FROM hidden_candidates h WHERE h.viewer_id = a.target_id AND h.target_id = a.viewer_id)
+		GROUP BY a.target_id
+		HAVING MAX(a.created_at) > NOW() - INTERVAL '1 day'`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, actionLike, ModeDating, adultAge)
+	if err != nil {
+		return nil, fmt.Errorf("count waiting likes: %w", err)
+	}
+	waiting, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (waitingRow, error) {
+		var w waitingRow
+		err := row.Scan(&w.UserID, &w.Count)
+		return w, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("count waiting likes: %w", err)
+	}
+	return waiting, nil
+}

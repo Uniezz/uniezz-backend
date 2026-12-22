@@ -21,9 +21,10 @@ type Module struct {
 	rates      *rateRepository
 	items      *itemRepository
 	styles     *styleRepository
+	reminder   Reminder
 }
 
-func New(pool *pgxpool.Pool, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, reminder Reminder, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:         db,
@@ -33,12 +34,27 @@ func New(pool *pgxpool.Pool, runner *jobs.Runner) (Module, error) {
 		rates:      newRateRepository(db),
 		items:      newItemRepository(db),
 		styles:     newStyleRepository(db),
+		reminder:   reminder,
 	}
 	if err := jobs.Register(runner, m.pruneQuests, jobs.Options{Timeout: time.Minute, MaxAttempts: 3}); err != nil {
 		return Module{}, fmt.Errorf("rewards: %w", err)
 	}
 	if err := jobs.Schedule(runner, "rewards-prune-quests", PruneQuestsArgs{}, pruneQuestsEvery); err != nil {
 		return Module{}, fmt.Errorf("rewards: %w", err)
+	}
+	for _, register := range []func() error{
+		func() error {
+			return jobs.Register(runner, m.remindQuests, jobs.Options{Timeout: time.Minute, MaxAttempts: 3})
+		},
+		func() error {
+			return jobs.Register(runner, m.weeklyDigest, jobs.Options{Timeout: 5 * time.Minute, MaxAttempts: 3})
+		},
+		func() error { return jobs.Schedule(runner, "rewards-remind-quests", RemindQuestsArgs{}, remindEvery) },
+		func() error { return jobs.Schedule(runner, "rewards-weekly-digest", WeeklyDigestArgs{}, remindEvery) },
+	} {
+		if err := register(); err != nil {
+			return Module{}, fmt.Errorf("rewards: %w", err)
+		}
 	}
 	return m, nil
 }
