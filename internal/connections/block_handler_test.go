@@ -1,6 +1,7 @@
 package connections
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -45,6 +46,26 @@ func TestBlockStudent(t *testing.T) {
 	}
 	if cards := e.discover(t, b, "mode=friends"); len(cards) != 1 {
 		t.Errorf("unblocked student not shown: %+v", cards)
+	}
+}
+
+func TestBlockStaff(t *testing.T) {
+	e := newTestEnv(t)
+	student, moderator := e.user(t), e.user(t)
+	if _, err := e.pool.Exec(context.Background(), "INSERT INTO user_roles (user_id, role) VALUES ($1, 'moderator')", moderator.id); err != nil {
+		t.Fatal(err)
+	}
+
+	expectError(t, e.api.Put(e.blockPath(moderator), student.bearer), http.StatusConflict, "target_is_staff")
+	var blocks int
+	if err := e.pool.QueryRow(context.Background(), "SELECT COUNT(*)::int FROM blocks WHERE blocker_id = $1", student.id).Scan(&blocks); err != nil {
+		t.Fatal(err)
+	}
+	if blocks != 0 {
+		t.Errorf("blocks = %d, want 0", blocks)
+	}
+	if rec := e.api.Put(e.blockPath(student), moderator.bearer); rec.Code != http.StatusNoContent {
+		t.Errorf("staff blocking a student: %d %s", rec.Code, rec.Body.String())
 	}
 }
 

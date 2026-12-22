@@ -316,6 +316,36 @@ func TestGrantRole_KeepsAdmin(t *testing.T) {
 		}
 	})
 
+	t.Run("a role, assigned or granted, lifts the blocks students put on its holder", func(t *testing.T) {
+		admin := e.user(t, RoleAdmin)
+		role := e.createRole(t, admin, roleName(), PermissionFAQ)
+		assigned, granted, blocker := e.user(t, ""), e.user(t, ""), e.user(t, "")
+		for _, blocked := range []roleUser{assigned, granted} {
+			if _, err := e.pool.Exec(ctx, "INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2), ($2, $1)", blocker.id, blocked.id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		t.Cleanup(func() {
+			_, _ = e.pool.Exec(context.Background(), "DELETE FROM blocks WHERE blocker_id = ANY($1)", []uuid.UUID{blocker.id, assigned.id, granted.id})
+		})
+
+		if rec := e.api.Put("/auth/roles/"+role.ID.String()+"/members/"+assigned.id.String(), admin.bearer); rec.Code != http.StatusNoContent {
+			t.Fatalf("assign: %d", rec.Code)
+		}
+		if err := e.module.GrantRole(ctx, granted.id, RoleModerator); err != nil {
+			t.Fatalf("GrantRole: %v", err)
+		}
+		var onStaff, byStaff int
+		if err := e.pool.QueryRow(ctx, `SELECT
+			(SELECT COUNT(*) FROM blocks WHERE blocker_id = $1)::int,
+			(SELECT COUNT(*) FROM blocks WHERE blocked_id = $1)::int`, blocker.id).Scan(&onStaff, &byStaff); err != nil {
+			t.Fatal(err)
+		}
+		if onStaff != 0 || byStaff != 2 {
+			t.Errorf("blocks on staff = %d, by staff = %d, want 0 and 2: staff may still block", onStaff, byStaff)
+		}
+	})
+
 	t.Run("granting moderator to a student gives the moderator permissions", func(t *testing.T) {
 		u := e.user(t, "")
 		if err := e.module.GrantRole(ctx, u.id, RoleModerator); err != nil {
