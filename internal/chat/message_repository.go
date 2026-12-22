@@ -236,6 +236,9 @@ func (r *messageRepository) list(ctx context.Context, f messageFilter) ([]messag
 	if f.AfterChange != nil {
 		where += " AND msg.change_seq > " + arg(*f.AfterChange)
 		order = "msg.change_seq ASC"
+	} else {
+		// history leaves deleted messages out; the changes keep their tombstones, so a client that holds one drops it
+		where += " AND msg.deleted_at IS NULL"
 	}
 	query := `SELECT ` + messageColumns + ` FROM chat_messages msg WHERE ` + where + ` ORDER BY ` + order + ` LIMIT ` + arg(f.Limit)
 	return r.scanMessages(ctx, "list messages", query, args...)
@@ -281,7 +284,7 @@ func (r *messageRepository) lastVisible(ctx context.Context, viewerID uuid.UUID,
 		SELECT DISTINCT ON (msg.conversation_id) ` + messageColumns + `
 		FROM chat_messages msg
 		WHERE msg.conversation_id = ANY($2) AND msg.seq > ` + clearedSeq("msg.conversation_id", "$1") + `
-		  AND ` + messageVisible("$1", "msg.sender_id") + `
+		  AND ` + messageVisible("$1", "msg.sender_id") + ` AND msg.deleted_at IS NULL
 		ORDER BY msg.conversation_id, msg.seq DESC`
 	return r.scanMessages(ctx, "list last messages", query, viewerID, conversationIDs)
 }
