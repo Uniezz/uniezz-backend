@@ -4152,13 +4152,13 @@ components:
         joined:
           type: boolean
         latitude:
-          description: The public point, 150–300 m from the real place, or the real place of an official meetup
+          description: The real place for those who take part and of an official meetup; for others the public point, 150–300 m from it
           examples:
             - 51.2465
           format: double
           type: number
         longitude:
-          description: The public point, 150–300 m from the real place, or the real place of an official meetup
+          description: The real place for those who take part and of an official meetup; for others the public point, 150–300 m from it
           examples:
             - 22.5684
           format: double

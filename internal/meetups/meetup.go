@@ -306,11 +306,15 @@ func (m Module) listMeetups(ctx context.Context, q meetupQuery) ([]MeetupPin, []
 	}
 	pins := make([]MeetupPin, 0, len(rows))
 	for _, r := range rows {
+		latitude, longitude := r.PublicLatitude, r.PublicLongitude
+		if r.Joined {
+			latitude, longitude = r.Latitude, r.Longitude
+		}
 		pins = append(pins, MeetupPin{
 			ID:               r.ID,
 			Goal:             r.Goal,
-			Latitude:         r.PublicLatitude,
-			Longitude:        r.PublicLongitude,
+			Latitude:         latitude,
+			Longitude:        longitude,
 			StartsAt:         r.StartsAt,
 			EndsAt:           r.EndsAt,
 			Capacity:         r.Capacity,

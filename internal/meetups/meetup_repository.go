@@ -200,10 +200,15 @@ func (r *meetupRepository) lock(ctx context.Context, id uuid.UUID) (uuid.UUID, e
 	return authorID, nil
 }
 
+// visibleIn matches the point the viewer gets on the map: the real place for
+// those who take part, the public one for others.
 func visibleIn(f meetupFilter, arg func(any) string) string {
 	viewer := arg(f.ViewerID)
+	box := `box(point(` + arg(f.MinLng) + `, ` + arg(f.MinLat) + `), point(` + arg(f.MaxLng) + `, ` + arg(f.MaxLat) + `))`
+	joined := `m.id = ANY(ARRAY(SELECT j.meetup_id FROM meetup_participants j WHERE j.user_id = ` + viewer + `))`
 	return `m.canceled_at IS NULL
-		AND point(m.public_longitude, m.public_latitude) <@ box(point(` + arg(f.MinLng) + `, ` + arg(f.MinLat) + `), point(` + arg(f.MaxLng) + `, ` + arg(f.MaxLat) + `))
+		AND ((point(m.public_longitude, m.public_latitude) <@ ` + box + ` AND NOT ` + joined + `)
+			OR (point(m.longitude, m.latitude) <@ ` + box + ` AND ` + joined + `))
 		AND m.ends_at > NOW() AND m.starts_at < ` + arg(f.To) + ` AND m.ends_at > ` + arg(f.From) + `
 		AND ` + auth.NotHidden(viewer, "m.author_id")
 }
