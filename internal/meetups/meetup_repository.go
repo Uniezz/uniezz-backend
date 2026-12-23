@@ -28,8 +28,11 @@ type meetupRow struct {
 	Capacity         int
 	Official         bool
 	CanceledAt       *time.Time
+	ChatArchivedAt   *time.Time
 	ParticipantCount int
 	Joined           bool
+	Refused          *bool
+	RequestCount     int
 }
 
 type meetupFields struct {
@@ -71,17 +74,24 @@ func newMeetupRepository(db database.DB) *meetupRepository {
 }
 
 const meetupColumns = `m.id, m.author_id, m.goal, m.place, m.latitude, m.longitude, m.public_latitude, m.public_longitude,
-	m.starts_at, m.ends_at, m.capacity, m.official, m.canceled_at,
+	m.starts_at, m.ends_at, m.capacity, m.official, m.canceled_at, m.chat_archived_at,
 	(SELECT COUNT(*) FROM meetup_participants p WHERE p.meetup_id = m.id)`
 
-func joinedBy(viewer string) string {
-	return `EXISTS (SELECT 1 FROM meetup_participants j WHERE j.meetup_id = m.id AND j.user_id = ` + viewer + `)`
+func waitingRequests() string {
+	return `SELECT COUNT(*) FROM meetup_requests w
+		WHERE w.meetup_id = m.id AND w.refused_at IS NULL AND ` + auth.NotHidden("m.author_id", "w.user_id")
+}
+
+func viewerColumns(viewer string) string {
+	return `EXISTS (SELECT 1 FROM meetup_participants j WHERE j.meetup_id = m.id AND j.user_id = ` + viewer + `),
+		(SELECT q.refused_at IS NOT NULL FROM meetup_requests q WHERE q.meetup_id = m.id AND q.user_id = ` + viewer + `),
+		CASE WHEN m.author_id = ` + viewer + ` AND m.canceled_at IS NULL AND m.starts_at > NOW() THEN (` + waitingRequests() + `) ELSE 0 END`
 }
 
 func scanMeetup(row pgx.Row) (*meetupRow, error) {
 	var m meetupRow
 	err := row.Scan(&m.ID, &m.AuthorID, &m.Goal, &m.Place, &m.Latitude, &m.Longitude, &m.PublicLatitude, &m.PublicLongitude,
-		&m.StartsAt, &m.EndsAt, &m.Capacity, &m.Official, &m.CanceledAt, &m.ParticipantCount, &m.Joined)
+		&m.StartsAt, &m.EndsAt, &m.Capacity, &m.Official, &m.CanceledAt, &m.ChatArchivedAt, &m.ParticipantCount, &m.Joined, &m.Refused, &m.RequestCount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -159,7 +169,7 @@ func (r *meetupRepository) get(ctx context.Context, viewerID, id uuid.UUID) (*me
 	var args database.Args
 	arg := args.Add
 	viewer := arg(viewerID)
-	query := `SELECT ` + meetupColumns + `, ` + joinedBy(viewer) + ` FROM meetups m
+	query := `SELECT ` + meetupColumns + `, ` + viewerColumns(viewer) + ` FROM meetups m
 		WHERE m.id = ` + arg(id) + ` AND ` + auth.NotHidden(viewer, "m.author_id")
 	row, err := scanMeetup(r.db.Conn(ctx).QueryRow(ctx, query, args...))
 	if err != nil && !errors.Is(err, ErrNotFound) {
@@ -169,7 +179,7 @@ func (r *meetupRepository) get(ctx context.Context, viewerID, id uuid.UUID) (*me
 }
 
 func (r *meetupRepository) getAny(ctx context.Context, id uuid.UUID) (*meetupRow, error) {
-	query := `SELECT ` + meetupColumns + `, FALSE FROM meetups m WHERE m.id = $1`
+	query := `SELECT ` + meetupColumns + `, FALSE, NULL::boolean, 0 FROM meetups m WHERE m.id = $1`
 	row, err := scanMeetup(r.db.Conn(ctx).QueryRow(ctx, query, id))
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return nil, fmt.Errorf("get meetup: %w", err)
@@ -211,7 +221,7 @@ func (r *meetupRepository) count(ctx context.Context, f meetupFilter) (int, erro
 func (r *meetupRepository) list(ctx context.Context, f meetupFilter) ([]meetupRow, error) {
 	var args database.Args
 	arg := args.Add
-	query := `SELECT ` + meetupColumns + `, ` + joinedBy(arg(f.ViewerID)) + ` FROM meetups m
+	query := `SELECT ` + meetupColumns + `, ` + viewerColumns(arg(f.ViewerID)) + ` FROM meetups m
 		WHERE ` + visibleIn(f, arg) + ` ORDER BY m.starts_at, m.id`
 	rows, err := r.db.Conn(ctx).Query(ctx, query, args...)
 	if err != nil {
@@ -263,16 +273,82 @@ func (r *meetupRepository) cells(ctx context.Context, f meetupFilter, grid int) 
 	return items, nil
 }
 
-func (r *meetupRepository) cancel(ctx context.Context, authorID, id uuid.UUID) error {
-	const query = `UPDATE meetups SET canceled_at = COALESCE(canceled_at, NOW()) WHERE id = $1 AND author_id = $2`
-	result, err := r.db.Conn(ctx).Exec(ctx, query, id, authorID)
-	if err != nil {
+func (r *meetupRepository) cancel(ctx context.Context, id uuid.UUID) error {
+	const query = `UPDATE meetups SET canceled_at = NOW() WHERE id = $1`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, id); err != nil {
 		return fmt.Errorf("cancel meetup: %w", err)
 	}
-	if result.RowsAffected() == 0 {
-		return ErrNotFound
+	return nil
+}
+
+func (r *meetupRepository) audience(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
+	const query = `
+		SELECT user_id FROM meetup_participants WHERE meetup_id = $1
+		UNION
+		SELECT user_id FROM meetup_requests WHERE meetup_id = $1 AND refused_at IS NULL`
+	return r.ids(ctx, "list audience", query, id)
+}
+
+func (r *meetupRepository) markChatArchived(ctx context.Context, id uuid.UUID) error {
+	const query = `UPDATE meetups SET chat_archived_at = NOW() WHERE id = $1`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, id); err != nil {
+		return fmt.Errorf("mark chat archived: %w", err)
 	}
 	return nil
+}
+
+func (r *meetupRepository) markChatsArchived(ctx context.Context, after time.Duration, limit int) ([]uuid.UUID, error) {
+	const query = `
+		UPDATE meetups SET chat_archived_at = NOW()
+		WHERE id IN (
+			SELECT id FROM meetups
+			WHERE chat_archived_at IS NULL AND LEAST(canceled_at, ends_at) < NOW() - $1::interval
+			ORDER BY LEAST(canceled_at, ends_at)
+			LIMIT $2
+			FOR NO KEY UPDATE SKIP LOCKED
+		)
+		RETURNING id`
+	return r.ids(ctx, "mark chats archived", query, after, limit)
+}
+
+func (r *meetupRepository) ids(ctx context.Context, what, query string, args ...any) ([]uuid.UUID, error) {
+	rows, err := r.db.Conn(ctx).Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", what, err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", what, err)
+	}
+	return ids, nil
+}
+
+type reminderRow struct {
+	ID       uuid.UUID
+	AuthorID uuid.UUID
+	Goal     string
+	Waiting  int
+}
+
+// markReminded skips requests sent inside the last `before`: their own push has just arrived.
+func (r *meetupRepository) markReminded(ctx context.Context, before time.Duration) ([]reminderRow, error) {
+	query := `
+		UPDATE meetups m SET requests_reminded_at = NOW()
+		WHERE m.requests_reminded_at IS NULL AND m.canceled_at IS NULL
+		  AND m.starts_at > NOW() AND m.starts_at <= NOW() + $1::interval
+		  AND EXISTS (SELECT 1 FROM meetup_requests q
+			WHERE q.meetup_id = m.id AND q.refused_at IS NULL AND q.created_at < m.starts_at - $1::interval
+			AND ` + auth.NotHidden("m.author_id", "q.user_id") + `)
+		RETURNING m.id, m.author_id, m.goal, (` + waitingRequests() + `)`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, before)
+	if err != nil {
+		return nil, fmt.Errorf("mark reminded: %w", err)
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[reminderRow])
+	if err != nil {
+		return nil, fmt.Errorf("mark reminded: %w", err)
+	}
+	return items, nil
 }
 
 func (r *meetupRepository) delete(ctx context.Context, id uuid.UUID) error {

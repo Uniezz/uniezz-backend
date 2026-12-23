@@ -13,6 +13,7 @@ const (
 	likeCollapseWindow      = time.Hour
 	followCollapseWindow    = 24 * time.Hour
 	milestoneCollapseWindow = 24 * time.Hour
+	requestCollapseWindow   = 24 * time.Hour
 	// a student gets at most one push that calls them back a day, whichever comes first
 	engagementWindow = 20 * time.Hour
 )
@@ -107,6 +108,11 @@ func collapseKey(args SendArgs) (*uuid.UUID, time.Duration) {
 		return &args.ActorID, followCollapseWindow
 	case EventPostMilestone:
 		return args.PostID, milestoneCollapseWindow
+	case EventMeetupRequest:
+		if args.MeetupID == nil {
+			return nil, 0
+		}
+		return new(uuid.NewSHA1(*args.MeetupID, args.ActorID[:])), requestCollapseWindow
 	}
 	return nil, 0
 }

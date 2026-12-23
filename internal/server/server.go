@@ -111,7 +111,7 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 
-	meetupsModule, err := meetups.New(db, profileModule, chatModule, moderators, runner)
+	meetupsModule, err := meetups.New(db, profileModule, chatModule, pushModule, moderators, runner)
 	if err != nil {
 		return Modules{}, err
 	}

@@ -204,6 +204,39 @@ func TestSendEvents(t *testing.T) {
 		}
 	})
 
+	t.Run("meetup pushes open the meetup and name its goal", func(t *testing.T) {
+		actor, student := e.user(t, "en"), e.user(t, "en")
+		token := newToken()
+		e.register(t, student, token)
+		meetupID := uuid.New()
+		want := []struct {
+			args        SendArgs
+			title, body string
+		}{
+			{SendArgs{Event: EventMeetupRequest, ActorID: actor.id}, "Jan", "Asks to join your meetup: Coffee"},
+			{SendArgs{Event: EventMeetupLeft, ActorID: actor.id}, "Jan", "Is no longer coming to your meetup: Coffee"},
+			{SendArgs{Event: EventMeetupRequestsWaiting, Count: 2}, "Coffee", "Requests waiting for your answer: 2. The meetup starts soon."},
+			{SendArgs{Event: EventMeetupAccepted}, "Coffee", phrases[EventMeetupAccepted]["en"]},
+			{SendArgs{Event: EventMeetupRemoved}, "Coffee", phrases[EventMeetupRemoved]["en"]},
+			{SendArgs{Event: EventMeetupCanceled}, "Coffee", phrases[EventMeetupCanceled]["en"]},
+		}
+		for _, w := range want {
+			w.args.RecipientIDs, w.args.MeetupID, w.args.Preview = []uuid.UUID{student.id}, &meetupID, "Coffee"
+			if err := e.module.send(ctx, w.args); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got := e.expo.to(token)
+		if len(got) != len(want) {
+			t.Fatalf("messages = %+v", got)
+		}
+		for i, m := range got {
+			if m.Title != want[i].title || m.Body != want[i].body || m.Data["meetupId"] != meetupID.String() {
+				t.Errorf("message %d = %+v, want %q: %q", i, m, want[i].title, want[i].body)
+			}
+		}
+	})
+
 	t.Run("a turned off category stops only its own pushes", func(t *testing.T) {
 		actor, recipient := e.user(t, "pl"), e.user(t, "pl")
 		token := newToken()

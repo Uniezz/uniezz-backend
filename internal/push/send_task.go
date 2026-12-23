@@ -39,6 +39,13 @@ const (
 	EventWeeklyDigest  Event = "weekly_digest"
 	EventPostMilestone Event = "post_milestone"
 
+	EventMeetupRequest         Event = "meetup_request"
+	EventMeetupRequestsWaiting Event = "meetup_requests_waiting"
+	EventMeetupAccepted        Event = "meetup_accepted"
+	EventMeetupLeft            Event = "meetup_left"
+	EventMeetupRemoved         Event = "meetup_removed"
+	EventMeetupCanceled        Event = "meetup_canceled"
+
 	EventVerificationApproved Event = "verification_approved"
 	EventVerificationDeclined Event = "verification_declined"
 )
@@ -52,6 +59,7 @@ type SendArgs struct {
 	PostID         *uuid.UUID              `json:"postId,omitempty"`
 	CommentID      *uuid.UUID              `json:"commentId,omitempty"`
 	CourseID       *uuid.UUID              `json:"courseId,omitempty"`
+	MeetupID       *uuid.UUID              `json:"meetupId,omitempty"`
 	ItemID         *uuid.UUID              `json:"itemId,omitempty"`
 	Mode           string                  `json:"mode,omitempty"`
 	Campaign       *Campaign               `json:"campaign,omitempty"`
@@ -101,6 +109,7 @@ func message(args SendArgs, name *string, t targetRow) expoMessage {
 		"postId":         args.PostID,
 		"commentId":      args.CommentID,
 		"courseId":       args.CourseID,
+		"meetupId":       args.MeetupID,
 	} {
 		if id != nil {
 			data[key] = id.String()
@@ -144,6 +153,10 @@ func message(args SendArgs, name *string, t targetRow) expoMessage {
 		title, body = fallbackTitle, fmt.Sprintf(phrase(args.Event, t.Language), args.Count)
 	case EventQuestsWaiting:
 		title, body = fallbackTitle, phrase(args.Event, t.Language)
+	case EventMeetupAccepted, EventMeetupRemoved, EventMeetupCanceled:
+		title, body = args.Preview, phrase(args.Event, t.Language)
+	case EventMeetupRequestsWaiting:
+		title, body = args.Preview, fmt.Sprintf(phrase(args.Event, t.Language), args.Count)
 	case EventWeeklyDigest:
 		title, body = fallbackTitle, fmt.Sprintf(phrase(args.Event, t.Language), args.Count, args.Coins)
 	default:

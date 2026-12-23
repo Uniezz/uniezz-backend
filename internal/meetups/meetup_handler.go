@@ -19,34 +19,39 @@ type meetupHandler struct {
 type Meetup struct {
 	ID               uuid.UUID                `json:"id" format:"uuid"`
 	Goal             string                   `json:"goal" example:"Kawa po zajęciach"`
-	Latitude         float64                  `json:"latitude" doc:"The public point shown on the map, 150–300 m from the real place" example:"51.2465"`
-	Longitude        float64                  `json:"longitude" doc:"The public point shown on the map, 150–300 m from the real place" example:"22.5684"`
-	Place            *string                  `json:"place" nullable:"true" doc:"Where exactly the students meet; null unless the viewer takes part" example:"Costa Coffee, Krakowskie Przedmieście 5"`
-	ExactLatitude    *float64                 `json:"exactLatitude" nullable:"true" doc:"The real place; null unless the viewer takes part"`
-	ExactLongitude   *float64                 `json:"exactLongitude" nullable:"true" doc:"The real place; null unless the viewer takes part"`
+	Latitude         float64                  `json:"latitude" doc:"The public point shown on the map, 150–300 m from the real place, or the real place of an official meetup" example:"51.2465"`
+	Longitude        float64                  `json:"longitude" doc:"The public point shown on the map, 150–300 m from the real place, or the real place of an official meetup" example:"22.5684"`
+	Place            *string                  `json:"place" nullable:"true" doc:"Where exactly the students meet; null unless the viewer takes part or the meetup is official" example:"Costa Coffee, Krakowskie Przedmieście 5"`
+	ExactLatitude    *float64                 `json:"exactLatitude" nullable:"true" doc:"The real place; null unless the viewer takes part or the meetup is official"`
+	ExactLongitude   *float64                 `json:"exactLongitude" nullable:"true" doc:"The real place; null unless the viewer takes part or the meetup is official"`
 	StartsAt         time.Time                `json:"startsAt"`
 	EndsAt           time.Time                `json:"endsAt"`
 	Capacity         int                      `json:"capacity" doc:"Places in total, the author's included" example:"6"`
 	ParticipantCount int                      `json:"participantCount" doc:"Students who take part, the author included" example:"3"`
 	Official         bool                     `json:"official" doc:"Put on the map by Uniezz"`
 	Joined           bool                     `json:"joined" doc:"The viewer takes part; always true for the author"`
+	RequestStatus    *RequestStatus           `json:"requestStatus" nullable:"true" enum:"pending,refused" doc:"The viewer's request to join: pending while the author has not answered; refused after a decline, a removal by the author or a start without an answer, and then the viewer cannot ask again; null without a request"`
+	RequestCount     int                      `json:"requestCount" doc:"Requests that wait for an answer, for the author; 0 for others" example:"2"`
 	CanceledAt       *time.Time               `json:"canceledAt" nullable:"true" doc:"When the author canceled the meetup; null while it is on"`
 	Author           profile.ProfileSummary   `json:"author"`
 	Participants     []profile.ProfileSummary `json:"participants" doc:"Students who take part, the author included, without blocked ones; empty unless the viewer takes part"`
-	ConversationID   *uuid.UUID               `json:"conversationId" nullable:"true" format:"uuid" doc:"The meetup's group chat; null unless the viewer takes part, and for a moment after joining while the chat is made"`
+	ConversationID   *uuid.UUID               `json:"conversationId" nullable:"true" format:"uuid" doc:"The meetup's group chat; null unless the viewer takes part, for a moment after joining while the chat is made, and once the chat is archived 48 hours after the end or the cancellation"`
 }
 
 type MeetupPin struct {
 	ID               uuid.UUID `json:"id" format:"uuid"`
 	Goal             string    `json:"goal" example:"Kawa po zajęciach"`
-	Latitude         float64   `json:"latitude" doc:"The public point, 150–300 m from the real place" example:"51.2465"`
-	Longitude        float64   `json:"longitude" doc:"The public point, 150–300 m from the real place" example:"22.5684"`
+	Latitude         float64   `json:"latitude" doc:"The public point, 150–300 m from the real place, or the real place of an official meetup" example:"51.2465"`
+	Longitude        float64   `json:"longitude" doc:"The public point, 150–300 m from the real place, or the real place of an official meetup" example:"22.5684"`
 	StartsAt         time.Time `json:"startsAt"`
 	EndsAt           time.Time `json:"endsAt"`
 	Capacity         int       `json:"capacity" example:"6"`
 	ParticipantCount int       `json:"participantCount" example:"3"`
 	Official         bool      `json:"official"`
 	Joined           bool      `json:"joined"`
+	Mine             bool      `json:"mine" doc:"The viewer is the author"`
+	Requested        bool      `json:"requested" doc:"The viewer's request to join waits for an answer"`
+	RequestCount     int       `json:"requestCount" doc:"Requests that wait for an answer, for the author; 0 for others" example:"2"`
 }
 
 type MeetupCell struct {
@@ -100,7 +105,7 @@ var createOfficialMeetupOperation = auth.Authorized(huma.Operation{
 	Method:        http.MethodPost,
 	Path:          "/meetups/official",
 	Summary:       "Put an official Uniezz meetup on the map",
-	Description:   "Like createMeetup, marked as official and without the limits of active and new meetups.",
+	Description:   "Like createMeetup, marked as official: everyone sees the real place and joins without asking, and the limits of active and new meetups do not apply.",
 	Tags:          []string{"meetups"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest},
@@ -202,7 +207,7 @@ var getMeetupOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/meetups/{id}",
 	Summary:     "Get a meetup",
-	Description: "The real place, the participants and the chat are shown only to students who take part. Canceled and ended meetups are still returned; a meetup of a blocked student is not found.",
+	Description: "The participants and the chat are shown only to students who take part, and so is the real place unless the meetup is official. Canceled and ended meetups are still returned; a meetup of a blocked student is not found.",
 	Tags:        []string{"meetups"},
 	Errors:      []int{http.StatusNotFound},
 })
@@ -225,7 +230,7 @@ var cancelMyMeetupOperation = auth.Authenticated(huma.Operation{
 	Method:        http.MethodDelete,
 	Path:          "/meetups/{id}",
 	Summary:       "Cancel the student's own meetup",
-	Description:   "Takes the meetup off the map; its chat stays. Canceling it again changes nothing.",
+	Description:   "Takes the meetup off the map and notifies the students who take part or ask to. The chat is archived 48 hours later, or at once when only the author is in it. Canceling it again changes nothing.",
 	Tags:          []string{"meetups"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusNotFound},

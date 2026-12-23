@@ -69,4 +69,29 @@ func TestMeetupChat(t *testing.T) {
 			t.Errorf("MeetupChat = %v, %v, want nil", id, err)
 		}
 	})
+
+	t.Run("archiving takes everyone out and keeps the messages", func(t *testing.T) {
+		meetupID := e.meetupChat(t)
+		author, guest := e.user(t), e.user(t)
+		for _, s := range []testUser{author, guest} {
+			if err := e.module.joinMeetupChat(ctx, JoinMeetupChatArgs{MeetupID: meetupID, Name: "Kawa", UserID: s.id}); err != nil {
+				t.Fatalf("join: %v", err)
+			}
+		}
+		id := e.autoGroupOf(t, author, scopeMeetup, meetupID.String()).ConversationID
+		before := len(e.systemEvents(t, id))
+		for range 2 {
+			if err := e.module.archiveMeetupChat(ctx, ArchiveMeetupChatArgs{MeetupID: meetupID}); err != nil {
+				t.Fatalf("archive: %v", err)
+			}
+		}
+		for _, s := range []testUser{author, guest} {
+			if e.autoGroupOf(t, s, scopeMeetup, meetupID.String()) != nil {
+				t.Error("a student is still in the archived chat")
+			}
+		}
+		if after := len(e.systemEvents(t, id)); after != before || before == 0 {
+			t.Errorf("system messages = %d, want %d", after, before)
+		}
+	})
 }
