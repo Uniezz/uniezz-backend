@@ -328,6 +328,65 @@ func (r *meetupRepository) ids(ctx context.Context, what, query string, args ...
 	return ids, nil
 }
 
+// follows matches a student who follows the author or is connected with them.
+func follows(student, author string) string {
+	return `(EXISTS (SELECT 1 FROM student_follows sf WHERE sf.follower_id = ` + student + ` AND sf.followed_id = ` + author + `)
+		OR EXISTS (SELECT 1 FROM connected_pairs cp WHERE cp.user_id = ` + student + ` AND cp.other_id = ` + author + `))`
+}
+
+// followers lists the verified adults who follow the author or are connected with them.
+func (r *meetupRepository) followers(ctx context.Context, authorID uuid.UUID, age int) ([]uuid.UUID, error) {
+	query := `
+		SELECT v.id
+		FROM discovery_profiles v
+		JOIN connection_preferences c ON c.user_id = v.id
+		WHERE v.id <> $1 AND c.birth_date <= CURRENT_DATE - make_interval(years => $2)
+		  AND ` + follows("v.id", "$1") + ` AND ` + auth.NotHidden("v.id", "$1")
+	return r.ids(ctx, "list followers", query, authorID, age)
+}
+
+type nearbyRow struct {
+	Count   int
+	UserIDs []uuid.UUID
+}
+
+// nearby groups the verified adults by how many meetups of the last `since` they can still join in their city.
+// A meetup by someone they follow is left out: it had its own push.
+// shortcut: a meetup's city is its author's university's, compare coordinates once students host in other cities.
+func (r *meetupRepository) nearby(ctx context.Context, since time.Duration, age int) ([]nearbyRow, error) {
+	query := `
+		WITH fresh AS (
+			SELECT m.id, m.author_id, m.official, u.city
+			FROM meetups m
+			JOIN public_profiles a ON a.id = m.author_id
+			JOIN supported_universities u ON u.id = a.university_id
+			WHERE m.created_at > NOW() - $1::interval AND m.canceled_at IS NULL AND m.starts_at > NOW()
+			  AND (SELECT COUNT(*) FROM meetup_participants p WHERE p.meetup_id = m.id) < m.capacity
+		), counts AS (
+			SELECT v.id, COUNT(*)::int AS n
+			FROM fresh f
+			JOIN supported_universities u ON u.city = f.city
+			JOIN discovery_profiles v ON v.university_id = u.id
+			JOIN connection_preferences c ON c.user_id = v.id
+			WHERE v.id <> f.author_id AND c.birth_date <= CURRENT_DATE - make_interval(years => $2)
+			  AND ` + auth.NotHidden("v.id", "f.author_id") + `
+			  AND NOT EXISTS (SELECT 1 FROM meetup_participants p WHERE p.meetup_id = f.id AND p.user_id = v.id)
+			  AND NOT EXISTS (SELECT 1 FROM meetup_requests q WHERE q.meetup_id = f.id AND q.user_id = v.id)
+			  AND (f.official OR NOT ` + follows("v.id", "f.author_id") + `)
+			GROUP BY v.id
+		)
+		SELECT n, array_agg(id) FROM counts GROUP BY n`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, since, age)
+	if err != nil {
+		return nil, fmt.Errorf("count nearby meetups: %w", err)
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[nearbyRow])
+	if err != nil {
+		return nil, fmt.Errorf("count nearby meetups: %w", err)
+	}
+	return items, nil
+}
+
 type reminderRow struct {
 	ID       uuid.UUID
 	AuthorID uuid.UUID

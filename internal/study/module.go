@@ -135,6 +135,12 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, rewardsModule rewardServi
 	if err := jobs.Schedule(runner, translatePendingSchedule, TranslatePendingArgs{}, translatePendingEvery); err != nil {
 		return Module{}, fmt.Errorf("study: %w", err)
 	}
+	if err := jobs.Register(runner, m.announceNewReviews, jobs.Options{Timeout: newReviewsTimeout, MaxAttempts: newReviewsAttempts}); err != nil {
+		return Module{}, fmt.Errorf("study: %w", err)
+	}
+	if err := jobs.Schedule(runner, "study-new-reviews", NewReviewsArgs{}, newReviewsEvery); err != nil {
+		return Module{}, fmt.Errorf("study: %w", err)
+	}
 	return m, nil
 }
 

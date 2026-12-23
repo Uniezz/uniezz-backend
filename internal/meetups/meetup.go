@@ -141,6 +141,13 @@ func (m Module) createMeetup(ctx context.Context, authorID uuid.UUID, c meetupCh
 		if c.Official {
 			return nil
 		}
+		followers, err := m.meetups.followers(ctx, authorID, adultAge)
+		if err != nil {
+			return err
+		}
+		if err := m.push.Notify(ctx, push.SendArgs{Event: push.EventMeetupNew, RecipientIDs: followers, ActorID: authorID, MeetupID: &id, Preview: f.Goal}); err != nil {
+			return err
+		}
 		return m.jobs.Enqueue(ctx, AnnounceMeetupArgs{MeetupID: id})
 	})
 	if errors.Is(err, errKeyTaken) {

@@ -12,6 +12,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/Uniezz/uniezz-backend/internal/telegram"
@@ -33,6 +34,7 @@ var (
 	_ limiter       = (*ratelimit.Limiter)(nil)
 	_ translator    = translate.Client{}
 	_ rewardService = rewards.Module{}
+	_ notifier      = push.Module{}
 )
 
 type translator interface {
@@ -63,6 +65,10 @@ type rewardService interface {
 	Grant(ctx context.Context, userID uuid.UUID, reason rewards.Reason, refID, actorID *uuid.UUID) (int, error)
 }
 
+type notifier interface {
+	Notify(ctx context.Context, args push.SendArgs) error
+}
+
 type limiter interface {
 	Allow(ctx context.Context, key string) error
 }
@@ -80,10 +86,11 @@ type Module struct {
 	limiter       limiter
 	translator    translator
 	rewards       rewardService
+	push          notifier
 	jobs          *jobs.Runner
 }
 
-func New(pool *pgxpool.Pool, mediaModule mediaService, places placeReader, moderators announcer, translator translator, rewardsModule rewardService, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, mediaModule mediaService, places placeReader, moderators announcer, translator translator, rewardsModule rewardService, pushModule notifier, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:            db,
@@ -98,6 +105,7 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, places placeReader, moder
 		limiter:       ratelimit.New(pool, "housing-create", createLimit, createWindow),
 		translator:    translator,
 		rewards:       rewardsModule,
+		push:          pushModule,
 		jobs:          runner,
 	}
 
@@ -114,6 +122,12 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, places placeReader, moder
 		return Module{}, fmt.Errorf("housing: %w", err)
 	}
 	if err := jobs.Schedule(runner, "housing-translate-pending", TranslatePendingArgs{}, translatePendingEvery); err != nil {
+		return Module{}, fmt.Errorf("housing: %w", err)
+	}
+	if err := jobs.Register(runner, m.announceNewReviews, jobs.Options{Timeout: newReviewsTimeout, MaxAttempts: newReviewsAttempts}); err != nil {
+		return Module{}, fmt.Errorf("housing: %w", err)
+	}
+	if err := jobs.Schedule(runner, "housing-new-reviews", NewReviewsArgs{}, newReviewsEvery); err != nil {
 		return Module{}, fmt.Errorf("housing: %w", err)
 	}
 	return m, nil

@@ -187,3 +187,34 @@ func (r *reviewRepository) deleteByID(ctx context.Context, id uuid.UUID) (int, b
 	}
 	return rating, true, nil
 }
+
+type newReviewsRow struct {
+	DormID  uuid.UUID
+	Name    string
+	UserIDs []uuid.UUID
+}
+
+// newSince lists the dorms reviewed in the last `since` with the students to tell; each student gets one
+// dorm, the latest reviewed.
+func (r *reviewRepository) newSince(ctx context.Context, since time.Duration) ([]newReviewsRow, error) {
+	query := `
+		SELECT p.id, p.name, array_agg(x.user_id)
+		FROM (
+			SELECT DISTINCT ON (w.user_id) w.user_id, n.dorm_id
+			FROM dorm_reviews n
+			JOIN (SELECT dorm_id, author_id AS user_id FROM dorm_reviews) w ON w.dorm_id = n.dorm_id AND w.user_id <> n.author_id
+			WHERE n.created_at > NOW() - $1::interval AND ` + auth.NotHidden("w.user_id", "n.author_id") + `
+			ORDER BY w.user_id, n.created_at DESC, n.id
+		) x
+		JOIN dorms p ON p.id = x.dorm_id
+		GROUP BY p.id, p.name`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, since)
+	if err != nil {
+		return nil, fmt.Errorf("list new dorm reviews: %w", err)
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[newReviewsRow])
+	if err != nil {
+		return nil, fmt.Errorf("list new dorm reviews: %w", err)
+	}
+	return items, nil
+}

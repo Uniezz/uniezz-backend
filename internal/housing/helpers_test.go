@@ -17,6 +17,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/Uniezz/uniezz-backend/internal/translate"
 	"github.com/danielgtaylor/huma/v2/humatest"
@@ -51,6 +52,7 @@ type testEnv struct {
 	places     *fakePlaces
 	moderators *fakeAnnouncer
 	words      *fakeTranslator
+	push       *fakePush
 	university string
 }
 
@@ -67,17 +69,18 @@ func newTestEnv(t *testing.T) *testEnv {
 	moderators := &fakeAnnouncer{}
 	places := &fakePlaces{enabled: true, places: map[string]apify.Place{}}
 	words := &fakeTranslator{}
+	pushes := &fakePush{}
 	runner := jobs.NewRunner(pool, 1, time.Hour)
 	rewardsModule, err := rewards.New(pool, nil, runner)
 	if err != nil {
 		t.Fatalf("rewards.New failed: %v", err)
 	}
-	module, err := New(pool, fake, places, moderators, words, rewardsModule, runner)
+	module, err := New(pool, fake, places, moderators, words, rewardsModule, pushes, runner)
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
 	module.Register(api)
-	e := &testEnv{pool: pool, api: api, module: module, media: fake, places: places, moderators: moderators, words: words}
+	e := &testEnv{pool: pool, api: api, module: module, media: fake, places: places, moderators: moderators, words: words, push: pushes}
 	e.university = e.newUniversity(t)
 	return e
 }
@@ -395,4 +398,13 @@ func (f *fakeTranslator) targets() []translate.Language {
 		out = append(out, c.Target)
 	}
 	return out
+}
+
+type fakePush struct {
+	sent []push.SendArgs
+}
+
+func (f *fakePush) Notify(_ context.Context, args push.SendArgs) error {
+	f.sent = append(f.sent, args)
+	return nil
 }
