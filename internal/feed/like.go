@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
 	"github.com/google/uuid"
@@ -123,4 +124,42 @@ func (m Module) setLike(ctx context.Context, t likeTarget, targetID, userID uuid
 		return nil, nil, err
 	}
 	return &LikeState{Liked: liked, LikesCount: count}, &likeChange{likedAt: *likedAt, delta: delta}, nil
+}
+
+type postLikeQuery struct {
+	ViewerID uuid.UUID
+	PostID   uuid.UUID
+	Cursor   string
+	Limit    int
+}
+
+func (m Module) listPostLikes(ctx context.Context, q postLikeQuery) ([]PostLike, *string, error) {
+	filter := postLikeFilter{ViewerID: q.ViewerID, PostID: q.PostID, Limit: q.Limit + 1}
+	if q.Cursor != "" {
+		var after pageCursor
+		if err := httpapi.DecodeCursor(q.Cursor, &after); err != nil {
+			return nil, nil, err
+		}
+		filter.After = &after
+	}
+
+	if err := m.posts.visible(ctx, q.ViewerID, q.PostID); err != nil {
+		return nil, nil, err
+	}
+	rows, err := m.likes.listOfPost(ctx, filter)
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, next, err := httpapi.Page(rows, q.Limit, func(last postLikeRow) any {
+		return pageCursor{CreatedAt: last.LikedAt, ID: last.Student.ID}
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+
+	items := make([]PostLike, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, PostLike{Student: m.toAuthor(ctx, row.Student), LikedAt: row.LikedAt})
+	}
+	return items, next, nil
 }

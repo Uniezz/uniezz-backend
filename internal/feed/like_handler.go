@@ -3,6 +3,7 @@ package feed
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
@@ -32,6 +33,11 @@ type likePostOutput struct {
 		LikeState
 		CoinsEarned int `json:"coinsEarned" minimum:"0" doc:"Uniezz coins this request paid you, daily quest reward included; 0 when it paid nothing" example:"1"`
 	}
+}
+
+type PostLike struct {
+	Student Author    `json:"student"`
+	LikedAt time.Time `json:"likedAt"`
 }
 
 var likePostOperation = auth.Authenticated(huma.Operation{
@@ -122,4 +128,42 @@ func (h *likeHandler) set(ctx context.Context, id uuid.UUID, liked bool, set fun
 		return nil, errorResponses.Error(err)
 	}
 	return &likeOutput{Body: *state}, nil
+}
+
+type listPostLikesInput struct {
+	ID uuid.UUID `path:"id" format:"uuid"`
+	httpapi.PageQuery
+}
+
+type listPostLikesOutput struct {
+	Body struct {
+		Items      []PostLike `json:"items"`
+		NextCursor *string    `json:"nextCursor" nullable:"true" doc:"Pass as cursor to get earlier likes; null on the last page"`
+	}
+}
+
+var listPostLikesOperation = auth.Authenticated(auth.VerifiedOnly(huma.Operation{
+	OperationID: "listFeedPostLikes",
+	Method:      http.MethodGet,
+	Path:        "/feed/posts/{id}/likes",
+	Summary:     "List who liked a post",
+	Description: "Latest like first. Only students who verified their student status may call it; others get 403 not_verified. Students blocked either way, banned or deleted are left out here but may still be counted in the post's likesCount.",
+	Tags:        []string{"feed"},
+	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
+}))
+
+func (h *likeHandler) listPostLikes(ctx context.Context, in *listPostLikesInput) (*listPostLikesOutput, error) {
+	viewerID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	items, next, err := h.feed.listPostLikes(ctx, postLikeQuery{ViewerID: viewerID, PostID: in.ID, Cursor: in.Cursor, Limit: in.Limit})
+	if err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	out := &listPostLikesOutput{}
+	out.Body.Items = items
+	out.Body.NextCursor = next
+	return out, nil
 }
