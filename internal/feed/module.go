@@ -149,6 +149,7 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, deletePostOperation, posts.deletePost)
 	huma.Register(api, likePostOperation, likes.likePost)
 	huma.Register(api, unlikePostOperation, likes.unlikePost)
+	huma.Register(api, listPostLikesOperation, likes.listPostLikes)
 	huma.Register(api, savePostOperation, posts.savePost)
 	huma.Register(api, unsavePostOperation, posts.unsavePost)
 	huma.Register(api, createCommentOperation, comments.createComment)

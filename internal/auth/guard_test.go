@@ -90,6 +90,10 @@ func newGuardTestAPI(t *testing.T, sessions sessionStore) humatest.TestAPI {
 		func(ctx context.Context, _ *struct{}) (*struct{}, error) {
 			return nil, nil
 		})
+	huma.Register(api, Authenticated(VerifiedOnly(huma.Operation{Method: http.MethodGet, Path: "/verified", DefaultStatus: http.StatusNoContent})),
+		func(ctx context.Context, _ *struct{}) (*struct{}, error) {
+			return nil, nil
+		})
 	huma.Register(api, huma.Operation{Method: http.MethodGet, Path: "/public"},
 		func(ctx context.Context, _ *struct{}) (*struct{}, error) {
 			if _, ok := UserIDFrom(ctx); ok {
@@ -270,6 +274,8 @@ func TestGuard_Verified(t *testing.T) {
 	}{
 		{"an unverified student gets 403 not_verified on a write", false, "/write", false, http.StatusForbidden},
 		{"an unverified student can read", false, "/protected", true, http.StatusOK},
+		{"an unverified student gets 403 not_verified on a verified-only read", false, "/verified", true, http.StatusForbidden},
+		{"a verified student can call a verified-only read", true, "/verified", true, http.StatusNoContent},
 		{"an unverified student can call an operation that allows them", false, "/own", false, http.StatusNoContent},
 		{"a verified student can write", true, "/write", false, http.StatusNoContent},
 	} {
