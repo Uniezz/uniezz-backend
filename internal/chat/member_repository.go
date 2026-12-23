@@ -214,6 +214,11 @@ func (r *memberRepository) listCandidates(ctx context.Context, f candidateFilter
 	return scanUUIDs(ctx, r.db, "list group candidates", query, args...)
 }
 
+func (r *memberRepository) deleteAll(ctx context.Context, conversationID uuid.UUID) ([]uuid.UUID, error) {
+	const query = `DELETE FROM chat_members WHERE conversation_id = $1 RETURNING user_id`
+	return scanUUIDs(ctx, r.db, "delete members", query, conversationID)
+}
+
 func (r *memberRepository) delete(ctx context.Context, conversationID, userID uuid.UUID) error {
 	const query = `DELETE FROM chat_members WHERE conversation_id = $1 AND user_id = $2`
 	result, err := r.db.Conn(ctx).Exec(ctx, query, conversationID, userID)

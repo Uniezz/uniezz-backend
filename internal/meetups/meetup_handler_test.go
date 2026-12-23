@@ -32,7 +32,7 @@ func TestCreateMeetup(t *testing.T) {
 		if m.Latitude == lat && m.Longitude == lng {
 			t.Error("the public point should not be the real place")
 		}
-		if calls := e.chat.callsFor(m.ID); len(calls) != 1 || !calls[0].join || calls[0].userID != author.id {
+		if calls := e.chat.callsFor(m.ID); len(calls) != 1 || calls[0].kind != chatJoin || calls[0].userID != author.id {
 			t.Errorf("the author should join the chat, got %+v", calls)
 		}
 	})

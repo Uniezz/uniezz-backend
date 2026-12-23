@@ -15,6 +15,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/profile"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -49,8 +50,14 @@ func (fakeProfiles) Summaries(_ context.Context, ids []uuid.UUID) (map[uuid.UUID
 	return out, nil
 }
 
+const (
+	chatJoin    = "join"
+	chatLeave   = "leave"
+	chatArchive = "archive"
+)
+
 type chatCall struct {
-	join     bool
+	kind     string
 	meetupID uuid.UUID
 	userID   uuid.UUID
 }
@@ -63,14 +70,21 @@ type fakeChat struct {
 func (f *fakeChat) JoinMeetupChat(_ context.Context, meetupID uuid.UUID, _ string, userID uuid.UUID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, chatCall{join: true, meetupID: meetupID, userID: userID})
+	f.calls = append(f.calls, chatCall{kind: chatJoin, meetupID: meetupID, userID: userID})
 	return nil
 }
 
 func (f *fakeChat) LeaveMeetupChat(_ context.Context, meetupID, userID uuid.UUID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, chatCall{meetupID: meetupID, userID: userID})
+	f.calls = append(f.calls, chatCall{kind: chatLeave, meetupID: meetupID, userID: userID})
+	return nil
+}
+
+func (f *fakeChat) ArchiveMeetupChat(_ context.Context, meetupID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, chatCall{kind: chatArchive, meetupID: meetupID})
 	return nil
 }
 
@@ -90,14 +104,50 @@ func (f *fakeChat) callsFor(meetupID uuid.UUID) []chatCall {
 	return out
 }
 
+func (f *fakeChat) count(meetupID, userID uuid.UUID, kind string) int {
+	n := 0
+	for _, c := range f.callsFor(meetupID) {
+		if c.kind == kind && c.userID == userID {
+			n++
+		}
+	}
+	return n
+}
+
+type fakePush struct {
+	mu   sync.Mutex
+	sent []push.SendArgs
+}
+
+func (f *fakePush) Notify(_ context.Context, args push.SendArgs) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sent = append(f.sent, args)
+	return nil
+}
+
+func (f *fakePush) recipients(meetupID uuid.UUID, event push.Event) []uuid.UUID {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []uuid.UUID
+	for _, args := range f.sent {
+		if args.Event == event && *args.MeetupID == meetupID {
+			out = append(out, args.RecipientIDs...)
+		}
+	}
+	return out
+}
+
 type fakeAnnouncer struct{}
 
 func (fakeAnnouncer) Send(context.Context, string) error { return nil }
 
 type testEnv struct {
-	pool *pgxpool.Pool
-	api  humatest.TestAPI
-	chat *fakeChat
+	pool   *pgxpool.Pool
+	api    humatest.TestAPI
+	chat   *fakeChat
+	push   *fakePush
+	module Module
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -109,13 +159,13 @@ func newTestEnv(t *testing.T) *testEnv {
 	}
 	_, api := humatest.New(t, httpapi.NewConfig(&config.Config{}))
 	api.UseMiddleware(authModule.Guard(api))
-	chat := &fakeChat{}
-	module, err := New(pool, fakeProfiles{}, chat, fakeAnnouncer{}, jobs.NewRunner(pool, 1, time.Hour))
+	chat, pushes := &fakeChat{}, &fakePush{}
+	module, err := New(pool, fakeProfiles{}, chat, pushes, fakeAnnouncer{}, jobs.NewRunner(pool, 1, time.Hour))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
 	module.Register(api)
-	return &testEnv{pool: pool, api: api, chat: chat}
+	return &testEnv{pool: pool, api: api, chat: chat, push: pushes, module: module}
 }
 
 type student struct {
@@ -139,6 +189,7 @@ func (e *testEnv) student(t *testing.T, birthDate *time.Time) student {
 			"DELETE FROM jobs WHERE kind = 'meetups.announce-meetup.v1' AND payload->>'meetupId' IN (SELECT id::text FROM meetups WHERE author_id = $1)",
 			"DELETE FROM meetups WHERE author_id = $1",
 			"DELETE FROM rate_limits WHERE key = 'meetup-create:' || $1::text",
+			"DELETE FROM rate_limits WHERE key = 'meetup-request:' || $1::text",
 			"DELETE FROM user_roles WHERE user_id = $1",
 			"DELETE FROM users WHERE id = $1",
 		} {
@@ -190,6 +241,48 @@ func meetupBody(lat, lng float64) map[string]any {
 func (e *testEnv) createMeetup(t *testing.T, s student, body map[string]any) Meetup {
 	t.Helper()
 	return decode[Meetup](t, e.api.Post("/meetups", s.bearer, body), 201)
+}
+
+func participationPath(meetupID uuid.UUID) string {
+	return "/meetups/" + meetupID.String() + "/participation"
+}
+
+func participantPath(meetupID, userID uuid.UUID) string {
+	return "/meetups/" + meetupID.String() + "/participants/" + userID.String()
+}
+
+func requestPath(meetupID, userID uuid.UUID) string {
+	return "/meetups/" + meetupID.String() + "/requests/" + userID.String()
+}
+
+func (e *testEnv) ask(t *testing.T, s student, meetupID uuid.UUID) Meetup {
+	t.Helper()
+	return decode[Meetup](t, e.api.Put(participationPath(meetupID), s.bearer), 200)
+}
+
+func (e *testEnv) join(t *testing.T, author, s student, meetupID uuid.UUID) {
+	t.Helper()
+	e.ask(t, s, meetupID)
+	decode[Meetup](t, e.api.Put(participantPath(meetupID, s.id), author.bearer), 200)
+}
+
+func (e *testEnv) meetup(t *testing.T, s student, meetupID uuid.UUID) Meetup {
+	t.Helper()
+	return decode[Meetup](t, e.api.Get("/meetups/"+meetupID.String(), s.bearer), 200)
+}
+
+func (e *testEnv) exec(t *testing.T, query string, args ...any) {
+	t.Helper()
+	if _, err := e.pool.Exec(context.Background(), query, args...); err != nil {
+		t.Fatalf("exec: %v", err)
+	}
+}
+
+func noContent(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	if rec.Code != 204 {
+		t.Fatalf("status %d, want 204: %s", rec.Code, rec.Body.String())
+	}
 }
 
 func decode[T any](t *testing.T, rec *httptest.ResponseRecorder, status int) T {

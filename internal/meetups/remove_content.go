@@ -15,5 +15,10 @@ func (m Module) RemoveContent(ctx context.Context, targetType string, id uuid.UU
 	if err != nil {
 		return uuid.Nil, err
 	}
-	return authorID, m.meetups.delete(ctx, id)
+	return authorID, m.tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := m.meetups.delete(ctx, id); err != nil {
+			return err
+		}
+		return m.chat.ArchiveMeetupChat(ctx, id)
+	})
 }

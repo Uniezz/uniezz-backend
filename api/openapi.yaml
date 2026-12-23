@@ -3408,6 +3408,24 @@ components:
         - items
         - nextCursor
       type: object
+    ListMeetupRequestsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/MeetupJoinRequest"
+          type:
+            - array
+            - "null"
+        nextCursor:
+          description: Pass as cursor to get later requests; null on the last page
+          type:
+            - string
+            - "null"
+      required:
+        - items
+        - nextCursor
+      type: object
     ListMeetupsOutputBody:
       additionalProperties: false
       properties:
@@ -3973,7 +3991,7 @@ components:
           format: int64
           type: integer
         conversationId:
-          description: The meetup's group chat; null unless the viewer takes part, and for a moment after joining while the chat is made
+          description: The meetup's group chat; null unless the viewer takes part, for a moment after joining while the chat is made, and once the chat is archived 48 hours after the end or the cancellation
           format: uuid
           type:
             - string
@@ -3982,13 +4000,13 @@ components:
           format: date-time
           type: string
         exactLatitude:
-          description: The real place; null unless the viewer takes part
+          description: The real place; null unless the viewer takes part or the meetup is official
           format: double
           type:
             - number
             - "null"
         exactLongitude:
-          description: The real place; null unless the viewer takes part
+          description: The real place; null unless the viewer takes part or the meetup is official
           format: double
           type:
             - number
@@ -4004,13 +4022,13 @@ components:
           description: The viewer takes part; always true for the author
           type: boolean
         latitude:
-          description: The public point shown on the map, 150–300 m from the real place
+          description: The public point shown on the map, 150–300 m from the real place, or the real place of an official meetup
           examples:
             - 51.2465
           format: double
           type: number
         longitude:
-          description: The public point shown on the map, 150–300 m from the real place
+          description: The public point shown on the map, 150–300 m from the real place, or the real place of an official meetup
           examples:
             - 22.5684
           format: double
@@ -4032,9 +4050,23 @@ components:
             - array
             - "null"
         place:
-          description: Where exactly the students meet; null unless the viewer takes part
+          description: Where exactly the students meet; null unless the viewer takes part or the meetup is official
           examples:
             - Costa Coffee, Krakowskie Przedmieście 5
+          type:
+            - string
+            - "null"
+        requestCount:
+          description: Requests that wait for an answer, for the author; 0 for others
+          examples:
+            - 2
+          format: int64
+          type: integer
+        requestStatus:
+          description: "The viewer's request to join: pending while the author has not answered; refused after a decline, a removal by the author or a start without an answer, and then the viewer cannot ask again; null without a request"
+          enum:
+            - pending
+            - refused
           type:
             - string
             - "null"
@@ -4055,6 +4087,8 @@ components:
         - participantCount
         - official
         - joined
+        - requestStatus
+        - requestCount
         - canceledAt
         - author
         - participants
@@ -4085,6 +4119,18 @@ components:
         - longitude
         - count
       type: object
+    MeetupJoinRequest:
+      additionalProperties: false
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        student:
+          $ref: "#/components/schemas/ProfileSummary"
+      required:
+        - student
+        - createdAt
+      type: object
     MeetupPin:
       additionalProperties: false
       properties:
@@ -4106,17 +4152,20 @@ components:
         joined:
           type: boolean
         latitude:
-          description: The public point, 150–300 m from the real place
+          description: The public point, 150–300 m from the real place, or the real place of an official meetup
           examples:
             - 51.2465
           format: double
           type: number
         longitude:
-          description: The public point, 150–300 m from the real place
+          description: The public point, 150–300 m from the real place, or the real place of an official meetup
           examples:
             - 22.5684
           format: double
           type: number
+        mine:
+          description: The viewer is the author
+          type: boolean
         official:
           type: boolean
         participantCount:
@@ -4124,6 +4173,15 @@ components:
             - 3
           format: int64
           type: integer
+        requestCount:
+          description: Requests that wait for an answer, for the author; 0 for others
+          examples:
+            - 2
+          format: int64
+          type: integer
+        requested:
+          description: The viewer's request to join waits for an answer
+          type: boolean
         startsAt:
           format: date-time
           type: string
@@ -4138,6 +4196,9 @@ components:
         - participantCount
         - official
         - joined
+        - mine
+        - requested
+        - requestCount
       type: object
     MeetupRequest:
       additionalProperties: false
@@ -16191,7 +16252,7 @@ paths:
         - meetups
   /meetups/official:
     post:
-      description: Like createMeetup, marked as official and without the limits of active and new meetups.
+      description: "Like createMeetup, marked as official: everyone sees the real place and joins without asking, and the limits of active and new meetups do not apply."
       operationId: createOfficialMeetup
       parameters:
         - description: A UUID. Repeating the request with the same key returns the meetup the first one created instead of creating another
@@ -16259,7 +16320,7 @@ paths:
         - meetups
   /meetups/{id}:
     delete:
-      description: Takes the meetup off the map; its chat stays. Canceling it again changes nothing.
+      description: Takes the meetup off the map and notifies the students who take part or ask to. The chat is archived 48 hours later, or at once when only the author is in it. Canceling it again changes nothing.
       operationId: cancelMyMeetup
       parameters:
         - in: path
@@ -16307,7 +16368,7 @@ paths:
       tags:
         - meetups
     get:
-      description: The real place, the participants and the chat are shown only to students who take part. Canceled and ended meetups are still returned; a meetup of a blocked student is not found.
+      description: The participants and the chat are shown only to students who take part, and so is the real place unless the meetup is official. Canceled and ended meetups are still returned; a meetup of a blocked student is not found.
       operationId: getMeetup
       parameters:
         - in: path
@@ -16352,9 +16413,138 @@ paths:
       summary: Get a meetup
       tags:
         - meetups
+  /meetups/{id}/participants/{userId}:
+    delete:
+      description: Frees the place, takes the student out of the chat and notifies them; they cannot ask to join this meetup again. Removing a student who does not take part changes nothing.
+      operationId: removeMeetupParticipant
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: The student who asks or takes part
+          in: path
+          name: userId
+          required: true
+          schema:
+            description: The student who asks or takes part
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Remove a student from the student's own meetup
+      tags:
+        - meetups
+    put:
+      description: The student who asked takes a place, sees the real place and, a moment later, gets the group chat. Before the start and while places are free. Accepting a student who already takes part changes nothing; without a waiting request it is 404.
+      operationId: acceptMeetupRequest
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: The student who asks or takes part
+          in: path
+          name: userId
+          required: true
+          schema:
+            description: The student who asks or takes part
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meetup"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Accept a request to join the student's own meetup
+      tags:
+        - meetups
   /meetups/{id}/participation:
     delete:
-      description: Frees the place and takes the student out of the meetup's chat. The author cancels instead of leaving. Leaving a meetup the student is not in, or one that is gone, changes nothing.
+      description: Frees the place and takes the student out of the meetup's chat; the student may ask to join again. The author cancels instead of leaving. Leaving a meetup the student is not in, or one that is gone, changes nothing.
       operationId: leaveMeetup
       parameters:
         - in: path
@@ -16398,11 +16588,11 @@ paths:
           description: Internal Server Error
       security:
         - bearer: []
-      summary: Leave a meetup
+      summary: Leave a meetup or withdraw the request to join it
       tags:
         - meetups
     put:
-      description: Adds the student to the meetup and, a moment later, to its group chat. Only students with a birth date of 18 or more years ago, before the start and while places are free. Joining again changes nothing.
+      description: Sends the author a request, which takes no place until it is accepted; an official meetup is joined at once. Only students with a birth date of 18 or more years ago, before the start and while places are free; at most 30 requests a day, and none after a refusal. Asking again changes nothing.
       operationId: joinMeetup
       parameters:
         - in: path
@@ -16448,6 +16638,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unprocessable Entity
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Too Many Requests
         "500":
           content:
             application/json:
@@ -16456,7 +16652,136 @@ paths:
           description: Internal Server Error
       security:
         - bearer: []
-      summary: Join a meetup
+      summary: Ask to join a meetup
+      tags:
+        - meetups
+  /meetups/{id}/requests:
+    get:
+      description: Requests that wait for an answer, earliest first, without blocked students. Empty once the meetup has started or was canceled; another student's meetup is not found.
+      operationId: listMeetupRequests
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: nextCursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: nextCursor from the previous page; omit for the first page
+            maxLength: 512
+            type: string
+        - description: Maximum number of items in the page
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum number of items in the page
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListMeetupRequestsOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: List who asks to join the student's own meetup
+      tags:
+        - meetups
+  /meetups/{id}/requests/{userId}:
+    delete:
+      description: "Final: the student cannot ask to join this meetup again, and gets no notification. A request that is gone or already declined changes nothing."
+      operationId: declineMeetupRequest
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: The student who asks or takes part
+          in: path
+          name: userId
+          required: true
+          schema:
+            description: The student who asks or takes part
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Decline a request to join the student's own meetup
       tags:
         - meetups
   /moderation/actions:

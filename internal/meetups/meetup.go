@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"math/rand/v2"
+	"slices"
 	"time"
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/profile"
+	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
 	"github.com/google/uuid"
 )
@@ -67,7 +69,10 @@ func (c meetupChange) fields(now time.Time) (meetupFields, error) {
 	case c.Latitude < -maxLatitude, c.Latitude > maxLatitude, c.Longitude < -maxLongitude, c.Longitude > maxLongitude:
 		return meetupFields{}, ErrInvalidInput
 	}
-	publicLatitude, publicLongitude := publicPoint(c.Latitude, c.Longitude, rand.Float64(), rand.Float64())
+	publicLatitude, publicLongitude := c.Latitude, c.Longitude
+	if !c.Official {
+		publicLatitude, publicLongitude = publicPoint(c.Latitude, c.Longitude, rand.Float64(), rand.Float64())
+	}
 	return meetupFields{
 		Key:             key,
 		Goal:            goal,
@@ -158,6 +163,25 @@ func (m Module) replayMeetup(ctx context.Context, authorID, key uuid.UUID) (*Mee
 	return m.getMeetup(ctx, authorID, id)
 }
 
+func (r meetupRow) closed(now time.Time) bool {
+	return r.CanceledAt != nil || !r.StartsAt.After(now)
+}
+
+func (r meetupRow) over(now time.Time) bool {
+	return r.CanceledAt != nil || !r.EndsAt.After(now)
+}
+
+func (r meetupRow) requestStatus(now time.Time) *RequestStatus {
+	if r.Refused == nil {
+		return nil
+	}
+	status := RequestPending
+	if *r.Refused || !r.StartsAt.After(now) {
+		status = RequestRefused
+	}
+	return &status
+}
+
 func (m Module) getMeetup(ctx context.Context, viewerID, id uuid.UUID) (*Meetup, error) {
 	row, err := m.meetups.get(ctx, viewerID, id)
 	if err != nil {
@@ -187,18 +211,25 @@ func (m Module) getMeetup(ctx context.Context, viewerID, id uuid.UUID) (*Meetup,
 		ParticipantCount: row.ParticipantCount,
 		Official:         row.Official,
 		Joined:           row.Joined,
+		RequestStatus:    row.requestStatus(m.now()),
+		RequestCount:     row.RequestCount,
 		CanceledAt:       row.CanceledAt,
 		Author:           summaryOf(summaries, row.AuthorID),
 		Participants:     make([]profile.ProfileSummary, 0, len(ids)-1),
 	}
+	if row.Joined || row.Official {
+		meetup.Place = &row.Place
+		meetup.ExactLatitude = &row.Latitude
+		meetup.ExactLongitude = &row.Longitude
+	}
 	if !row.Joined {
 		return meetup, nil
 	}
-	meetup.Place = &row.Place
-	meetup.ExactLatitude = &row.Latitude
-	meetup.ExactLongitude = &row.Longitude
 	for _, id := range ids[1:] {
 		meetup.Participants = append(meetup.Participants, summaryOf(summaries, id))
+	}
+	if row.ChatArchivedAt != nil {
+		return meetup, nil
 	}
 	meetup.ConversationID, err = m.chat.MeetupChat(ctx, id)
 	if err != nil {
@@ -265,7 +296,7 @@ func (m Module) listMeetups(ctx context.Context, q meetupQuery) ([]MeetupPin, []
 		}
 		cells := make([]MeetupCell, 0, len(rows))
 		for _, r := range rows {
-			cells = append(cells, MeetupCell{Latitude: r.Latitude, Longitude: r.Longitude, Count: r.Count})
+			cells = append(cells, MeetupCell(r))
 		}
 		return []MeetupPin{}, cells, nil
 	}
@@ -286,11 +317,42 @@ func (m Module) listMeetups(ctx context.Context, q meetupQuery) ([]MeetupPin, []
 			ParticipantCount: r.ParticipantCount,
 			Official:         r.Official,
 			Joined:           r.Joined,
+			Mine:             r.AuthorID == q.ViewerID,
+			Requested:        r.Refused != nil && !*r.Refused,
+			RequestCount:     r.RequestCount,
 		})
 	}
 	return pins, []MeetupCell{}, nil
 }
 
 func (m Module) cancelMeetup(ctx context.Context, authorID, id uuid.UUID) error {
-	return m.meetups.cancel(ctx, authorID, id)
+	return m.tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := m.lockOwn(ctx, authorID, id); err != nil {
+			return err
+		}
+		row, err := m.meetups.getAny(ctx, id)
+		if err != nil || row.CanceledAt != nil {
+			return err
+		}
+		if err := m.meetups.cancel(ctx, id); err != nil {
+			return err
+		}
+		if row.ParticipantCount == 1 {
+			if err := m.meetups.markChatArchived(ctx, id); err != nil {
+				return err
+			}
+			if err := m.chat.ArchiveMeetupChat(ctx, id); err != nil {
+				return err
+			}
+		}
+		if row.over(m.now()) {
+			return nil
+		}
+		userIDs, err := m.meetups.audience(ctx, id)
+		if err != nil {
+			return err
+		}
+		userIDs = slices.DeleteFunc(userIDs, func(userID uuid.UUID) bool { return userID == authorID })
+		return m.push.Notify(ctx, push.SendArgs{Event: push.EventMeetupCanceled, RecipientIDs: userIDs, MeetupID: &id, Preview: row.Goal})
+	})
 }

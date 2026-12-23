@@ -26,6 +26,15 @@ func (r *participantRepository) insert(ctx context.Context, meetupID, userID uui
 	return result.RowsAffected() == 1, nil
 }
 
+func (r *participantRepository) exists(ctx context.Context, meetupID, userID uuid.UUID) (bool, error) {
+	const query = `SELECT EXISTS (SELECT 1 FROM meetup_participants WHERE meetup_id = $1 AND user_id = $2)`
+	var exists bool
+	if err := r.db.Conn(ctx).QueryRow(ctx, query, meetupID, userID).Scan(&exists); err != nil {
+		return false, fmt.Errorf("check participant: %w", err)
+	}
+	return exists, nil
+}
+
 func (r *participantRepository) delete(ctx context.Context, meetupID, userID uuid.UUID) (bool, error) {
 	const query = `DELETE FROM meetup_participants WHERE meetup_id = $1 AND user_id = $2`
 	result, err := r.db.Conn(ctx).Exec(ctx, query, meetupID, userID)
