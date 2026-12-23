@@ -76,6 +76,7 @@ components:
             - remove_professor_review
             - remove_message
             - remove_dorm_review
+            - remove_meetup
             - grant_moderator
             - revoke_moderator
             - ban
@@ -1763,7 +1764,7 @@ components:
           format: uuid
           type: string
         targetType:
-          description: group reports a group conversation the caller is a member of, with its name, description and photo
+          description: group reports a group conversation the caller is a member of, with its name, description and photo; meetup reports a pin on the meetups map
           enum:
             - post
             - comment
@@ -1776,6 +1777,7 @@ components:
             - professor_review
             - dorm_review
             - group
+            - meetup
           type: string
       required:
         - targetType
@@ -1811,6 +1813,7 @@ components:
               - audit
               - roles
               - campaigns
+              - meetups
           maxItems: 50
           type:
             - array
@@ -3405,6 +3408,27 @@ components:
         - items
         - nextCursor
       type: object
+    ListMeetupsOutputBody:
+      additionalProperties: false
+      properties:
+        cells:
+          description: Counts on an 8×8 grid over the box, returned instead of items when the box holds more than 500 meetups
+          items:
+            $ref: "#/components/schemas/MeetupCell"
+          type:
+            - array
+            - "null"
+        items:
+          description: Meetups in the box by start time; empty when cells are returned
+          items:
+            $ref: "#/components/schemas/MeetupPin"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+        - cells
+      type: object
     ListModeratorsOutputBody:
       additionalProperties: false
       properties:
@@ -3913,6 +3937,249 @@ components:
         - lastReadSeq
         - unreadCount
       type: object
+    Meetup:
+      additionalProperties: false
+      properties:
+        author:
+          $ref: "#/components/schemas/ProfileSummary"
+        canceledAt:
+          description: When the author canceled the meetup; null while it is on
+          format: date-time
+          type:
+            - string
+            - "null"
+        capacity:
+          description: Places in total, the author's included
+          examples:
+            - 6
+          format: int64
+          type: integer
+        conversationId:
+          description: The meetup's group chat; null unless the viewer takes part, and for a moment after joining while the chat is made
+          format: uuid
+          type:
+            - string
+            - "null"
+        endsAt:
+          format: date-time
+          type: string
+        exactLatitude:
+          description: The real place; null unless the viewer takes part
+          format: double
+          type:
+            - number
+            - "null"
+        exactLongitude:
+          description: The real place; null unless the viewer takes part
+          format: double
+          type:
+            - number
+            - "null"
+        goal:
+          examples:
+            - Kawa po zajęciach
+          type: string
+        id:
+          format: uuid
+          type: string
+        joined:
+          description: The viewer takes part; always true for the author
+          type: boolean
+        latitude:
+          description: The public point shown on the map, 150–300 m from the real place
+          examples:
+            - 51.2465
+          format: double
+          type: number
+        longitude:
+          description: The public point shown on the map, 150–300 m from the real place
+          examples:
+            - 22.5684
+          format: double
+          type: number
+        official:
+          description: Put on the map by Uniezz
+          type: boolean
+        participantCount:
+          description: Students who take part, the author included
+          examples:
+            - 3
+          format: int64
+          type: integer
+        participants:
+          description: Students who take part, the author included, without blocked ones; empty unless the viewer takes part
+          items:
+            $ref: "#/components/schemas/ProfileSummary"
+          type:
+            - array
+            - "null"
+        place:
+          description: Where exactly the students meet; null unless the viewer takes part
+          examples:
+            - Costa Coffee, Krakowskie Przedmieście 5
+          type:
+            - string
+            - "null"
+        startsAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - goal
+        - latitude
+        - longitude
+        - place
+        - exactLatitude
+        - exactLongitude
+        - startsAt
+        - endsAt
+        - capacity
+        - participantCount
+        - official
+        - joined
+        - canceledAt
+        - author
+        - participants
+        - conversationId
+      type: object
+    MeetupCell:
+      additionalProperties: false
+      properties:
+        count:
+          examples:
+            - 42
+          format: int64
+          type: integer
+        latitude:
+          description: The average public point of the meetups in the cell
+          examples:
+            - 51.2465
+          format: double
+          type: number
+        longitude:
+          description: The average public point of the meetups in the cell
+          examples:
+            - 22.5684
+          format: double
+          type: number
+      required:
+        - latitude
+        - longitude
+        - count
+      type: object
+    MeetupPin:
+      additionalProperties: false
+      properties:
+        capacity:
+          examples:
+            - 6
+          format: int64
+          type: integer
+        endsAt:
+          format: date-time
+          type: string
+        goal:
+          examples:
+            - Kawa po zajęciach
+          type: string
+        id:
+          format: uuid
+          type: string
+        joined:
+          type: boolean
+        latitude:
+          description: The public point, 150–300 m from the real place
+          examples:
+            - 51.2465
+          format: double
+          type: number
+        longitude:
+          description: The public point, 150–300 m from the real place
+          examples:
+            - 22.5684
+          format: double
+          type: number
+        official:
+          type: boolean
+        participantCount:
+          examples:
+            - 3
+          format: int64
+          type: integer
+        startsAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - goal
+        - latitude
+        - longitude
+        - startsAt
+        - endsAt
+        - capacity
+        - participantCount
+        - official
+        - joined
+      type: object
+    MeetupRequest:
+      additionalProperties: false
+      properties:
+        capacity:
+          description: Places in total, the author's included
+          examples:
+            - 6
+          format: int64
+          maximum: 20
+          minimum: 2
+          type: integer
+        durationMinutes:
+          examples:
+            - 90
+          format: int64
+          maximum: 720
+          minimum: 15
+          type: integer
+        goal:
+          description: 1–100 characters after HTML is stripped
+          examples:
+            - Kawa po zajęciach
+          maxLength: 400
+          type: string
+        latitude:
+          description: The real place
+          examples:
+            - 51.2465
+          format: double
+          maximum: 90
+          minimum: -90
+          type: number
+        longitude:
+          description: The real place
+          examples:
+            - 22.5684
+          format: double
+          maximum: 180
+          minimum: -180
+          type: number
+        place:
+          description: 1–100 characters after HTML is stripped; shown only to students who take part
+          examples:
+            - Costa Coffee, Krakowskie Przedmieście 5
+          maxLength: 400
+          type: string
+        startsAt:
+          description: In the future and at most 92 days ahead
+          format: date-time
+          type: string
+      required:
+        - goal
+        - place
+        - latitude
+        - longitude
+        - startsAt
+        - durationMinutes
+        - capacity
+      type: object
     Member:
       additionalProperties: false
       properties:
@@ -4420,6 +4687,7 @@ components:
             - audit
             - roles
             - campaigns
+            - meetups
       required:
         - permission
         - description
@@ -4977,6 +5245,7 @@ components:
               - audit
               - roles
               - campaigns
+              - meetups
           type:
             - array
             - "null"
@@ -5574,6 +5843,7 @@ components:
             - professor_review
             - dorm_review
             - group
+            - meetup
       required:
         - targetAuthorId
         - snapshot
@@ -5887,6 +6157,7 @@ components:
             - professor_review
             - dorm_review
             - group
+            - meetup
       required:
         - id
         - targetType
@@ -6002,6 +6273,7 @@ components:
               - audit
               - roles
               - campaigns
+              - meetups
           maxItems: 50
           type: array
       type: object
@@ -6496,6 +6768,7 @@ components:
               - audit
               - roles
               - campaigns
+              - meetups
           type:
             - array
             - "null"
@@ -7134,6 +7407,7 @@ components:
               - audit
               - roles
               - campaigns
+              - meetups
           type:
             - array
             - "null"
@@ -15629,6 +15903,454 @@ paths:
       summary: Start a media upload
       tags:
         - media
+  /meetups:
+    get:
+      description: "A fixed-size answer without a cursor: every meetup in the box that is on and has not ended, by start time, without meetups of blocked students. With more than 500 it returns counts per grid cell instead, to draw as clusters until the map is zoomed in."
+      operationId: listMeetups
+      parameters:
+        - description: South edge of the visible map
+          explode: false
+          in: query
+          name: minLatitude
+          required: true
+          schema:
+            description: South edge of the visible map
+            format: double
+            maximum: 90
+            minimum: -90
+            type: number
+        - description: North edge of the visible map
+          explode: false
+          in: query
+          name: maxLatitude
+          required: true
+          schema:
+            description: North edge of the visible map
+            format: double
+            maximum: 90
+            minimum: -90
+            type: number
+        - description: West edge of the visible map
+          explode: false
+          in: query
+          name: minLongitude
+          required: true
+          schema:
+            description: West edge of the visible map
+            format: double
+            maximum: 180
+            minimum: -180
+            type: number
+        - description: East edge of the visible map
+          explode: false
+          in: query
+          name: maxLongitude
+          required: true
+          schema:
+            description: East edge of the visible map
+            format: double
+            maximum: 180
+            minimum: -180
+            type: number
+        - description: Only meetups that have not ended by then; omitted for now
+          explode: false
+          in: query
+          name: from
+          schema:
+            description: Only meetups that have not ended by then; omitted for now
+            format: date-time
+            type: string
+        - description: Only meetups that start before then; omitted for 92 days ahead
+          explode: false
+          in: query
+          name: to
+          schema:
+            description: Only meetups that start before then; omitted for 92 days ahead
+            format: date-time
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListMeetupsOutputBody"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: List the meetups on the visible part of the map
+      tags:
+        - meetups
+    post:
+      description: The author takes part and gets the meetup's group chat. Only students with a birth date of 18 or more years ago; at most 5 meetups that have not ended and 10 new ones a day. The map shows a point 150–300 m from the real place.
+      operationId: createMeetup
+      parameters:
+        - description: A UUID. Repeating the request with the same key returns the meetup the first one created instead of creating another
+          in: header
+          name: Idempotency-Key
+          schema:
+            description: A UUID. Repeating the request with the same key returns the meetup the first one created instead of creating another
+            maxLength: 36
+            minLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetupRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meetup"
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: true when the meetup was created by an earlier request with the same key
+                type: string
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Put a meetup on the map
+      tags:
+        - meetups
+  /meetups/official:
+    post:
+      description: Like createMeetup, marked as official and without the limits of active and new meetups.
+      operationId: createOfficialMeetup
+      parameters:
+        - description: A UUID. Repeating the request with the same key returns the meetup the first one created instead of creating another
+          in: header
+          name: Idempotency-Key
+          schema:
+            description: A UUID. Repeating the request with the same key returns the meetup the first one created instead of creating another
+            maxLength: 36
+            minLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetupRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meetup"
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: true when the meetup was created by an earlier request with the same key
+                type: string
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Put an official Uniezz meetup on the map
+      tags:
+        - meetups
+      x-permissions:
+        - meetups
+  /meetups/{id}:
+    delete:
+      description: Takes the meetup off the map; its chat stays. Canceling it again changes nothing.
+      operationId: cancelMyMeetup
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Cancel the student's own meetup
+      tags:
+        - meetups
+    get:
+      description: The real place, the participants and the chat are shown only to students who take part. Canceled and ended meetups are still returned; a meetup of a blocked student is not found.
+      operationId: getMeetup
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meetup"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Get a meetup
+      tags:
+        - meetups
+  /meetups/{id}/participation:
+    delete:
+      description: Frees the place and takes the student out of the meetup's chat. The author cancels instead of leaving. Leaving a meetup the student is not in, or one that is gone, changes nothing.
+      operationId: leaveMeetup
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Leave a meetup
+      tags:
+        - meetups
+    put:
+      description: Adds the student to the meetup and, a moment later, to its group chat. Only students with a birth date of 18 or more years ago, before the start and while places are free. Joining again changes nothing.
+      operationId: joinMeetup
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meetup"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Join a meetup
+      tags:
+        - meetups
   /moderation/actions:
     get:
       description: Newest first; actions older than a year are deleted. A repeated request that changed nothing is listed again. Admins only.
@@ -16088,6 +16810,85 @@ paths:
       security:
         - bearer: []
       summary: Remove any student's exam file
+      tags:
+        - moderation
+      x-permissions:
+        - reports
+  /moderation/meetups/{id}:
+    delete:
+      description: Deletes the meetup and marks its pending reports reviewed; its chat stays. Removing a meetup that is already gone succeeds. Moderators and admins only.
+      operationId: removeMeetup
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: The ground of the decision, named in the statement of reasons the author gets
+          explode: false
+          in: query
+          name: reason
+          required: true
+          schema:
+            description: The ground of the decision, named in the statement of reasons the author gets
+            enum:
+              - spam
+              - harassment
+              - hate_speech
+              - sexual_content
+              - csae
+              - illegal_content
+              - impersonation
+              - intellectual_property
+              - other
+            type: string
+        - description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: Optional explanation for the author; up to 500 characters after HTML is stripped. It travels in the URL, so leave out names and other personal data
+            examples:
+              - Links to a paid exam answers service.
+            maxLength: 2000
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Remove any student's meetup from the map
       tags:
         - moderation
       x-permissions:

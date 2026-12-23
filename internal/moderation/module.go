@@ -17,6 +17,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/mail"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/meetups"
 	"github.com/Uniezz/uniezz-backend/internal/profile"
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/ratelimit"
@@ -41,6 +42,7 @@ var (
 	_ removableContent = study.Module{}
 	_ removableContent = chat.Module{}
 	_ removableContent = housing.Module{}
+	_ removableContent = meetups.Module{}
 	_ profileTargets   = profile.Module{}
 	_ candidateTargets = connections.Module{}
 	_ staffService     = auth.Module{}
@@ -131,7 +133,7 @@ type Module struct {
 	alerts        announcer
 }
 
-func New(pool *pgxpool.Pool, feedModule removableContent, profileModule profileTargets, candidates candidateTargets, studyModule removableContent, chatModule removableContent, housingModule removableContent, staff staffService, mailSender mailer, pushModule notifier, mediaModule mediaService, alerts announcer, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, feedModule removableContent, profileModule profileTargets, candidates candidateTargets, studyModule removableContent, chatModule removableContent, housingModule removableContent, meetupsModule removableContent, staff staffService, mailSender mailer, pushModule notifier, mediaModule mediaService, alerts announcer, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:      db,
@@ -147,6 +149,7 @@ func New(pool *pgxpool.Pool, feedModule removableContent, profileModule profileT
 			targetMessage:         {owner: chatModule, action: ActionRemoveMessage, notFound: chat.ErrNotFound},
 			targetDormReview:      {owner: housingModule, action: ActionRemoveDormReview, notFound: housing.ErrNotFound},
 			targetGroup:           {owner: chatModule, notFound: chat.ErrNotFound},
+			targetMeetup:          {owner: meetupsModule, action: ActionRemoveMeetup, notFound: meetups.ErrNotFound},
 			targetUser:            {owner: profileModule, notFound: profile.ErrNotFound},
 			targetCandidate:       {owner: candidates, notFound: connections.ErrNotFound},
 		},
@@ -214,6 +217,7 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, removeCourseCommentOperation, removals.removeCourseComment)
 	huma.Register(api, removeProfessorReviewOperation, removals.removeProfessorReview)
 	huma.Register(api, removeDormReviewOperation, removals.removeDormReview)
+	huma.Register(api, removeMeetupOperation, removals.removeMeetup)
 	huma.Register(api, removeChatMessageOperation, removals.removeChatMessage)
 
 	moderators := &moderatorHandler{moderation: m}

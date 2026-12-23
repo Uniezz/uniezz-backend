@@ -209,7 +209,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		t.Fatalf("auth.New failed: %v", err)
 	}
 
-	m, err := New(pool, e.targets, e.users, e.candidates, e.targets, e.messages, e.targets, authModule, e.mail, e.push, e.media, nil, jobs.NewRunner(pool, 1, time.Minute))
+	m, err := New(pool, e.targets, e.users, e.candidates, e.targets, e.messages, e.targets, e.targets, authModule, e.mail, e.push, e.media, nil, jobs.NewRunner(pool, 1, time.Minute))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}

@@ -41,11 +41,13 @@ const (
 	PermissionAudit         Permission = "audit"
 	PermissionRoles         Permission = "roles"
 	PermissionCampaigns     Permission = "campaigns"
+	PermissionMeetups       Permission = "meetups"
 )
 
 var allPermissions = []Permission{
 	PermissionReports, PermissionBans, PermissionVerifications, PermissionHousing, PermissionImages, PermissionFAQ,
 	PermissionCourses, PermissionRewards, PermissionUniversities, PermissionAudit, PermissionRoles, PermissionCampaigns,
+	PermissionMeetups,
 }
 
 var permissionDescriptions = map[Permission]string{
@@ -61,6 +63,7 @@ var permissionDescriptions = map[Permission]string{
 	PermissionAudit:         "Read the log of moderation actions",
 	PermissionRoles:         "Create, edit and delete roles and assign them to people",
 	PermissionCampaigns:     "Send push and email campaigns to students",
+	PermissionMeetups:       "Put official Uniezz meetups on the map",
 }
 
 func (Permission) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.Schema {

@@ -20,6 +20,7 @@ var statementActions = map[ActionType][2]string{
 	ActionRemoveProfessorReview: {"usunął Twoją opinię o prowadzącym", "removed your review of a lecturer"},
 	ActionRemoveMessage:         {"usunął wysłaną przez Ciebie wiadomość na czacie", "removed a chat message you sent"},
 	ActionRemoveDormReview:      {"usunął Twoją opinię o akademiku", "removed your review of a dorm"},
+	ActionRemoveMeetup:          {"usunął Twoje spotkanie z mapy", "removed your meetup from the map"},
 }
 
 var reasonTexts = map[DecisionReason][2]string{
