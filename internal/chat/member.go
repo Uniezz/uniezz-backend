@@ -306,7 +306,7 @@ func (m Module) leaveGroup(ctx context.Context, userID, conversationID uuid.UUID
 		if err := m.autoGroups.recordExit(ctx, conversationID, userID); err != nil {
 			return nil, nil, err
 		}
-		if *scope != scopeProgramme {
+		if !scope.announcesMembers() {
 			return nil, []notification{removed}, nil
 		}
 		left, err := m.writeSystemMessage(ctx, conversationID, userID, systemMemberLeft, map[string]any{"userId": userID.String()}, nil)

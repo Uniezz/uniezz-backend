@@ -22,7 +22,7 @@ func (ActionType) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.Sc
 	}
 	schema.Extensions["x-extensible-enum"] = []any{
 		ActionReviewReport, ActionDismissReport, ActionRemovePost, ActionRemoveComment, ActionRemoveFile,
-		ActionRemoveCourse, ActionRemoveCourseComment, ActionRemoveProfessorReview, ActionRemoveMessage, ActionRemoveDormReview, ActionGrantModerator, ActionRevokeModerator, ActionBan, ActionUnban,
+		ActionRemoveCourse, ActionRemoveCourseComment, ActionRemoveProfessorReview, ActionRemoveMessage, ActionRemoveDormReview, ActionRemoveMeetup, ActionGrantModerator, ActionRevokeModerator, ActionBan, ActionUnban,
 		ActionApproveVerification, ActionDeclineVerification, ActionRevokeVerification, ActionResetUsername,
 	}
 	return schema

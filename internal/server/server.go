@@ -19,6 +19,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/jobs"
 	"github.com/Uniezz/uniezz-backend/internal/mail"
 	"github.com/Uniezz/uniezz-backend/internal/media"
+	"github.com/Uniezz/uniezz-backend/internal/meetups"
 	"github.com/Uniezz/uniezz-backend/internal/moderation"
 	"github.com/Uniezz/uniezz-backend/internal/profile"
 	"github.com/Uniezz/uniezz-backend/internal/push"
@@ -41,6 +42,7 @@ type Modules struct {
 	Connections connections.Module
 	Study       study.Module
 	Housing     housing.Module
+	Meetups     meetups.Module
 	Moderation  moderation.Module
 	Rewards     rewards.Module
 	Campaigns   campaigns.Module
@@ -109,12 +111,17 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 
-	moderationModule, err := moderation.New(db, feedModule, profileModule, connectionsModule, studyModule, chatModule, housingModule, authModule, mailModule, pushModule, mediaModule, moderators, runner)
+	meetupsModule, err := meetups.New(db, profileModule, chatModule, moderators, runner)
 	if err != nil {
 		return Modules{}, err
 	}
 
-	return Modules{Auth: authModule, Media: mediaModule, Chat: chatModule, Push: pushModule, Profile: profileModule, Feed: feedModule, FAQ: faqModule, Connections: connectionsModule, Study: studyModule, Housing: housingModule, Moderation: moderationModule, Rewards: rewardsModule, Campaigns: campaignsModule, Jobs: runner}, nil
+	moderationModule, err := moderation.New(db, feedModule, profileModule, connectionsModule, studyModule, chatModule, housingModule, meetupsModule, authModule, mailModule, pushModule, mediaModule, moderators, runner)
+	if err != nil {
+		return Modules{}, err
+	}
+
+	return Modules{Auth: authModule, Media: mediaModule, Chat: chatModule, Push: pushModule, Profile: profileModule, Feed: feedModule, FAQ: faqModule, Connections: connectionsModule, Study: studyModule, Housing: housingModule, Meetups: meetupsModule, Moderation: moderationModule, Rewards: rewardsModule, Campaigns: campaignsModule, Jobs: runner}, nil
 }
 
 func (m Modules) Register(api huma.API) {
@@ -129,6 +136,7 @@ func (m Modules) Register(api huma.API) {
 	m.Push.Register(api)
 	m.Study.Register(api)
 	m.Housing.Register(api)
+	m.Meetups.Register(api)
 	m.Moderation.Register(api)
 	m.Rewards.Register(api)
 	m.Campaigns.Register(api)

@@ -195,6 +195,12 @@ func New(pool *pgxpool.Pool, mediaModule mediaService, feedModule postCards, stu
 	if err := jobs.Register(runner, m.joinAutoGroups, jobs.Options{Timeout: autoJoinTime, MaxAttempts: autoJoinAttempts}); err != nil {
 		return Module{}, fmt.Errorf("chat: %w", err)
 	}
+	if err := jobs.Register(runner, m.joinMeetupChat, jobs.Options{Timeout: autoJoinTime, MaxAttempts: autoJoinAttempts}); err != nil {
+		return Module{}, fmt.Errorf("chat: %w", err)
+	}
+	if err := jobs.Register(runner, m.leaveMeetupChat, jobs.Options{Timeout: autoJoinTime, MaxAttempts: autoJoinAttempts}); err != nil {
+		return Module{}, fmt.Errorf("chat: %w", err)
+	}
 	return m, nil
 }
 

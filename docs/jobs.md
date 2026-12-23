@@ -136,6 +136,9 @@ Every finished attempt also records two OpenTelemetry metrics tagged with `kind`
 | `chat.fetch-link-preview.v1` | chat | Fetches the first https link of a new message through `safehttp` (public addresses on port 443 only, 3 redirects, 3 s, 512 KiB of HTML), stores title, description, site name and a copy of the image, then publishes `message.updated`. A refused or empty page is stored as `failed` and not retried for a day. |
 | `chat.prune-link-previews.v1` (daily) | chat | Deletes `failed` previews older than a day and previews older than 30 days that no live message shows, with their images. |
 | `chat.finish-live-locations.v1` (every 5 minutes) | chat | Ends up to 200 expired live locations per run: copies the last position into the message, deletes the live row and publishes `message.updated`. The next run takes the rest. |
+| `chat.join-meetup-chat.v1` | chat | Adds a student who joined a meetup to its group chat, creating the chat with the meetup's goal as its name on the first join, and writes a member_joined message. |
+| `chat.leave-meetup-chat.v1` | chat | Takes a student who left a meetup out of its group chat and writes a member_left message; a chat that is gone or already left is skipped. |
+| `meetups.announce-meetup.v1` | meetups | Posts a new student meetup (goal, place, time, places) to the moderation topic of the team Telegram chat. Official meetups are not posted. |
 
 ## Operations
 

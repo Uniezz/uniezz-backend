@@ -14,6 +14,7 @@ const (
 	scopeEveryone   autoScope = "everyone"
 	scopeUniversity autoScope = "university"
 	scopeProgramme  autoScope = "programme"
+	scopeMeetup     autoScope = "meetup"
 
 	everyoneGroupName = "uniezz"
 )
@@ -100,7 +101,7 @@ func (m Module) joinAutoGroup(ctx context.Context, userID uuid.UUID, t autoTarge
 		return nil, nil, err
 	}
 	group := &joinedGroup{ConversationID: id, Name: t.Name, Scope: t.Scope}
-	if t.Scope != scopeProgramme {
+	if !t.Scope.announcesMembers() {
 		return group, nil, nil
 	}
 	message, err := m.writeSystemMessage(ctx, id, userID, systemMemberJoined, map[string]any{"userId": userID.String()}, nil)
@@ -112,4 +113,8 @@ func (m Module) joinAutoGroup(ctx context.Context, userID uuid.UUID, t autoTarge
 		return nil, nil, err
 	}
 	return group, notes, nil
+}
+
+func (s autoScope) announcesMembers() bool {
+	return s == scopeProgramme || s == scopeMeetup
 }

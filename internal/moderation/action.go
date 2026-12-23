@@ -19,6 +19,7 @@ const (
 	ActionRemoveProfessorReview ActionType = "remove_professor_review"
 	ActionRemoveMessage         ActionType = "remove_message"
 	ActionRemoveDormReview      ActionType = "remove_dorm_review"
+	ActionRemoveMeetup          ActionType = "remove_meetup"
 	ActionGrantModerator        ActionType = "grant_moderator"
 	ActionRevokeModerator       ActionType = "revoke_moderator"
 	ActionBan                   ActionType = "ban"

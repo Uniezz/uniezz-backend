@@ -181,6 +181,29 @@ func (h *removalHandler) removeDormReview(ctx context.Context, in *removeContent
 	return nil, nil
 }
 
+var removeMeetupOperation = auth.Authorized(huma.Operation{
+	OperationID:   "removeMeetup",
+	Method:        http.MethodDelete,
+	Path:          "/moderation/meetups/{id}",
+	Summary:       "Remove any student's meetup from the map",
+	Description:   "Deletes the meetup and marks its pending reports reviewed; its chat stays. Removing a meetup that is already gone succeeds. Moderators and admins only.",
+	Tags:          []string{"moderation"},
+	DefaultStatus: http.StatusNoContent,
+	Errors:        []int{http.StatusBadRequest},
+}, auth.PermissionReports)
+
+func (h *removalHandler) removeMeetup(ctx context.Context, in *removeContentInput) (*struct{}, error) {
+	userID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	if err := h.moderation.removeContent(ctx, userID, targetMeetup, in.ID, decision{Reason: DecisionReason(in.Reason), Note: in.Note}); err != nil {
+		return nil, errorResponses.Error(err)
+	}
+	return nil, nil
+}
+
 var removeChatMessageOperation = auth.Authorized(huma.Operation{
 	OperationID:   "removeChatMessage",
 	Method:        http.MethodDelete,

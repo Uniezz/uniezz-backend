@@ -48,6 +48,7 @@ func TestRemovalHandlers(t *testing.T) {
 		{"an admin removes a professor review", "professor_review", "/moderation/professor-reviews/", auth.RoleAdmin},
 		{"a moderator removes a chat message", "message", "/moderation/messages/", auth.RoleModerator},
 		{"a moderator removes a dorm review", "dorm_review", "/moderation/dorm-reviews/", auth.RoleModerator},
+		{"a moderator removes a meetup", "meetup", "/moderation/meetups/", auth.RoleModerator},
 	} {
 		t.Run(tc.name+" and its pending reports become reviewed", func(t *testing.T) {
 			target := uuid.New()
