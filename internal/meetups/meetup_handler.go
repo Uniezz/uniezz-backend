@@ -41,8 +41,8 @@ type Meetup struct {
 type MeetupPin struct {
 	ID               uuid.UUID `json:"id" format:"uuid"`
 	Goal             string    `json:"goal" example:"Kawa po zajęciach"`
-	Latitude         float64   `json:"latitude" doc:"The public point, 150–300 m from the real place, or the real place of an official meetup" example:"51.2465"`
-	Longitude        float64   `json:"longitude" doc:"The public point, 150–300 m from the real place, or the real place of an official meetup" example:"22.5684"`
+	Latitude         float64   `json:"latitude" doc:"The real place for those who take part and of an official meetup; for others the public point, 150–300 m from it" example:"51.2465"`
+	Longitude        float64   `json:"longitude" doc:"The real place for those who take part and of an official meetup; for others the public point, 150–300 m from it" example:"22.5684"`
 	StartsAt         time.Time `json:"startsAt"`
 	EndsAt           time.Time `json:"endsAt"`
 	Capacity         int       `json:"capacity" example:"6"`

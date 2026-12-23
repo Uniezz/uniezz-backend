@@ -143,6 +143,31 @@ func TestListMeetups(t *testing.T) {
 		}
 	})
 
+	t.Run("those who take part get the real place, others the public one", func(t *testing.T) {
+		author, guest, other := e.adult(t), e.adult(t), e.adult(t)
+		lat, lng, box := area()
+		m := e.createMeetup(t, author, meetupBody(lat, lng))
+		e.join(t, author, guest, m.ID)
+		// so close to the real place that the public point is out of view
+		tight := "?minLatitude=" + ftoa(lat-0.0001) + "&maxLatitude=" + ftoa(lat+0.0001) +
+			"&minLongitude=" + ftoa(lng-0.0001) + "&maxLongitude=" + ftoa(lng+0.0001)
+		for _, s := range []student{author, guest} {
+			for _, view := range []string{box, tight} {
+				out := decode[listOutput](t, e.api.Get("/meetups"+view, s.bearer), http.StatusOK)
+				if len(out.Items) != 1 || out.Items[0].Latitude != lat || out.Items[0].Longitude != lng {
+					t.Errorf("expected the real place, got %+v", out)
+				}
+			}
+		}
+		out := decode[listOutput](t, e.api.Get("/meetups"+box, other.bearer), http.StatusOK)
+		if len(out.Items) != 1 || out.Items[0].Latitude != m.Latitude || out.Items[0].Longitude != m.Longitude {
+			t.Errorf("expected the public point, got %+v", out)
+		}
+		if out := decode[listOutput](t, e.api.Get("/meetups"+tight, other.bearer), http.StatusOK); len(out.Items) != 0 {
+			t.Errorf("the real place should not find the meetup for others, got %+v", out)
+		}
+	})
+
 	t.Run("more than 500 meetups come back as grid cells", func(t *testing.T) {
 		viewer, author := e.adult(t), e.adult(t)
 		lat, lng, box := area()
