@@ -140,3 +140,38 @@ func (r *professorReviewRepository) remove(ctx context.Context, id uuid.UUID) er
 	}
 	return nil
 }
+
+type newReviewsRow struct {
+	ProfessorID uuid.UUID
+	Name        string
+	UserIDs     []uuid.UUID
+}
+
+// newSince lists the professors reviewed in the last `since` with the students to tell; each student gets one
+// professor, the latest reviewed.
+func (r *professorReviewRepository) newSince(ctx context.Context, since time.Duration) ([]newReviewsRow, error) {
+	query := `
+		SELECT p.id, p.name, array_agg(x.user_id)
+		FROM (
+			SELECT DISTINCT ON (w.user_id) w.user_id, n.professor_id
+			FROM professor_reviews n
+			JOIN (
+				SELECT professor_id, user_id FROM professor_ratings WHERE rating IS NOT NULL
+				UNION
+				SELECT professor_id, author_id FROM professor_reviews
+			) w ON w.professor_id = n.professor_id AND w.user_id <> n.author_id
+			WHERE n.created_at > NOW() - $1::interval AND ` + auth.NotHidden("w.user_id", "n.author_id") + `
+			ORDER BY w.user_id, n.created_at DESC, n.id
+		) x
+		JOIN professors p ON p.id = x.professor_id AND p.active
+		GROUP BY p.id, p.name`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, since)
+	if err != nil {
+		return nil, fmt.Errorf("list new professor reviews: %w", err)
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[newReviewsRow])
+	if err != nil {
+		return nil, fmt.Errorf("list new professor reviews: %w", err)
+	}
+	return items, nil
+}

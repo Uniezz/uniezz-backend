@@ -142,6 +142,9 @@ Every finished attempt also records two OpenTelemetry metrics tagged with `kind`
 | `meetups.remind-requests.v1` (every 5 minutes) | meetups | Sends the author one push per meetup when requests sent earlier still wait 2 hours before the start. |
 | `meetups.archive-chats.v1` (every 15 minutes) | meetups | Enqueues `chat.archive-meetup-chat.v1` for up to 200 meetups that ended or were canceled 48 hours ago. |
 | `meetups.announce-meetup.v1` | meetups | Posts a new student meetup (goal, place, time, places) to the moderation topic of the team Telegram chat. Official meetups are not posted. |
+| `meetups.nearby.v1` (hourly) | meetups | At 18:00 Warsaw time tells verified adults how many meetups were created in their city in the last day that they can still join, without those by students they follow, which had their own push. It counts as the one push a day that calls a student back. |
+| `study.new-reviews.v1` (hourly) | study | At 12:00 Warsaw time tells students who rated or reviewed a professor that someone else wrote a review in the last day, without saying who: one push per student, about the professor reviewed last. |
+| `housing.new-reviews.v1` (hourly) | housing | The same for dorms. |
 
 ## Operations
 

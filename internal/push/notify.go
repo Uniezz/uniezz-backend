@@ -14,6 +14,9 @@ const (
 	followCollapseWindow    = 24 * time.Hour
 	milestoneCollapseWindow = 24 * time.Hour
 	requestCollapseWindow   = 24 * time.Hour
+	meetupCollapseWindow    = 24 * time.Hour
+	// under a day, so the next day's run is not refused
+	reviewCollapseWindow = 20 * time.Hour
 	// a student gets at most one push that calls them back a day, whichever comes first
 	engagementWindow = 20 * time.Hour
 )
@@ -23,7 +26,7 @@ var engagementKey = uuid.MustParse("5b0f3c3e-6f39-4d0e-9a51-2a7c1e0d8f41")
 
 func isEngagement(event Event) bool {
 	switch event {
-	case EventLikesWaiting, EventQuestsWaiting, EventWeeklyDigest, EventPostMilestone:
+	case EventLikesWaiting, EventQuestsWaiting, EventWeeklyDigest, EventPostMilestone, EventMeetupsNearby:
 		return true
 	}
 	return false
@@ -108,6 +111,12 @@ func collapseKey(args SendArgs) (*uuid.UUID, time.Duration) {
 		return &args.ActorID, followCollapseWindow
 	case EventPostMilestone:
 		return args.PostID, milestoneCollapseWindow
+	case EventMeetupNew:
+		return &args.ActorID, meetupCollapseWindow
+	case EventProfessorReview:
+		return args.ProfessorID, reviewCollapseWindow
+	case EventDormReview:
+		return args.DormID, reviewCollapseWindow
 	case EventMeetupRequest:
 		if args.MeetupID == nil {
 			return nil, 0

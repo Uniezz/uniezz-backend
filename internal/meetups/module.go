@@ -106,6 +106,12 @@ func New(pool *pgxpool.Pool, profiles profileService, chatModule chatService, pu
 	if err := jobs.Schedule(runner, "meetups-archive-chats", ArchiveChatsArgs{}, archiveEvery); err != nil {
 		return Module{}, fmt.Errorf("meetups: %w", err)
 	}
+	if err := jobs.Register(runner, m.announceNearby, jobs.Options{Timeout: taskTimeout, MaxAttempts: taskAttempts}); err != nil {
+		return Module{}, fmt.Errorf("meetups: %w", err)
+	}
+	if err := jobs.Schedule(runner, "meetups-nearby", NearbyArgs{}, nearbyEvery); err != nil {
+		return Module{}, fmt.Errorf("meetups: %w", err)
+	}
 	return m, nil
 }
 
