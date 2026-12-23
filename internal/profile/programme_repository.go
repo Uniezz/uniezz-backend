@@ -209,23 +209,31 @@ func (r *programmeRepository) delete(ctx context.Context, userID, id uuid.UUID) 
 	})
 }
 
+// insertInitial adds the programmes USOS knows. A student who signed up with Google or Apple may have picked some
+// before verifying: those stay as they are, and so does the primary one.
 func (r *programmeRepository) insertInitial(ctx context.Context, userID uuid.UUID, programmes []auth.InitialProgramme) error {
 	for _, p := range programmes {
 		_, err := r.db.Conn(ctx).Exec(ctx, `
 			INSERT INTO student_programmes (user_id, programme_id, faculty_name, programme_name, level, mode_of_studies, is_primary)
-			VALUES ($1, (
-				SELECT p.id FROM supported_programmes p JOIN users u ON u.university_id = p.university_id
-				WHERE u.id = $1 AND public.search_text(p.name) = public.search_text($3::text)
+			SELECT u.id, catalogue.id, $2::text, $3::text, $4::text, $5::text,
+				$6::boolean AND NOT EXISTS (SELECT 1 FROM student_programmes WHERE user_id = u.id AND is_primary)
+			FROM users u
+			LEFT JOIN LATERAL (
+				SELECT p.id FROM supported_programmes p
+				WHERE p.university_id = u.university_id AND public.search_text(p.name) = public.search_text($3::text)
 					AND ($4::text IS NULL OR p.level = $4::text)
 				ORDER BY p.active DESC, p.level, p.id
 				LIMIT 1
-			), $2, $3, $4, $5, $6)`,
+			) catalogue ON TRUE
+			WHERE u.id = $1
+				AND NOT EXISTS (SELECT 1 FROM student_programmes WHERE user_id = u.id AND programme_id = catalogue.id)`,
 			userID, p.Faculty, p.Programme, nullIfEmpty(p.Level), nullIfEmpty(p.ModeOfStudies), p.IsPrimary)
 		if err != nil {
 			return fmt.Errorf("insert initial programme: %w", err)
 		}
 	}
-	return nil
+	// the primary one can be skipped above, as another of the same catalogue programme
+	return r.ensurePrimary(ctx, userID)
 }
 
 func (r *programmeRepository) catalogueID(ctx context.Context, userID, id uuid.UUID) (*uuid.UUID, error) {

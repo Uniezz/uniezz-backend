@@ -253,4 +253,26 @@ func TestProgrammes(t *testing.T) {
 			t.Errorf("programmes = %+v, want the first linked to %s and the second unlinked", got, first)
 		}
 	})
+
+	t.Run("programmes from USOS join the ones the student already picked, which stay primary", func(t *testing.T) {
+		u := e.newUser(t, "umcs", "profile-"+uuid.NewString()+"@umcs.pl")
+		name := "Informatyka " + uuid.NewString()[:8]
+		picked := create(t, u, map[string]any{"programmeId": e.catalogueProgramme(t, "umcs", name, "first_cycle")})
+		other := "Prawo " + uuid.NewString()[:8]
+
+		err := database.New(e.pool).WithTx(context.Background(), func(ctx context.Context) error {
+			return e.module.InitProfile(ctx, u.id, auth.InitialProfile{Programmes: []auth.InitialProgramme{
+				{Faculty: "Wydział Prawa i Administracji", Programme: other, IsPrimary: true},
+				{Faculty: "Wydział Matematyki, Fizyki i Informatyki", Programme: name, Level: "first_cycle"},
+			}})
+		})
+		if err != nil {
+			t.Fatalf("InitProfile failed: %v", err)
+		}
+
+		got := list(t, u)
+		if len(got) != 2 || got[0].ID != picked.ID || !got[0].IsPrimary || got[1].Programme != other || got[1].IsPrimary {
+			t.Errorf("programmes = %+v, want the picked %s as primary and %s beside it", got, name, other)
+		}
+	})
 }
