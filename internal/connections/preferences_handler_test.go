@@ -32,6 +32,24 @@ func TestSavePreferences(t *testing.T) {
 		}
 	})
 
+	t.Run("an unverified student sets a birth date, but stays hidden and cannot like", func(t *testing.T) {
+		unverified, verified := e.user(t), e.user(t)
+		if _, err := e.pool.Exec(context.Background(), `UPDATE users SET verified_at = NULL, verified_by = NULL WHERE id = $1`, unverified.id); err != nil {
+			t.Fatalf("remove fixture verification: %v", err)
+		}
+		e.openTo(t, unverified, ModeFriends)
+		e.openTo(t, verified, ModeFriends)
+
+		got := decode[Preferences](t, e.api.Get("/connections/me", unverified.bearer), http.StatusOK)
+		if got.BirthDate == nil {
+			t.Error("the birth date of an unverified student was not saved")
+		}
+		if cards := e.discover(t, verified, "mode=friends"); len(cards) != 0 {
+			t.Errorf("a verified student sees %d cards, want the unverified student hidden", len(cards))
+		}
+		expectError(t, e.act(unverified, uuid.New(), ModeFriends, "like"), http.StatusForbidden, "not_verified")
+	})
+
 	t.Run("profile patch applies the same dating age rule", func(t *testing.T) {
 		u := e.user(t)
 		if _, err := e.pool.Exec(context.Background(), `UPDATE users SET gender = NULL WHERE id = $1`, u.id); err != nil {
