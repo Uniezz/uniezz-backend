@@ -213,9 +213,9 @@ func TestSendEvents(t *testing.T) {
 			args        SendArgs
 			title, body string
 		}{
-			{SendArgs{Event: EventMeetupRequest, ActorID: actor.id}, "Jan", "Asks to join your meetup: Coffee"},
-			{SendArgs{Event: EventMeetupLeft, ActorID: actor.id}, "Jan", "Is no longer coming to your meetup: Coffee"},
-			{SendArgs{Event: EventMeetupRequestsWaiting, Count: 2}, "Coffee", "Requests waiting for your answer: 2. The meetup starts soon."},
+			{SendArgs{Event: EventMeetupRequest, ActorID: actor.id}, "Jan", "Asks to join your plan: Coffee"},
+			{SendArgs{Event: EventMeetupLeft, ActorID: actor.id}, "Jan", "Is no longer joining your plan: Coffee"},
+			{SendArgs{Event: EventMeetupRequestsWaiting, Count: 2}, "Coffee", "Requests waiting for your answer: 2. The plan starts soon."},
 			{SendArgs{Event: EventMeetupAccepted}, "Coffee", phrases[EventMeetupAccepted]["en"]},
 			{SendArgs{Event: EventMeetupRemoved}, "Coffee", phrases[EventMeetupRemoved]["en"]},
 			{SendArgs{Event: EventMeetupCanceled}, "Coffee", phrases[EventMeetupCanceled]["en"]},
