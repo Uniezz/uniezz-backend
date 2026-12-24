@@ -325,6 +325,18 @@ func (r *conversationRepository) bumpChange(ctx context.Context, id uuid.UUID) (
 	return changeSeq, nil
 }
 
+func (r *conversationRepository) resetLastMessageAt(ctx context.Context, id uuid.UUID) error {
+	const query = `
+		UPDATE chat_conversations
+		SET last_message_at = (SELECT created_at FROM chat_messages
+			WHERE conversation_id = $1 AND deleted_at IS NULL ORDER BY seq DESC LIMIT 1)
+		WHERE id = $1`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, id); err != nil {
+		return fmt.Errorf("reset last message time: %w", err)
+	}
+	return nil
+}
+
 func (r *conversationRepository) bumpMessageAsMember(ctx context.Context, id, userID uuid.UUID) (*lockedRow, error) {
 	const query = `
 		UPDATE chat_conversations c
