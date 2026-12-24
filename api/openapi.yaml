@@ -4204,11 +4204,11 @@ components:
       additionalProperties: false
       properties:
         capacity:
-          description: Places in total, the author's included
+          description: Places in total, the author's included; at most 20 unless the meetup is official
           examples:
             - 6
           format: int64
-          maximum: 20
+          maximum: 500
           minimum: 2
           type: integer
         durationMinutes:

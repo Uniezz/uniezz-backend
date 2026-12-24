@@ -2,6 +2,7 @@ package meetups
 
 import (
 	"context"
+	"errors"
 	"math/rand/v2"
 	"net/http"
 	"testing"
@@ -61,6 +62,27 @@ func TestCreateMeetup(t *testing.T) {
 			body := meetupBody(lat, lng)
 			body["startsAt"] = startsAt.UTC().Format(time.RFC3339)
 			expectError(t, e.api.Post("/meetups", author.bearer, body), http.StatusBadRequest, "invalid_input")
+		}
+	})
+
+	t.Run("a student's meetup has at most 20 places, an official one at most 500", func(t *testing.T) {
+		author := e.adult(t)
+		lat, lng, _ := area()
+		body := meetupBody(lat, lng)
+		body["capacity"] = 21
+		expectError(t, e.api.Post("/meetups", author.bearer, body), http.StatusBadRequest, "invalid_input")
+
+		c := meetupChange{Goal: "Sylwester", Place: "Plac Litewski", Latitude: lat, Longitude: lng, StartsAt: time.Now().Add(time.Hour), DurationMinutes: 60, Capacity: 500, Official: true}
+		created, _, err := e.module.createMeetup(t.Context(), author.id, c)
+		if err != nil {
+			t.Fatalf("create: %v", err)
+		}
+		if created.Capacity != 500 {
+			t.Errorf("capacity = %d, want 500", created.Capacity)
+		}
+		c.Capacity = 501
+		if _, _, err := e.module.createMeetup(t.Context(), author.id, c); !errors.Is(err, ErrInvalidInput) {
+			t.Errorf("expected ErrInvalidInput, got %v", err)
 		}
 	})
 
