@@ -361,14 +361,18 @@ func (m Module) cancelMeetup(ctx context.Context, authorID, id uuid.UUID) error 
 				return err
 			}
 		}
-		if row.over(m.now()) {
-			return nil
-		}
-		userIDs, err := m.meetups.audience(ctx, id)
-		if err != nil {
-			return err
-		}
-		userIDs = slices.DeleteFunc(userIDs, func(userID uuid.UUID) bool { return userID == authorID })
-		return m.push.Notify(ctx, push.SendArgs{Event: push.EventMeetupCanceled, RecipientIDs: userIDs, MeetupID: &id, Preview: row.Goal})
+		return m.notifyCanceled(ctx, row)
 	})
+}
+
+func (m Module) notifyCanceled(ctx context.Context, row *meetupRow) error {
+	if row.over(m.now()) {
+		return nil
+	}
+	userIDs, err := m.meetups.audience(ctx, row.ID)
+	if err != nil {
+		return err
+	}
+	userIDs = slices.DeleteFunc(userIDs, func(userID uuid.UUID) bool { return userID == row.AuthorID })
+	return m.push.Notify(ctx, push.SendArgs{Event: push.EventMeetupCanceled, RecipientIDs: userIDs, MeetupID: &row.ID, Preview: row.Goal})
 }

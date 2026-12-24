@@ -186,7 +186,7 @@ var removeMeetupOperation = auth.Authorized(huma.Operation{
 	Method:        http.MethodDelete,
 	Path:          "/moderation/meetups/{id}",
 	Summary:       "Remove any student's meetup from the map",
-	Description:   "Deletes the meetup and marks its pending reports reviewed; its chat stays. Removing a meetup that is already gone succeeds. Moderators and admins only.",
+	Description:   "Deletes the meetup, tells the students who take part or ask to that it is canceled, and marks its pending reports reviewed; its chat stays. Removing a meetup that is already gone succeeds. Moderators and admins only.",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest},

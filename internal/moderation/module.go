@@ -42,7 +42,7 @@ var (
 	_ removableContent = study.Module{}
 	_ removableContent = chat.Module{}
 	_ removableContent = housing.Module{}
-	_ removableContent = meetups.Module{}
+	_ meetupTargets    = meetups.Module{}
 	_ profileTargets   = profile.Module{}
 	_ candidateTargets = connections.Module{}
 	_ staffService     = auth.Module{}
@@ -64,6 +64,11 @@ type removableContent interface {
 type profileTargets interface {
 	reportedContent
 	ResetUsername(ctx context.Context, userID uuid.UUID) error
+}
+
+type meetupTargets interface {
+	removableContent
+	CancelMeetups(ctx context.Context, authorID uuid.UUID) error
 }
 
 type candidateTargets interface {
@@ -118,6 +123,7 @@ type Module struct {
 	targets    map[string]target
 	profiles   profileTargets
 	candidates candidateTargets
+	meetups    meetupTargets
 	staff      staffService
 	moderators *moderatorRepository
 	actions    *actionRepository
@@ -133,7 +139,7 @@ type Module struct {
 	alerts        announcer
 }
 
-func New(pool *pgxpool.Pool, feedModule removableContent, profileModule profileTargets, candidates candidateTargets, studyModule removableContent, chatModule removableContent, housingModule removableContent, meetupsModule removableContent, staff staffService, mailSender mailer, pushModule notifier, mediaModule mediaService, alerts announcer, runner *jobs.Runner) (Module, error) {
+func New(pool *pgxpool.Pool, feedModule removableContent, profileModule profileTargets, candidates candidateTargets, studyModule removableContent, chatModule removableContent, housingModule removableContent, meetupsModule meetupTargets, staff staffService, mailSender mailer, pushModule notifier, mediaModule mediaService, alerts announcer, runner *jobs.Runner) (Module, error) {
 	db := database.New(pool)
 	m := Module{
 		tx:      db,
@@ -155,6 +161,7 @@ func New(pool *pgxpool.Pool, feedModule removableContent, profileModule profileT
 		},
 		profiles:   profileModule,
 		candidates: candidates,
+		meetups:    meetupsModule,
 		staff:      staff,
 		moderators: newModeratorRepository(db),
 		actions:    newActionRepository(db),

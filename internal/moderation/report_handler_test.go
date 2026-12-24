@@ -71,6 +71,16 @@ func (f fakeTargets) ReportTarget(_ context.Context, _ uuid.UUID, targetType str
 	return author, map[string]any{"content": "reported text"}, nil
 }
 
+type fakeMeetups struct {
+	fakeTargets
+	canceled map[uuid.UUID]bool
+}
+
+func (f fakeMeetups) CancelMeetups(_ context.Context, authorID uuid.UUID) error {
+	f.canceled[authorID] = true
+	return nil
+}
+
 type fakeChat struct {
 	authors map[uuid.UUID]uuid.UUID
 	groups  map[uuid.UUID]uuid.UUID
@@ -180,6 +190,7 @@ type testEnv struct {
 	pool       *pgxpool.Pool
 	api        humatest.TestAPI
 	targets    fakeTargets
+	meetups    fakeMeetups
 	users      fakeProfiles
 	candidates fakeCandidates
 	messages   fakeChat
@@ -204,12 +215,13 @@ func newTestEnv(t *testing.T) *testEnv {
 		push:       &fakePush{},
 		media:      &fakeMedia{pool: pool, deleted: map[uuid.UUID]bool{}},
 	}
+	e.meetups = fakeMeetups{fakeTargets: e.targets, canceled: map[uuid.UUID]bool{}}
 	authModule, err := auth.New(pool, &config.Config{}, nil, nil, nil, nil, nil, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("auth.New failed: %v", err)
 	}
 
-	m, err := New(pool, e.targets, e.users, e.candidates, e.targets, e.messages, e.targets, e.targets, authModule, e.mail, e.push, e.media, nil, jobs.NewRunner(pool, 1, time.Minute))
+	m, err := New(pool, e.targets, e.users, e.candidates, e.targets, e.messages, e.targets, e.meetups, authModule, e.mail, e.push, e.media, nil, jobs.NewRunner(pool, 1, time.Minute))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}

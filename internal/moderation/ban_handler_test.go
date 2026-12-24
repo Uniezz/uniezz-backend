@@ -21,7 +21,7 @@ func TestBanHandlers(t *testing.T) {
 		}
 	}
 
-	t.Run("a banned student loses their session and reports about them become reviewed", func(t *testing.T) {
+	t.Run("a banned student loses their session and meetups, and reports about them become reviewed", func(t *testing.T) {
 		moderator, student := e.staff(t, auth.RoleModerator), e.user(t)
 		var reportID uuid.UUID
 		if err := e.pool.QueryRow(ctx, `
@@ -42,6 +42,9 @@ func TestBanHandlers(t *testing.T) {
 		var status ReportStatus
 		if err := e.pool.QueryRow(ctx, "SELECT status FROM reports WHERE id = $1", reportID).Scan(&status); err != nil {
 			t.Fatal(err)
+		}
+		if !e.meetups.canceled[student.id] {
+			t.Error("the student's meetups were not canceled")
 		}
 		if status != ReportReviewed {
 			t.Errorf("report status = %s, want reviewed", status)
@@ -66,6 +69,9 @@ func TestBanHandlers(t *testing.T) {
 			target := e.staff(t, role)
 
 			expectError(t, e.api.Put(path(target.id), moderator.bearer), http.StatusConflict, "target_is_staff")
+			if e.meetups.canceled[target.id] {
+				t.Error("a staff member's meetups were canceled")
+			}
 		}
 		expectError(t, e.api.Put(path(moderator.id), moderator.bearer), http.StatusConflict, "target_is_staff")
 	})
