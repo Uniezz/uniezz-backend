@@ -341,6 +341,33 @@ func TestDeleteMessage(t *testing.T) {
 		}
 	})
 
+	t.Run("deleting the last message puts the conversation back in its place in the list", func(t *testing.T) {
+		me := e.user(t)
+		older, newer := e.user(t), e.user(t)
+		e.connect(t, me, older)
+		e.connect(t, me, newer)
+		// opened in the reverse order of their messages, so a place by creation time would fail
+		newerChat, olderChat := e.direct(t, me, newer), e.direct(t, me, older)
+		kept := e.send(t, me, olderChat.ID, "old")
+		e.send(t, me, newerChat.ID, "new")
+		expectFirst := func(want uuid.UUID) {
+			t.Helper()
+			list := decode[struct{ Items []Conversation }](t, e.api.Get("/chat/conversations", me.bearer), http.StatusOK)
+			if len(list.Items) != 2 || list.Items[0].ID != want {
+				t.Fatalf("list = %+v, want %s first of 2", list.Items, want)
+			}
+		}
+
+		sent := e.send(t, me, olderChat.ID, "a mistake")
+		expectFirst(olderChat.ID)
+		for _, id := range []uuid.UUID{sent.ID, kept.ID} {
+			if rec := e.api.Delete("/chat/messages/"+id.String(), me.bearer); rec.Code != http.StatusNoContent {
+				t.Fatalf("delete: %d %s", rec.Code, rec.Body.String())
+			}
+			expectFirst(newerChat.ID)
+		}
+	})
+
 	t.Run("only the sender may delete, and outsiders find nothing", func(t *testing.T) {
 		a, b := e.friends(t)
 		conversation := e.direct(t, a, b)

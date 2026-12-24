@@ -559,6 +559,9 @@ func (m Module) tombstone(ctx context.Context, id uuid.UUID, owner *uuid.UUID) (
 	if err := m.messages.tombstone(ctx, id, changeSeq); err != nil {
 		return nil, nil, err
 	}
+	if err := m.conversations.resetLastMessageAt(ctx, row.ConversationID); err != nil {
+		return nil, nil, err
+	}
 	if err := m.previews.deleteLink(ctx, id); err != nil {
 		return nil, nil, err
 	}
