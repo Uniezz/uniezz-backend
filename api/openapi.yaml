@@ -18980,7 +18980,7 @@ paths:
       tags:
         - profile
     post:
-      description: The programme must be one of the student's university in listProgrammes; any other id is invalid input. An onboarded student joins the programme's group chat, even one they left before.
+      description: The programme must be one of the student's university in listProgrammes; any other id is invalid input. One the student already has is refused with 409 programme_exists. An onboarded student joins the programme's group chat, even one they left before.
       operationId: createMyProgramme
       requestBody:
         content:
@@ -19007,6 +19007,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
         "422":
           content:
             application/json:
@@ -19068,7 +19074,7 @@ paths:
       tags:
         - profile
     put:
-      description: Overwrites every field; omitted optional fields become null. The programme must be one of the student's university in listProgrammes.
+      description: Overwrites every field; omitted optional fields become null. The programme must be one of the student's university in listProgrammes. One the student has in another entry is refused with 409 programme_exists.
       operationId: replaceMyProgramme
       parameters:
         - in: path
@@ -19108,6 +19114,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Conflict
         "422":
           content:
             application/json:

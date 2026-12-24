@@ -9,6 +9,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type programmeRow struct {
@@ -97,6 +98,9 @@ func (r *programmeRepository) create(ctx context.Context, userID uuid.UUID, f pr
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrInvalidInput
 		}
+		if isProgrammeTaken(err) {
+			return ErrProgrammeExists
+		}
 		if err != nil {
 			return fmt.Errorf("create programme: %w", err)
 		}
@@ -153,6 +157,9 @@ func (r *programmeRepository) replace(ctx context.Context, userID, id uuid.UUID,
             FROM supported_programmes p
             WHERE sp.id = $1 AND sp.user_id = $2 AND p.id = $3`,
 			id, userID, f.ProgrammeID, f.ModeOfStudies, f.YearOfStudy, f.Status, f.IsPrimary)
+		if isProgrammeTaken(err) {
+			return ErrProgrammeExists
+		}
 		if err != nil {
 			return fmt.Errorf("replace programme: %w", err)
 		}
@@ -210,17 +217,19 @@ func (r *programmeRepository) delete(ctx context.Context, userID, id uuid.UUID) 
 }
 
 // insertInitial adds the programmes USOS knows. A student who signed up with Google or Apple may have picked some
-// before verifying: those stay as they are, and so does the primary one.
+// before verifying: those stay as they are, and so does the primary one. USOS may write the mode and level into the
+// name ("Romanistyka, stacjonarne I stopnia"), so the part before the comma is looked up too.
 func (r *programmeRepository) insertInitial(ctx context.Context, userID uuid.UUID, programmes []auth.InitialProgramme) error {
 	for _, p := range programmes {
 		_, err := r.db.Conn(ctx).Exec(ctx, `
 			INSERT INTO student_programmes (user_id, programme_id, faculty_name, programme_name, level, mode_of_studies, is_primary)
-			SELECT u.id, catalogue.id, $2::text, $3::text, $4::text, $5::text,
+			SELECT u.id, catalogue.id, COALESCE(catalogue.faculty_name, $2::text), COALESCE(catalogue.name, $3::text), $4::text, $5::text,
 				$6::boolean AND NOT EXISTS (SELECT 1 FROM student_programmes WHERE user_id = u.id AND is_primary)
 			FROM users u
 			LEFT JOIN LATERAL (
-				SELECT p.id FROM supported_programmes p
-				WHERE p.university_id = u.university_id AND public.search_text(p.name) = public.search_text($3::text)
+				SELECT p.id, p.name, p.faculty_name FROM supported_programmes p
+				WHERE p.university_id = u.university_id
+					AND public.search_text(p.name) IN (public.search_text($3::text), public.search_text(btrim(split_part($3::text, ',', 1))))
 					AND ($4::text IS NULL OR p.level = $4::text)
 				ORDER BY p.active DESC, p.level, p.id
 				LIMIT 1
@@ -289,6 +298,11 @@ func (r *programmeRepository) ensurePrimary(ctx context.Context, userID uuid.UUI
 		return fmt.Errorf("ensure primary programme: %w", err)
 	}
 	return nil
+}
+
+func isProgrammeTaken(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == uniqueViolation && pgErr.ConstraintName == "uq_student_programmes_programme"
 }
 
 func nullIfEmpty(s string) *string {

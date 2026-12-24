@@ -263,7 +263,7 @@ func TestProgrammes(t *testing.T) {
 		err := database.New(e.pool).WithTx(context.Background(), func(ctx context.Context) error {
 			return e.module.InitProfile(ctx, u.id, auth.InitialProfile{Programmes: []auth.InitialProgramme{
 				{Faculty: "Wydział Prawa i Administracji", Programme: other, IsPrimary: true},
-				{Faculty: "Wydział Matematyki, Fizyki i Informatyki", Programme: name, Level: "first_cycle"},
+				{Faculty: "Wydział Humanistyczny", Programme: name + ", stacjonarne I stopnia", Level: "first_cycle"},
 			}})
 		})
 		if err != nil {
@@ -273,6 +273,41 @@ func TestProgrammes(t *testing.T) {
 		got := list(t, u)
 		if len(got) != 2 || got[0].ID != picked.ID || !got[0].IsPrimary || got[1].Programme != other || got[1].IsPrimary {
 			t.Errorf("programmes = %+v, want the picked %s as primary and %s beside it", got, name, other)
+		}
+	})
+
+	t.Run("a programme from USOS takes the catalogue's name without the mode and level", func(t *testing.T) {
+		u := e.newUser(t, "umcs", "profile-"+uuid.NewString()+"@umcs.pl")
+		name := "Romanistyka " + uuid.NewString()[:8]
+		id := e.catalogueProgramme(t, "umcs", name, "first_cycle")
+		err := database.New(e.pool).WithTx(context.Background(), func(ctx context.Context) error {
+			return e.module.InitProfile(ctx, u.id, auth.InitialProfile{Programmes: []auth.InitialProgramme{
+				{Faculty: "Wydział Humanistyczny", Programme: name + ", stacjonarne I stopnia", Level: "first_cycle", IsPrimary: true},
+			}})
+		})
+		if err != nil {
+			t.Fatalf("InitProfile failed: %v", err)
+		}
+		got := list(t, u)
+		if len(got) != 1 || got[0].ProgrammeID == nil || *got[0].ProgrammeID != id || got[0].Programme != name || !got[0].IsPrimary {
+			t.Errorf("programmes = %+v, want only %s from the catalogue", got, name)
+		}
+	})
+
+	t.Run("the same programme twice is refused", func(t *testing.T) {
+		u := e.newUser(t, "umcs", "profile-"+uuid.NewString()+"@umcs.pl")
+		first := map[string]any{"programmeId": e.catalogueProgramme(t, "umcs", "Prawo "+uuid.NewString()[:8], "long_cycle")}
+		create(t, u, first)
+		second := create(t, u, map[string]any{"programmeId": e.catalogueProgramme(t, "umcs", "Historia "+uuid.NewString()[:8], "first_cycle")})
+
+		if resp := e.api.Post("/profile/programmes", u.bearer, first); resp.Code != http.StatusConflict {
+			t.Errorf("adding it again = %d, want 409", resp.Code)
+		}
+		if resp := e.api.Put("/profile/programmes/"+second.ID.String(), u.bearer, first); resp.Code != http.StatusConflict {
+			t.Errorf("changing another entry to it = %d, want 409", resp.Code)
+		}
+		if got := list(t, u); len(got) != 2 || got[1].ID != second.ID || got[1].Programme != second.Programme {
+			t.Errorf("programmes = %+v, want both unchanged", got)
 		}
 	})
 }

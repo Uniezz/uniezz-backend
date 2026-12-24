@@ -95,10 +95,10 @@ var createProgrammeOperation = auth.Authenticated(auth.AllowUnverified(huma.Oper
 	Method:        http.MethodPost,
 	Path:          "/profile/programmes",
 	Summary:       "Add a study programme",
-	Description:   "The programme must be one of the student's university in listProgrammes; any other id is invalid input. An onboarded student joins the programme's group chat, even one they left before.",
+	Description:   "The programme must be one of the student's university in listProgrammes; any other id is invalid input. One the student already has is refused with 409 programme_exists. An onboarded student joins the programme's group chat, even one they left before.",
 	Tags:          []string{"profile"},
 	DefaultStatus: http.StatusCreated,
-	Errors:        []int{http.StatusBadRequest},
+	Errors:        []int{http.StatusBadRequest, http.StatusConflict},
 }))
 
 func (h *programmeHandler) createProgramme(ctx context.Context, in *createProgrammeInput) (*createProgrammeOutput, error) {
@@ -132,9 +132,9 @@ var replaceProgrammeOperation = auth.Authenticated(auth.AllowUnverified(huma.Ope
 	Method:      http.MethodPut,
 	Path:        "/profile/programmes/{id}",
 	Summary:     "Replace a study programme",
-	Description: "Overwrites every field; omitted optional fields become null. The programme must be one of the student's university in listProgrammes.",
+	Description: "Overwrites every field; omitted optional fields become null. The programme must be one of the student's university in listProgrammes. One the student has in another entry is refused with 409 programme_exists.",
 	Tags:        []string{"profile"},
-	Errors:      []int{http.StatusBadRequest, http.StatusNotFound},
+	Errors:      []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict},
 }))
 
 func (h *programmeHandler) replaceProgramme(ctx context.Context, in *replaceProgrammeInput) (*replaceProgrammeOutput, error) {
