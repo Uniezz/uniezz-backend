@@ -15,17 +15,18 @@ import (
 )
 
 const (
-	minCapacity  = 2
-	maxCapacity  = 20
-	minDuration  = 15 * time.Minute
-	maxDuration  = 12 * time.Hour
-	maxLead      = 92 * 24 * time.Hour
-	maxActive    = 5
-	adultAge     = 18
-	maxPins      = 500
-	gridCells    = 8
-	maxLatitude  = 90
-	maxLongitude = 180
+	minCapacity         = 2
+	maxCapacity         = 20
+	maxOfficialCapacity = 500
+	minDuration         = 15 * time.Minute
+	maxDuration         = 12 * time.Hour
+	maxLead             = 92 * 24 * time.Hour
+	maxActive           = 5
+	adultAge            = 18
+	maxPins             = 500
+	gridCells           = 8
+	maxLatitude         = 90
+	maxLongitude        = 180
 )
 
 type meetupChange struct {
@@ -58,13 +59,17 @@ func (c meetupChange) fields(now time.Time) (meetupFields, error) {
 		return meetupFields{}, err
 	}
 	startsAt := c.StartsAt.UTC()
+	capacityLimit := maxCapacity
+	if c.Official {
+		capacityLimit = maxOfficialCapacity
+	}
 	duration := time.Duration(c.DurationMinutes) * time.Minute
 	switch {
 	case !startsAt.After(now), startsAt.After(now.Add(maxLead)):
 		return meetupFields{}, ErrInvalidInput
 	case duration < minDuration, duration > maxDuration:
 		return meetupFields{}, ErrInvalidInput
-	case c.Capacity < minCapacity, c.Capacity > maxCapacity:
+	case c.Capacity < minCapacity, c.Capacity > capacityLimit:
 		return meetupFields{}, ErrInvalidInput
 	case c.Latitude < -maxLatitude, c.Latitude > maxLatitude, c.Longitude < -maxLongitude, c.Longitude > maxLongitude:
 		return meetupFields{}, ErrInvalidInput

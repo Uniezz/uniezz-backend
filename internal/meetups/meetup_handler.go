@@ -67,7 +67,7 @@ type meetupRequest struct {
 	Longitude       float64   `json:"longitude" minimum:"-180" maximum:"180" doc:"The real place" example:"22.5684"`
 	StartsAt        time.Time `json:"startsAt" doc:"In the future and at most 92 days ahead"`
 	DurationMinutes int       `json:"durationMinutes" minimum:"15" maximum:"720" example:"90"`
-	Capacity        int       `json:"capacity" minimum:"2" maximum:"20" doc:"Places in total, the author's included" example:"6"`
+	Capacity        int       `json:"capacity" minimum:"2" maximum:"500" doc:"Places in total, the author's included; at most 20 unless the meetup is official" example:"6"`
 }
 
 type createMeetupInput struct {
