@@ -23,6 +23,9 @@ func (m Module) banUser(ctx context.Context, actorID, userID uuid.UUID, d decisi
 	if err != nil {
 		return err
 	}
+	if err := m.meetups.CancelMeetups(ctx, userID); err != nil {
+		return err
+	}
 	if err := m.queue.resolveUser(ctx, userID, ReportReviewed); err != nil {
 		return err
 	}

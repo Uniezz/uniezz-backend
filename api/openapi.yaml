@@ -17249,7 +17249,7 @@ paths:
         - reports
   /moderation/meetups/{id}:
     delete:
-      description: Deletes the meetup and marks its pending reports reviewed; its chat stays. Removing a meetup that is already gone succeeds. Moderators and admins only.
+      description: Deletes the meetup, tells the students who take part or ask to that it is canceled, and marks its pending reports reviewed; its chat stays. Removing a meetup that is already gone succeeds. Moderators and admins only.
       operationId: removeMeetup
       parameters:
         - in: path
@@ -18015,7 +18015,7 @@ paths:
       x-permissions:
         - bans
     put:
-      description: "Ends every session of the student at once, refuses new sign-ins with 403 banned, and marks pending reports about the student reviewed. Banning again changes nothing. Moderators and admins cannot be banned: an admin revokes the role first."
+      description: "Ends every session of the student at once, refuses new sign-ins with 403 banned, cancels the student's meetups that are not over, and marks pending reports about the student reviewed. Banning again changes nothing. Moderators and admins cannot be banned: an admin revokes the role first."
       operationId: banUser
       parameters:
         - in: path

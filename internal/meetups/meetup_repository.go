@@ -133,6 +133,11 @@ func (r *meetupRepository) countActive(ctx context.Context, authorID uuid.UUID) 
 	return n, nil
 }
 
+func (r *meetupRepository) listActive(ctx context.Context, authorID uuid.UUID) ([]uuid.UUID, error) {
+	const query = `SELECT id FROM meetups WHERE author_id = $1 AND canceled_at IS NULL AND ends_at > NOW() ORDER BY id`
+	return r.ids(ctx, "list active meetups", query, authorID)
+}
+
 func (r *meetupRepository) create(ctx context.Context, authorID uuid.UUID, f meetupFields) (uuid.UUID, error) {
 	const query = `
 		INSERT INTO meetups (author_id, client_key, goal, place, latitude, longitude, public_latitude, public_longitude,

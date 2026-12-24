@@ -57,7 +57,7 @@ var banUserOperation = auth.Authorized(huma.Operation{
 	Method:        http.MethodPut,
 	Path:          "/moderation/users/{id}/ban",
 	Summary:       "Ban a student",
-	Description:   "Ends every session of the student at once, refuses new sign-ins with 403 banned, and marks pending reports about the student reviewed. Banning again changes nothing. Moderators and admins cannot be banned: an admin revokes the role first.",
+	Description:   "Ends every session of the student at once, refuses new sign-ins with 403 banned, cancels the student's meetups that are not over, and marks pending reports about the student reviewed. Banning again changes nothing. Moderators and admins cannot be banned: an admin revokes the role first.",
 	Tags:          []string{"moderation"},
 	DefaultStatus: http.StatusNoContent,
 	Errors:        []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict},
