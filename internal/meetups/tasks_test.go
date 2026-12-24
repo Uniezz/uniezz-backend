@@ -37,6 +37,28 @@ func TestRemindRequests(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("the author of a full meetup is reminded only once a place frees up", func(t *testing.T) {
+		author, guest := e.adult(t), e.adult(t)
+		lat, lng, _ := area()
+		full := e.createMeetup(t, author, meetupBody(lat, lng))
+		e.ask(t, guest, full.ID)
+		e.exec(t, "UPDATE meetup_requests SET created_at = NOW() - INTERVAL '3 hours' WHERE meetup_id = $1", full.ID)
+		e.exec(t, "UPDATE meetups SET starts_at = NOW() + INTERVAL '1 hour' WHERE id = $1", full.ID)
+		// a second participant takes the last place
+		e.exec(t, "INSERT INTO meetup_participants (meetup_id, user_id) VALUES ($1, $2)", full.ID, e.adult(t).id)
+		e.exec(t, "UPDATE meetups SET capacity = 2 WHERE id = $1", full.ID)
+
+		for _, want := range [][]uuid.UUID{nil, {author.id}} {
+			if err := e.module.remindRequests(t.Context(), RemindRequestsArgs{}); err != nil {
+				t.Fatalf("remind: %v", err)
+			}
+			if got := e.push.recipients(full.ID, push.EventMeetupRequestsWaiting); !slices.Equal(got, want) {
+				t.Errorf("reminders went to %v, want %v", got, want)
+			}
+			e.exec(t, "DELETE FROM meetup_participants WHERE meetup_id = $1 AND user_id <> $2", full.ID, author.id)
+		}
+	})
 }
 
 func TestArchiveChats(t *testing.T) {
