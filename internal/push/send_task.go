@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -158,10 +159,12 @@ func message(args SendArgs, name *string, t targetRow) expoMessage {
 		title, body = fallbackTitle, phrase(args.Event, t.Language)
 	case EventCampaign:
 		return campaignMessage(*args.Campaign, t, data)
-	case EventLikesWaiting, EventPostMilestone, EventMeetupsNearby:
+	case EventLikesWaiting, EventMeetupsNearby:
+		title, body = fallbackTitle, fmt.Sprintf(wordingOfDay(args.Event, t.Language, time.Now()), args.Count)
+	case EventPostMilestone:
 		title, body = fallbackTitle, fmt.Sprintf(phrase(args.Event, t.Language), args.Count)
 	case EventQuestsWaiting:
-		title, body = fallbackTitle, phrase(args.Event, t.Language)
+		title, body = fallbackTitle, wordingOfDay(args.Event, t.Language, time.Now())
 	case EventMeetupAccepted, EventMeetupRemoved, EventMeetupCanceled, EventProfessorReview, EventDormReview:
 		title, body = args.Preview, phrase(args.Event, t.Language)
 	case EventMeetupRequestsWaiting:
