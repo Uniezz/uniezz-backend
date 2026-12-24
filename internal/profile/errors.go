@@ -14,6 +14,7 @@ var (
 	ErrDatingRequiresAdult   = errors.New("dating requires an age of at least 18")
 	ErrNotFound              = errors.New("not found")
 	ErrInvalidInput          = errors.New("invalid input")
+	ErrProgrammeExists       = errors.New("the student already has this programme")
 	ErrInvalidAvatar         = errors.New("avatar media is missing, not owned by the user or not uploaded")
 	ErrInvalidBanner         = errors.New("banner media is missing, not owned by the user or not uploaded")
 	ErrReauthRequired        = errors.New("sign in again to delete the account")
@@ -38,6 +39,7 @@ var errorResponses = httpapi.ErrorResponses{
 	{Err: ErrDatingRequiresAdult, Status: http.StatusBadRequest, Code: "dating_requires_adult"},
 	{Err: ErrNotFound, Status: http.StatusNotFound, Code: "not_found"},
 	{Err: ErrInvalidInput, Status: http.StatusBadRequest, Code: "invalid_input"},
+	{Err: ErrProgrammeExists, Status: http.StatusConflict, Code: "programme_exists"},
 	{Err: ErrInvalidAvatar, Status: http.StatusBadRequest, Code: "invalid_avatar"},
 	{Err: ErrInvalidBanner, Status: http.StatusBadRequest, Code: "invalid_banner"},
 	{Err: ErrReauthRequired, Status: http.StatusForbidden, Code: "reauthentication_required"},
