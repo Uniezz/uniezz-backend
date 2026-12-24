@@ -12959,7 +12959,7 @@ paths:
       tags:
         - connections
     patch:
-      description: A missing field keeps its current value. Birth date is used only to compute age; saving it for the first time pays 10 Uniezz coins.
+      description: A missing field keeps its current value. Birth date is used only to compute age; saving it for the first time pays 10 Uniezz coins. Students who have not verified their student status may call it too.
       operationId: updateMyConnectionPreferences
       requestBody:
         content:
@@ -12986,12 +12986,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-          description: Forbidden
         "422":
           content:
             application/json:

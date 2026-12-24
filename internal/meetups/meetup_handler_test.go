@@ -165,6 +165,18 @@ func TestListMeetups(t *testing.T) {
 		}
 	})
 
+	t.Run("an unverified student sees the map", func(t *testing.T) {
+		author, viewer := e.adult(t), e.adult(t)
+		e.exec(t, "UPDATE users SET verified_at = NULL, verified_by = NULL WHERE id = $1", viewer.id)
+		lat, lng, box := area()
+		m := e.createMeetup(t, author, meetupBody(lat, lng))
+
+		out := decode[listOutput](t, e.api.Get("/meetups"+box, viewer.bearer), http.StatusOK)
+		if len(out.Items) != 1 || out.Items[0].ID != m.ID {
+			t.Errorf("expected the meetup, got %+v", out)
+		}
+	})
+
 	t.Run("those who take part get the real place, others the public one", func(t *testing.T) {
 		author, guest, other := e.adult(t), e.adult(t), e.adult(t)
 		lat, lng, box := area()

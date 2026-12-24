@@ -59,15 +59,15 @@ type savePreferencesOutput struct {
 	}
 }
 
-var savePreferencesOperation = auth.Authenticated(huma.Operation{
+var savePreferencesOperation = auth.Authenticated(auth.AllowUnverified(huma.Operation{
 	OperationID: "updateMyConnectionPreferences",
 	Method:      http.MethodPatch,
 	Path:        "/connections/me",
 	Summary:     "Set what Connections may show about the logged-in student",
-	Description: "A missing field keeps its current value. Birth date is used only to compute age; saving it for the first time pays 10 Uniezz coins.",
+	Description: "A missing field keeps its current value. Birth date is used only to compute age; saving it for the first time pays 10 Uniezz coins. Students who have not verified their student status may call it too.",
 	Tags:        []string{"connections"},
 	Errors:      []int{http.StatusBadRequest},
-})
+}))
 
 func (h *preferencesHandler) savePreferences(ctx context.Context, in *savePreferencesInput) (*savePreferencesOutput, error) {
 	userID, ok := auth.UserIDFrom(ctx)

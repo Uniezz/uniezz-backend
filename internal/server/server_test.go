@@ -138,6 +138,7 @@ var unverifiedOperations = map[string]bool{
 	"DELETE /push/notifications/me":              true,
 	"DELETE /push/notifications/{id}":            true,
 	"DELETE /push/tokens/me":                     true,
+	"PATCH /connections/me":                      true,
 	"PATCH /profile/me":                          true,
 	"PATCH /push/settings/me":                    true,
 	"PUT /campaigns/{id}/opened":                 true,
