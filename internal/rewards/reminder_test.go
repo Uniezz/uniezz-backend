@@ -12,7 +12,7 @@ func TestReminders(t *testing.T) {
 
 	t.Run("quests remind those idle today who did them lately", func(t *testing.T) {
 		idle, busy, gone := e.user(t), e.user(t), e.user(t)
-		for user, daysAgo := range map[testUser][]int{idle: {1, 3}, busy: {1, 0}, gone: {10}} {
+		for user, daysAgo := range map[testUser][]int{idle: {1, 3}, busy: {1, 0}, gone: {4}} {
 			for _, d := range daysAgo {
 				_, err := e.pool.Exec(ctx, `INSERT INTO daily_quests (user_id, day) VALUES ($1, (NOW() AT TIME ZONE $2)::date - $3::int)`, user.id, questZone, d)
 				if err != nil {

@@ -20,7 +20,7 @@ const (
 	// in the evening, Europe/Warsaw, when there is still time to finish the day's quests
 	questReminderHour = 19
 	// those who did quests on one of these last days and none today are reminded
-	questReminderDays = 7
+	questReminderDays = 3
 	// the week's digest goes on Sunday evening
 	digestWeekday = time.Sunday
 	digestHour    = 18

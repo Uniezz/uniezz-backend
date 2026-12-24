@@ -2,6 +2,7 @@ package push
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -190,7 +191,8 @@ func TestSendEvents(t *testing.T) {
 			}
 		}
 		got := e.expo.to(token)
-		want := []string{"People who like you: 8. Open Meet to answer.", phrases[EventQuestsWaiting]["en"], "Your week on uniezz: likes 12 · coins +40", "Your post has 25 likes"}
+		now := time.Now()
+		want := []string{fmt.Sprintf(wordingOfDay(EventLikesWaiting, "en", now), 8), wordingOfDay(EventQuestsWaiting, "en", now), "Your week on uniezz: likes 12 · coins +40", "Your post has 25 likes"}
 		if len(got) != len(want) {
 			t.Fatalf("messages = %+v", got)
 		}

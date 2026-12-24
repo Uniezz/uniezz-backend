@@ -2,6 +2,7 @@ package push
 
 import (
 	"regexp"
+	"time"
 	"unicode/utf8"
 )
 
@@ -297,6 +298,121 @@ var phrases = map[Event]map[string]string{
 	},
 }
 
+// otherWordings take turns with the event's phrase, so a push that may come every day does not read the same.
+var otherWordings = map[Event]map[string][]string{
+	EventLikesWaiting: {
+		"pl": {
+			"Ktoś nowy Cię polubił. Czekają na odpowiedź: %d.",
+			"Polubienia bez odpowiedzi: %d. Zajrzyj do Poznaj.",
+			"Teraz Twój ruch. Polubienia dla Ciebie: %d.",
+		},
+		"en": {
+			"Someone new likes you. Waiting for your answer: %d.",
+			"Likes without an answer: %d. Open Meet.",
+			"Your move. Likes for you: %d.",
+		},
+		"uk": {
+			"Ви сподобалися комусь новому. Чекають на відповідь: %d.",
+			"Вподобання без відповіді: %d. Зазирніть у Знайомства.",
+			"Тепер ваш хід. Вподобання для вас: %d.",
+		},
+		"ru": {
+			"Вы понравились кому-то новому. Ждут ответа: %d.",
+			"Лайки без ответа: %d. Загляните в Знакомства.",
+			"Теперь ваш ход. Лайки для вас: %d.",
+		},
+		"be": {
+			"Вы спадабаліся камусьці новаму. Чакаюць адказу: %d.",
+			"Лайкі без адказу: %d. Зазірніце ў Знаёмствы.",
+			"Цяпер ваш ход. Лайкі для вас: %d.",
+		},
+		"de": {
+			"Du gefällst jemand Neuem. Warten auf deine Antwort: %d.",
+			"Likes ohne Antwort: %d. Öffne Leute.",
+			"Du bist dran. Likes für dich: %d.",
+		},
+		"es": {
+			"Le gustas a alguien nuevo. Esperan tu respuesta: %d.",
+			"Me gusta sin responder: %d. Abre Conocer.",
+			"Te toca. Me gusta para ti: %d.",
+		},
+	},
+	EventQuestsWaiting: {
+		"pl": {
+			"Został jeszcze wieczór na dzisiejsze zadania.",
+			"Zrób choć jedno zadanie i zgarnij dziś monety.",
+			"Dziś jeszcze żadne zadanie nie jest zrobione. Zacznij od jednego.",
+		},
+		"en": {
+			"There is still an evening left for today's quests.",
+			"Finish just one quest and earn coins today.",
+			"No quests done today yet. Start with one.",
+		},
+		"uk": {
+			"На сьогоднішні завдання ще є цілий вечір.",
+			"Виконайте хоча б одне завдання й отримайте монети сьогодні.",
+			"Сьогодні ще жодного виконаного завдання. Почніть з одного.",
+		},
+		"ru": {
+			"На сегодняшние задания ещё есть целый вечер.",
+			"Выполните хотя бы одно задание и получите монеты сегодня.",
+			"Сегодня ещё ни одного выполненного задания. Начните с одного.",
+		},
+		"be": {
+			"На сённяшнія заданні яшчэ ёсць цэлы вечар.",
+			"Выканайце хаця б адно заданне і атрымайце манеты сёння.",
+			"Сёння яшчэ ніводнага выкананага задання. Пачніце з аднаго.",
+		},
+		"de": {
+			"Für die Aufgaben von heute bleibt noch der ganze Abend.",
+			"Erledige nur eine Aufgabe und sammle heute Münzen.",
+			"Heute ist noch keine Aufgabe erledigt. Fang mit einer an.",
+		},
+		"es": {
+			"Aún queda la noche para las misiones de hoy.",
+			"Completa solo una misión y gana monedas hoy.",
+			"Hoy aún no has completado ninguna misión. Empieza por una.",
+		},
+	},
+	EventMeetupsNearby: {
+		"pl": {
+			"Coś się dzieje w Twoim mieście. Nowe plany: %d.",
+			"Szukasz towarzystwa? Nowe plany w Twoim mieście: %d.",
+			"Nowe plany na mapie: %d. Może któryś dla Ciebie?",
+		},
+		"en": {
+			"Something is going on in your city. New plans: %d.",
+			"Looking for company? New plans in your city: %d.",
+			"New plans on the map: %d. Maybe one is for you?",
+		},
+		"uk": {
+			"У вашому місті щось відбувається. Нові плани: %d.",
+			"Шукаєте компанію? Нові плани у вашому місті: %d.",
+			"Нові плани на мапі: %d. Може, якийсь для вас?",
+		},
+		"ru": {
+			"В вашем городе что-то происходит. Новые планы: %d.",
+			"Ищете компанию? Новые планы в вашем городе: %d.",
+			"Новые планы на карте: %d. Может, какой-то для вас?",
+		},
+		"be": {
+			"У вашым горадзе нешта адбываецца. Новыя планы: %d.",
+			"Шукаеце кампанію? Новыя планы ў вашым горадзе: %d.",
+			"Новыя планы на карце: %d. Можа, нейкі для вас?",
+		},
+		"de": {
+			"In deiner Stadt ist etwas los. Neue Pläne: %d.",
+			"Suchst du Gesellschaft? Neue Pläne in deiner Stadt: %d.",
+			"Neue Pläne auf der Karte: %d. Vielleicht ist einer für dich?",
+		},
+		"es": {
+			"Algo pasa en tu ciudad. Planes nuevos: %d.",
+			"¿Buscas compañía? Planes nuevos en tu ciudad: %d.",
+			"Planes nuevos en el mapa: %d. ¿Quizá uno para ti?",
+		},
+	},
+}
+
 func cleanToken(token string) (string, error) {
 	if !tokenPattern.MatchString(token) {
 		return "", ErrInvalidInput
@@ -316,4 +432,17 @@ func phrase(event Event, language string) string {
 		return p
 	}
 	return phrases[event][defaultLanguage]
+}
+
+// wordingOfDay changes the wording every day, so two days in a row never read the same.
+func wordingOfDay(event Event, language string, now time.Time) string {
+	others, ok := otherWordings[event][language]
+	if !ok {
+		others = otherWordings[event][defaultLanguage]
+	}
+	n := int(now.Unix()/int64(24*60*60)) % (len(others) + 1)
+	if n == 0 {
+		return phrase(event, language)
+	}
+	return others[n-1]
 }
