@@ -67,6 +67,7 @@ type locationEvent struct {
 type typingEvent struct {
 	ConversationID uuid.UUID `json:"conversationId"`
 	UserID         uuid.UUID `json:"userId"`
+	Student        Student   `json:"student"`
 }
 
 type presenceEvent struct {
