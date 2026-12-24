@@ -394,12 +394,14 @@ type reminderRow struct {
 	Waiting  int
 }
 
-// markReminded skips requests sent inside the last `before`: their own push has just arrived.
+// markReminded skips requests sent inside the last `before`: their own push has just arrived. A full meetup is left
+// for a later run, as its author can accept nobody until a place frees up.
 func (r *meetupRepository) markReminded(ctx context.Context, before time.Duration) ([]reminderRow, error) {
 	query := `
 		UPDATE meetups m SET requests_reminded_at = NOW()
 		WHERE m.requests_reminded_at IS NULL AND m.canceled_at IS NULL
 		  AND m.starts_at > NOW() AND m.starts_at <= NOW() + $1::interval
+		  AND (SELECT COUNT(*) FROM meetup_participants p WHERE p.meetup_id = m.id) < m.capacity
 		  AND EXISTS (SELECT 1 FROM meetup_requests q
 			WHERE q.meetup_id = m.id AND q.refused_at IS NULL AND q.created_at < m.starts_at - $1::interval
 			AND ` + auth.NotHidden("m.author_id", "q.user_id") + `)

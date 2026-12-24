@@ -139,7 +139,7 @@ Every finished attempt also records two OpenTelemetry metrics tagged with `kind`
 | `chat.join-meetup-chat.v1` | chat | Adds a student who joined a meetup to its group chat, creating the chat with the meetup's goal as its name on the first join, and writes a member_joined message. |
 | `chat.leave-meetup-chat.v1` | chat | Takes a student who left a meetup out of its group chat and writes a member_left message; a chat that is gone or already left is skipped. |
 | `chat.archive-meetup-chat.v1` | chat | Takes every member out of a meetup's group chat, so it leaves their lists and nobody can write; the messages stay for reports. |
-| `meetups.remind-requests.v1` (every 5 minutes) | meetups | Sends the author one push per meetup when requests sent earlier still wait 2 hours before the start. |
+| `meetups.remind-requests.v1` (every 5 minutes) | meetups | Sends the author one push per meetup when requests sent earlier still wait 2 hours before the start and there is a free place. |
 | `meetups.archive-chats.v1` (every 15 minutes) | meetups | Enqueues `chat.archive-meetup-chat.v1` for up to 200 meetups that ended or were canceled 48 hours ago. |
 | `meetups.announce-meetup.v1` | meetups | Posts a new student meetup (goal, place, time, places) to the moderation topic of the team Telegram chat. Official meetups are not posted. |
 | `meetups.nearby.v1` (hourly) | meetups | At 18:00 Warsaw time tells verified adults how many meetups were created in their city in the last day that they can still join, without those by students they follow, which had their own push. It counts as the one push a day that calls a student back. |
