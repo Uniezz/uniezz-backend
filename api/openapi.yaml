@@ -11026,7 +11026,7 @@ paths:
         - chat
   /chat/conversations/{id}/typing:
     post:
-      description: Send it about every 5 seconds while typing; other members receive a typing event and should hide the indicator 6 seconds after the last one. Nothing is stored; repeats within 3 seconds and message requests not yet accepted are ignored.
+      description: Send it about every 5 seconds while typing; other members receive a typing event with the student and should hide the indicator 6 seconds after the last one. Nothing is stored; repeats within 3 seconds and message requests not yet accepted are ignored.
       operationId: sendChatTyping
       parameters:
         - in: path

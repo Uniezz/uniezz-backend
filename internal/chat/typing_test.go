@@ -1,8 +1,10 @@
 package chat
 
 import (
+	"encoding/json"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -42,6 +44,23 @@ func TestTyping(t *testing.T) {
 
 		if got := []int{typingEvents(streamOwner), typingEvents(streamB), typingEvents(streamC)}; !slices.Equal(got, []int{0, 1, 1}) {
 			t.Errorf("typing events (owner, b, c) = %v, want [0 1 1]", got)
+		}
+	})
+
+	t.Run("the event names the student who types", func(t *testing.T) {
+		a, b := e.friends(t)
+		conversation := e.direct(t, a, b)
+		stream := e.subscribe(t, b)
+		eventNames(stream)
+
+		e.typing(t, a, conversation.ID)
+		_, data, _ := strings.Cut(string(<-stream.events), "data: ")
+		var got typingEvent
+		if err := json.Unmarshal([]byte(data), &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.UserID != a.id || got.Student.ID == nil || *got.Student.ID != a.id || got.Student.FirstName == nil || *got.Student.FirstName != "Jan" {
+			t.Errorf("typing event = %+v", got)
 		}
 	})
 

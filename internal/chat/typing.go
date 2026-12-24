@@ -27,6 +27,10 @@ func (m Module) sendTyping(ctx context.Context, userID, conversationID uuid.UUID
 		return err
 	}
 	recipients = slices.DeleteFunc(recipients, func(id uuid.UUID) bool { return id == userID })
-	m.hub.publishEphemeral(recipients, encodeEvent(eventTyping, typingEvent{ConversationID: conversationID, UserID: userID}))
+	students, err := m.studentMap(ctx, []uuid.UUID{userID})
+	if err != nil {
+		return err
+	}
+	m.hub.publishEphemeral(recipients, encodeEvent(eventTyping, typingEvent{ConversationID: conversationID, UserID: userID, Student: studentOf(students, &userID)}))
 	return nil
 }
