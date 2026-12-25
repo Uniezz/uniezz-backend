@@ -811,3 +811,45 @@ func (r *profileRepository) countOnboarded(ctx context.Context) (int64, error) {
 	}
 	return count, nil
 }
+
+type growthRow struct {
+	Date     string
+	Joined   int
+	Verified int
+}
+
+func (r *profileRepository) listGrowth(ctx context.Context, zone string) ([]growthRow, error) {
+	const query = `
+		WITH students AS (
+			SELECT (onboarded_at AT TIME ZONE $1)::date AS joined,
+				(GREATEST(onboarded_at, verified_at) AT TIME ZONE $1)::date AS verified,
+				verified_at IS NOT NULL AS is_verified
+			FROM users
+			WHERE onboarded_at IS NOT NULL AND deleted_at IS NULL AND banned_at IS NULL
+		),
+		joined AS (SELECT joined AS day, COUNT(*) AS n FROM students GROUP BY joined),
+		verified AS (SELECT verified AS day, COUNT(*) AS n FROM students WHERE is_verified GROUP BY verified)
+		SELECT to_char(d, 'YYYY-MM-DD'), COALESCE(joined.n, 0), COALESCE(verified.n, 0)
+		FROM generate_series((SELECT MIN(joined) FROM students)::timestamp, (NOW() AT TIME ZONE $1)::date::timestamp, INTERVAL '1 day') d
+		LEFT JOIN joined ON joined.day = d::date
+		LEFT JOIN verified ON verified.day = d::date
+		ORDER BY d`
+	rows, err := r.db.Conn(ctx).Query(ctx, query, zone)
+	if err != nil {
+		return nil, fmt.Errorf("list growth: %w", err)
+	}
+	defer rows.Close()
+
+	var days []growthRow
+	for rows.Next() {
+		var d growthRow
+		if err := rows.Scan(&d.Date, &d.Joined, &d.Verified); err != nil {
+			return nil, fmt.Errorf("scan growth: %w", err)
+		}
+		days = append(days, d)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list growth: %w", err)
+	}
+	return days, nil
+}
