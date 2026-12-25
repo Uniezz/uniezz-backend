@@ -3,6 +3,7 @@ package profile
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"github.com/Uniezz/uniezz-backend/internal/auth"
 	"github.com/Uniezz/uniezz-backend/internal/httpapi"
@@ -37,6 +38,7 @@ type PublicProfile struct {
 	Roles          []auth.Role          `json:"roles" doc:"Staff roles of the student; empty for students without one. Set by Uniezz, never by the student"`
 	RoleName       *string              `json:"roleName" nullable:"true" doc:"Name of the student's staff role as set in the admin panel; null for students without one" example:"FAQ editor"`
 	Style          rewards.StudentStyle `json:"style" doc:"What the student wears from the shop; show it wherever the name or avatar is shown"`
+	Verified       bool                 `json:"verified" doc:"Whether the student has verified their student status"`
 }
 
 type PublicProgramme struct {
@@ -60,6 +62,7 @@ type ProfileSummary struct {
 	Roles        []auth.Role          `json:"roles" doc:"Staff roles of the student; empty for students without one. Set by Uniezz, never by the student"`
 	RoleName     *string              `json:"roleName" nullable:"true" doc:"Name of the student's staff role as set in the admin panel; null for students without one" example:"FAQ editor"`
 	Style        rewards.StudentStyle `json:"style" doc:"What the student wears from the shop; show it wherever the name or avatar is shown"`
+	Verified     bool                 `json:"verified" doc:"Whether the student has verified their student status"`
 }
 
 type listProfilesInput struct {
@@ -80,7 +83,7 @@ var listProfilesOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/profiles",
 	Summary:     "List students",
-	Description: "Newest accounts first, paginated by cursor. Students who have not finished onboarding are left out; names are optional. Gender is included (null until set) and has no privacy toggle.",
+	Description: "Newest accounts first, paginated by cursor. Students who have not finished onboarding are left out, and so are unverified ones, except for staff with the verifications permission; names are optional. Gender is included (null until set) and has no privacy toggle.",
 	Tags:        []string{"profile"},
 	Errors:      []int{http.StatusBadRequest},
 })
@@ -91,12 +94,15 @@ func (h *publicProfileHandler) listProfiles(ctx context.Context, in *listProfile
 		return nil, httpapi.Unauthorized()
 	}
 
+	// staff who handle verifications also see who has not verified yet
+	permissions, _ := auth.PermissionsFrom(ctx)
 	items, next, err := h.profile.listProfiles(ctx, profileQuery{
-		ViewerID:     viewerID,
-		UniversityID: in.University,
-		Search:       in.Search,
-		Cursor:       in.Cursor,
-		Limit:        in.Limit,
+		ViewerID:          viewerID,
+		UniversityID:      in.University,
+		Search:            in.Search,
+		IncludeUnverified: slices.Contains(permissions, auth.PermissionVerifications),
+		Cursor:            in.Cursor,
+		Limit:             in.Limit,
 	})
 	if err != nil {
 		return nil, errorResponses.Error(err)

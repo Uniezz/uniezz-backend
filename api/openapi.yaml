@@ -5519,6 +5519,9 @@ components:
           type:
             - string
             - "null"
+        verified:
+          description: Whether the student has verified their student status
+          type: boolean
       required:
         - id
         - firstName
@@ -5530,6 +5533,7 @@ components:
         - roles
         - roleName
         - style
+        - verified
       type: object
     Programme:
       additionalProperties: false
@@ -5774,6 +5778,9 @@ components:
           type:
             - string
             - "null"
+        verified:
+          description: Whether the student has verified their student status
+          type: boolean
       required:
         - id
         - email
@@ -5796,6 +5803,7 @@ components:
         - roles
         - roleName
         - style
+        - verified
       type: object
     PublicProgramme:
       additionalProperties: false
@@ -19133,7 +19141,7 @@ paths:
         - profile
   /profiles:
     get:
-      description: Newest accounts first, paginated by cursor. Students who have not finished onboarding are left out; names are optional. Gender is included (null until set) and has no privacy toggle.
+      description: Newest accounts first, paginated by cursor. Students who have not finished onboarding are left out, and so are unverified ones, except for staff with the verifications permission; names are optional. Gender is included (null until set) and has no privacy toggle.
       operationId: listProfiles
       parameters:
         - description: nextCursor from the previous page; omit for the first page

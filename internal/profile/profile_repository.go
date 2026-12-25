@@ -72,7 +72,7 @@ const profileColumns = `
 	u.bio, u.song_url, u.interests, u.privacy, u.created_at, u.gender, u.language, u.translate_content, avatar.kind, avatar.object_key,
 	ARRAY(SELECT s.role FROM staff_roles s WHERE s.user_id = u.id ORDER BY s.role),
 	(SELECT n.name FROM staff_role_names n WHERE n.user_id = u.id),
-	st.name_hue, st.badge, st.frame, st.message_hue`
+	st.name_hue, st.badge, st.frame, st.message_hue, u.verified_at IS NOT NULL`
 
 const profileFrom = `
 	FROM users u
@@ -84,7 +84,7 @@ func scanProfile(row pgx.Row, extra ...any) (*profileRow, error) {
 	var avatarKind, avatarKey *string
 	dest := []any{&p.ID, &p.UniversityID, &p.Email, &p.FirstName, &p.LastName, &p.Username, &p.AvatarMediaID,
 		&p.Bio, &p.SongURL, &p.Interests, &p.Privacy, &p.CreatedAt, &p.Gender, &p.Language, &p.TranslateContent, &avatarKind, &avatarKey, &p.Roles, &p.RoleName,
-		&p.Style.NameHue, &p.Style.Badge, &p.Style.Frame, &p.Style.MessageHue}
+		&p.Style.NameHue, &p.Style.Badge, &p.Style.Frame, &p.Style.MessageHue, &p.Verified}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return nil, err
 	}
@@ -101,18 +101,17 @@ func newProfileRepository(db database.DB) *profileRepository {
 }
 
 func (r *profileRepository) get(ctx context.Context, userID uuid.UUID) (*profileRow, error) {
-	query := `SELECT ` + profileColumns + `, u.banner_media_id, banner.kind, banner.object_key, u.onboarded_at, u.verified_at IS NOT NULL` + profileFrom + `
+	query := `SELECT ` + profileColumns + `, u.banner_media_id, banner.kind, banner.object_key, u.onboarded_at` + profileFrom + `
         LEFT JOIN ready_media banner ON banner.id = u.banner_media_id
         WHERE u.id = $1 AND u.deleted_at IS NULL`
 
 	var bannerID *uuid.UUID
 	var bannerKind, bannerKey *string
 	var onboardedAt *time.Time
-	var verified bool
 
 	p, err := scanProfile(
 		r.db.Conn(ctx).QueryRow(ctx, query, userID),
-		&bannerID, &bannerKind, &bannerKey, &onboardedAt, &verified,
+		&bannerID, &bannerKind, &bannerKey, &onboardedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -124,7 +123,6 @@ func (r *profileRepository) get(ctx context.Context, userID uuid.UUID) (*profile
 	p.BannerMediaID = bannerID
 	p.Banner = media.RefOf(bannerKind, bannerKey)
 	p.OnboardedAt = onboardedAt
-	p.Verified = verified
 	return p, nil
 }
 
@@ -255,8 +253,10 @@ type profileFilter struct {
 	ViewerID     uuid.UUID
 	UniversityID string
 	Words        []string
-	After        *profileCursor
-	Limit        int
+	// IncludeUnverified also lists students who have not verified their student status.
+	IncludeUnverified bool
+	After             *profileCursor
+	Limit             int
 }
 
 func (r *profileRepository) list(ctx context.Context, f profileFilter) ([]profileRow, error) {
@@ -299,8 +299,11 @@ func (r *profileRepository) list(ctx context.Context, f profileFilter) ([]profil
 			" AND (u.created_at, u.id) < ("+arg(f.After.CreatedAt)+", "+arg(f.After.ID)+")))")
 	}
 
-	where = append(where, "u.deleted_at IS NULL", "u.banned_at IS NULL", "u.onboarded_at IS NOT NULL", "u.verified_at IS NOT NULL",
+	where = append(where, "u.deleted_at IS NULL", "u.banned_at IS NULL", "u.onboarded_at IS NOT NULL",
 		"(u.first_name IS NOT NULL OR u.last_name IS NOT NULL OR u.username IS NOT NULL)")
+	if !f.IncludeUnverified {
+		where = append(where, "u.verified_at IS NOT NULL")
+	}
 
 	query := "SELECT " + profileColumns + ", " + rank + " AS search_rank" + profileFrom
 	query += " WHERE " + strings.Join(where, " AND ")
