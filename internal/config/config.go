@@ -41,6 +41,9 @@ type Config struct {
 	ServiceName  string
 	PostHogToken string
 	PostHogHost  string
+	// PostHogPersonalAPIKey only reads: the admin panel gets its activity from the request log with it.
+	PostHogPersonalAPIKey string
+	PostHogProjectID      string
 
 	TelegramBotToken           string
 	TelegramChatID             string
@@ -104,6 +107,8 @@ func Load() (*Config, error) {
 		ServiceName:           getEnv("OTEL_SERVICE_NAME", DefaultServiceName),
 		PostHogToken:          os.Getenv("POSTHOG_PROJECT_TOKEN"),
 		PostHogHost:           getEnv("POSTHOG_HOST", "https://eu.i.posthog.com"),
+		PostHogPersonalAPIKey: os.Getenv("POSTHOG_PERSONAL_API_KEY"),
+		PostHogProjectID:      getEnv("POSTHOG_PROJECT_ID", "368644"),
 		TelegramBotToken:      os.Getenv("TELEGRAM_BOT_TOKEN"),
 		TelegramChatID:        os.Getenv("TELEGRAM_CHAT_ID"),
 		ApifyToken:            os.Getenv("APIFY_TOKEN"),

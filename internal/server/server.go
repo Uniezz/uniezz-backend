@@ -21,9 +21,12 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/media"
 	"github.com/Uniezz/uniezz-backend/internal/meetups"
 	"github.com/Uniezz/uniezz-backend/internal/moderation"
+	"github.com/Uniezz/uniezz-backend/internal/posthog"
 	"github.com/Uniezz/uniezz-backend/internal/profile"
 	"github.com/Uniezz/uniezz-backend/internal/push"
 	"github.com/Uniezz/uniezz-backend/internal/rewards"
+	"github.com/Uniezz/uniezz-backend/internal/stats"
+	"github.com/Uniezz/uniezz-backend/internal/stores"
 	"github.com/Uniezz/uniezz-backend/internal/study"
 	"github.com/Uniezz/uniezz-backend/internal/telegram"
 	"github.com/Uniezz/uniezz-backend/internal/translate"
@@ -46,6 +49,7 @@ type Modules struct {
 	Moderation  moderation.Module
 	Rewards     rewards.Module
 	Campaigns   campaigns.Module
+	Stats       stats.Module
 	Jobs        *jobs.Runner
 }
 
@@ -121,7 +125,9 @@ func New(ctx context.Context, db *pgxpool.Pool, cfg *config.Config) (Modules, er
 		return Modules{}, err
 	}
 
-	return Modules{Auth: authModule, Media: mediaModule, Chat: chatModule, Push: pushModule, Profile: profileModule, Feed: feedModule, FAQ: faqModule, Connections: connectionsModule, Study: studyModule, Housing: housingModule, Meetups: meetupsModule, Moderation: moderationModule, Rewards: rewardsModule, Campaigns: campaignsModule, Jobs: runner}, nil
+	statsModule := stats.New(profileModule, posthog.New(posthog.APIURL, cfg.PostHogPersonalAPIKey, cfg.PostHogProjectID), stores.New(stores.AppStoreURL, stores.GooglePlayURL), cfg.Env)
+
+	return Modules{Auth: authModule, Media: mediaModule, Chat: chatModule, Push: pushModule, Profile: profileModule, Feed: feedModule, FAQ: faqModule, Connections: connectionsModule, Study: studyModule, Housing: housingModule, Meetups: meetupsModule, Moderation: moderationModule, Rewards: rewardsModule, Campaigns: campaignsModule, Stats: statsModule, Jobs: runner}, nil
 }
 
 func (m Modules) Register(api huma.API) {
@@ -140,4 +146,5 @@ func (m Modules) Register(api huma.API) {
 	m.Moderation.Register(api)
 	m.Rewards.Register(api)
 	m.Campaigns.Register(api)
+	m.Stats.Register(api)
 }

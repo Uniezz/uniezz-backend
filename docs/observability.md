@@ -59,6 +59,8 @@ All values use the PostHog project token (`phc_…`), the public key from **Proj
 | `OTEL_TRACES_SAMPLER` | `parentbased_traceidratio` |
 | `OTEL_TRACES_SAMPLER_ARG` | `1.0`, then see [Sampling](#sampling-and-quotas) |
 
+`POSTHOG_PERSONAL_API_KEY` (`phx_…`, scopes `query:read` and `logs:read`, this project only) lets the admin panel read who was active from the request log. Without it `GET /stats/activity` answers 502 and the rest works. `POSTHOG_PROJECT_ID` defaults to the production project.
+
 Remove `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` and the old Sentry OTLP values from `stg` and `prd`. The deploy job writes the whole config to the server's `.env`, so the next deploy picks the values up. To apply a change without new code, re-run the latest **Deploy production** workflow.
 
 ## Sampling and quotas
