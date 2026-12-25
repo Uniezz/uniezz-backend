@@ -87,6 +87,7 @@ func (m Module) publicProfile(ctx context.Context, viewerID, userID uuid.UUID) (
 		Roles:          text.NonNil(p.Roles),
 		RoleName:       p.RoleName,
 		Style:          p.Style,
+		Verified:       p.Verified,
 	}
 
 	if p.Bio != nil && viewerID != userID {
@@ -115,11 +116,12 @@ func (m Module) publicProfile(ctx context.Context, viewerID, userID uuid.UUID) (
 }
 
 type profileQuery struct {
-	ViewerID     uuid.UUID
-	UniversityID string
-	Search       string
-	Cursor       string
-	Limit        int
+	ViewerID          uuid.UUID
+	UniversityID      string
+	Search            string
+	IncludeUnverified bool
+	Cursor            string
+	Limit             int
 }
 
 func (m Module) listProfiles(ctx context.Context, q profileQuery) ([]ProfileSummary, *string, error) {
@@ -127,7 +129,7 @@ func (m Module) listProfiles(ctx context.Context, q profileQuery) ([]ProfileSumm
 	if err != nil {
 		return nil, nil, ErrInvalidInput
 	}
-	filter := profileFilter{ViewerID: q.ViewerID, UniversityID: q.UniversityID, Words: words, Limit: q.Limit + 1}
+	filter := profileFilter{ViewerID: q.ViewerID, UniversityID: q.UniversityID, Words: words, IncludeUnverified: q.IncludeUnverified, Limit: q.Limit + 1}
 	if q.Cursor != "" {
 		var after profileCursor
 		if err := httpapi.DecodeCursor(q.Cursor, &after); err != nil {
@@ -197,5 +199,6 @@ func (m Module) summary(ctx context.Context, p profileRow) ProfileSummary {
 		Roles:        text.NonNil(p.Roles),
 		RoleName:     p.RoleName,
 		Style:        p.Style,
+		Verified:     p.Verified,
 	}
 }
