@@ -7,9 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Uniezz/uniezz-backend/internal/posthog"
 	"github.com/Uniezz/uniezz-backend/internal/profile"
-	"github.com/Uniezz/uniezz-backend/internal/telemetry"
 	"github.com/google/uuid"
 )
 
@@ -27,9 +25,6 @@ const activeUsersQuery = `
 func (m Module) activity(ctx context.Context) ([]ActivityDay, []profile.ProfileSummary, error) {
 	rows, err := m.requests.Query(ctx, fmt.Sprintf(activeUsersQuery, strings.ReplaceAll(m.env, "'", "")))
 	if err != nil {
-		if !errors.Is(err, posthog.ErrDisabled) {
-			telemetry.ReportError(ctx, "read activity", err)
-		}
 		return nil, nil, fmt.Errorf("%w: %w", ErrActivityUnavailable, err)
 	}
 
