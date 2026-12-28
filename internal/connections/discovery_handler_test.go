@@ -113,7 +113,7 @@ func TestDiscoverFacultyFilterHonoursPrivacy(t *testing.T) {
 	}
 }
 
-func TestPassHidesForThirtyDaysFromLatestPass(t *testing.T) {
+func TestPassHidesForThreeDaysFromLatestPass(t *testing.T) {
 	e := newTestEnv(t)
 	a := e.user(t)
 	b := e.user(t)
@@ -129,7 +129,7 @@ func TestPassHidesForThirtyDaysFromLatestPass(t *testing.T) {
 	agePass := func() {
 		t.Helper()
 		_, err := e.pool.Exec(context.Background(), `
-			UPDATE connection_actions SET created_at = NOW() - INTERVAL '31 days'
+			UPDATE connection_actions SET created_at = NOW() - INTERVAL '4 days'
 			WHERE viewer_id = $1 AND target_id = $2`, a.id, b.id)
 		if err != nil {
 			t.Fatal(err)
@@ -137,12 +137,47 @@ func TestPassHidesForThirtyDaysFromLatestPass(t *testing.T) {
 	}
 	agePass()
 	if cards := e.discover(t, a, "mode=friends"); len(cards) != 1 {
-		t.Fatalf("student not shown 31 days after the pass: %+v", cards)
+		t.Fatalf("student not shown 4 days after the pass: %+v", cards)
 	}
 
 	decode[ActionResult](t, e.act(a, card.CandidateID, ModeFriends, "pass"), http.StatusOK)
 	if cards := e.discover(t, a, "mode=friends"); len(cards) != 0 {
 		t.Fatalf("second pass did not hide the student again: %+v", cards)
+	}
+}
+
+func TestUnansweredLikeComesBackAfterThreeDays(t *testing.T) {
+	e := newTestEnv(t)
+	a := e.user(t)
+	b := e.user(t)
+	e.openTo(t, a, ModeFriends)
+	e.openTo(t, b, ModeFriends)
+	cardOfB := e.discover(t, a, "mode=friends")[0].CandidateID
+	cardOfA := e.discover(t, b, "mode=friends")[0].CandidateID
+
+	ageLike := func() {
+		t.Helper()
+		_, err := e.pool.Exec(context.Background(), `
+			UPDATE connection_actions SET created_at = NOW() - INTERVAL '4 days'
+			WHERE viewer_id = $1 AND target_id = $2`, a.id, b.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		decode[ActionResult](t, e.act(a, cardOfB, ModeFriends, "like"), http.StatusOK)
+		if cards := e.discover(t, a, "mode=friends"); len(cards) != 0 {
+			t.Fatalf("liked student shown again: %+v", cards)
+		}
+		ageLike()
+		if cards := e.discover(t, a, "mode=friends"); len(cards) != 1 {
+			t.Fatalf("student not shown 4 days after the like: %+v", cards)
+		}
+	}
+
+	decode[ActionResult](t, e.act(a, cardOfB, ModeFriends, "pass"), http.StatusOK)
+	if r := decode[ActionResult](t, e.act(b, cardOfA, ModeFriends, "like"), http.StatusOK); r.Matched {
+		t.Fatal("matched with a student who passed after their old like")
 	}
 }
 
@@ -181,6 +216,30 @@ func TestMatch(t *testing.T) {
 	expectError(t, e.act(a, cardOfB.CandidateID, ModeFriends, "like"), http.StatusNotFound, "not_found")
 	if cards := e.discover(t, a, "mode=friends"); len(cards) != 0 {
 		t.Errorf("connected student shown in discovery: %+v", cards)
+	}
+}
+
+func TestRemovedMatchDoesNotComeBack(t *testing.T) {
+	e := newTestEnv(t)
+	a := e.user(t)
+	b := e.user(t)
+	e.openTo(t, a, ModeFriends)
+	e.openTo(t, b, ModeFriends)
+	cardOfB := e.discover(t, a, "mode=friends")[0].CandidateID
+	cardOfA := e.discover(t, b, "mode=friends")[0].CandidateID
+	decode[ActionResult](t, e.act(a, cardOfB, ModeFriends, "like"), http.StatusOK)
+	decode[ActionResult](t, e.act(b, cardOfA, ModeFriends, "like"), http.StatusOK)
+
+	for _, query := range []string{
+		"DELETE FROM connections WHERE user_low = LEAST($1::uuid, $2::uuid) AND user_high = GREATEST($1::uuid, $2::uuid)",
+		"UPDATE connection_actions SET created_at = NOW() - INTERVAL '4 days' WHERE viewer_id IN ($1, $2)",
+	} {
+		if _, err := e.pool.Exec(context.Background(), query, a.id, b.id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if cards := e.discover(t, a, "mode=friends"); len(cards) != 0 {
+		t.Fatalf("removed match shown again: %+v", cards)
 	}
 }
 
