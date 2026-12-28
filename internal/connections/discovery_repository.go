@@ -40,7 +40,7 @@ type discoveryFilter struct {
 	Levels          []string
 	Gender          string
 	SharedInterests bool
-	PassCooldown    time.Duration
+	ActionCooldown  time.Duration
 	Limit           int
 }
 
@@ -78,7 +78,11 @@ func (r *discoveryRepository) find(ctx context.Context, f discoveryFilter) ([]ca
 		`NOT EXISTS (
 			SELECT 1 FROM connection_actions a
 			WHERE a.viewer_id = v.user_id AND a.target_id = t.user_id
-			  AND (a.action = ` + arg(actionLike) + ` OR a.created_at > NOW() - ` + arg(f.PassCooldown) + `::interval))`,
+			  AND (a.created_at > NOW() - ` + arg(f.ActionCooldown) + `::interval
+			       -- both liked and yet no connection: a match one of them removed, so it stays away
+			       OR a.action = ` + arg(actionLike) + ` AND EXISTS (
+				SELECT 1 FROM connection_actions b
+				WHERE b.viewer_id = a.target_id AND b.target_id = a.viewer_id AND b.mode = a.mode AND b.action = a.action)))`,
 		"NOT EXISTS (SELECT 1 FROM hidden_candidates h WHERE h.viewer_id = v.user_id AND h.target_id = t.user_id)",
 	}
 	if len(f.Universities) > 0 {
@@ -219,17 +223,30 @@ func (r *discoveryRepository) canMeet(ctx context.Context, viewerID, targetID uu
 	return ok, nil
 }
 
-func (r *discoveryRepository) act(ctx context.Context, viewerID, targetID uuid.UUID, mode Mode, a action, super bool) (bool, error) {
+// act saves the action and reports whether it counts: a like repeated within the cooldown does not, so a retry is free
+func (r *discoveryRepository) act(ctx context.Context, viewerID, targetID uuid.UUID, mode Mode, a action, super bool, cooldown time.Duration) (bool, error) {
 	const query = `
 		INSERT INTO connection_actions (viewer_id, target_id, mode, action, super)
 		VALUES ($1, $2, $3, $4, $6)
-		ON CONFLICT (viewer_id, target_id, mode, action) DO UPDATE SET created_at = NOW()
-		WHERE connection_actions.action = $5`
-	result, err := r.db.Conn(ctx).Exec(ctx, query, viewerID, targetID, mode, a, actionPass, super)
+		ON CONFLICT (viewer_id, target_id, mode, action) DO UPDATE
+		SET created_at = NOW(), super = connection_actions.super OR EXCLUDED.super
+		WHERE connection_actions.action = $5 OR connection_actions.created_at <= NOW() - $7::interval`
+	result, err := r.db.Conn(ctx).Exec(ctx, query, viewerID, targetID, mode, a, actionPass, super, cooldown)
 	if err != nil {
 		return false, fmt.Errorf("save connection action: %w", err)
 	}
 	return result.RowsAffected() == 1, nil
+}
+
+// withdrawLike drops a like whose card came back and was passed, so it can no longer make a match
+func (r *discoveryRepository) withdrawLike(ctx context.Context, viewerID, targetID uuid.UUID, mode Mode, cooldown time.Duration) error {
+	const query = `
+		DELETE FROM connection_actions
+		WHERE viewer_id = $1 AND target_id = $2 AND mode = $3 AND action = $4 AND created_at <= NOW() - $5::interval`
+	if _, err := r.db.Conn(ctx).Exec(ctx, query, viewerID, targetID, mode, actionLike, cooldown); err != nil {
+		return fmt.Errorf("withdraw like: %w", err)
+	}
+	return nil
 }
 
 func (r *discoveryRepository) liked(ctx context.Context, viewerID, targetID uuid.UUID, mode Mode) (bool, error) {

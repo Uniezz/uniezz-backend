@@ -60,7 +60,7 @@ var discoverOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/connections/discover",
 	Summary:     "Discover anonymous students",
-	Description: "A deck of up to limit cards, best match first, with no cursor: liked, hidden, blocked and connected students and those passed in the last 30 days are left out, so the next call shows the next cards. Both students must be open to the mode, and dating shows only adults. Students who super liked the viewer in the mode come before all others. Issuing its candidateId is the only write. likesRemaining and likesResetAt let a client stop a like the limit would refuse. The bio comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready and translateContent is on, otherwise as written.",
+	Description: "A deck of up to limit cards, best match first, with no cursor: hidden, blocked and connected students and those liked or passed in the last 3 days are left out, as is a removed match, so the next call shows the next cards. Both students must be open to the mode, and dating shows only adults. Students who super liked the viewer in the mode come before all others. Issuing its candidateId is the only write. likesRemaining and likesResetAt let a client stop a like the limit would refuse. The bio comes in the reader's profile language (pl, en, uk or ru; be reads ru, others en) once a translation is ready and translateContent is on, otherwise as written.",
 	Tags:        []string{"connections"},
 	Errors:      []int{http.StatusBadRequest},
 })
@@ -111,7 +111,7 @@ var actOnCandidateOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodPut,
 	Path:        "/connections/candidates/{id}",
 	Summary:     "Like or pass a discovery card",
-	Description: "A like cannot be undone; at most 50 likes per 24 hours. A pass hides the student for 30 days from the latest pass. A superLike is a like that costs the super_like rate, at most 3 per 24 hours: the student gets a notification and sees the card first. A balance below the price is 409 not_enough_coins, a price other than the current one 409 price_changed and the fourth super like 429 super_like_limit; none of them takes coins or likes. Mutual likes in the same mode create one connection. Returns 404 when the candidate id belongs to another viewer or has expired, or when the two students can no longer meet in this mode.",
+	Description: "At most 50 likes per 24 hours. A like or a pass hides the student for 3 days from the latest one; an unanswered like still counts after that, until the student is passed. A superLike is a like that costs the super_like rate, at most 3 per 24 hours: the student gets a notification and sees the card first. A balance below the price is 409 not_enough_coins, a price other than the current one 409 price_changed and the fourth super like 429 super_like_limit; none of them takes coins or likes. Mutual likes in the same mode create one connection. Returns 404 when the candidate id belongs to another viewer or has expired, or when the two students can no longer meet in this mode.",
 	Tags:        []string{"connections"},
 	Errors:      []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests},
 })

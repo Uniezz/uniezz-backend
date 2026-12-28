@@ -20,7 +20,7 @@ func TestPruneDiscoveryKeepsRecentRows(t *testing.T) {
 	}
 	_, err = e.pool.Exec(ctx, `
 		INSERT INTO connection_actions (viewer_id, target_id, mode, action, created_at)
-		VALUES ($1, $2, 'friends', 'pass', NOW() - INTERVAL '31 days'),
+		VALUES ($1, $2, 'friends', 'pass', NOW() - INTERVAL '4 days'),
 			($1, $3, 'friends', 'pass', NOW()),
 			($1, $2, 'friends', 'like', NOW() - INTERVAL '31 days')`, viewer.id, old.id, recent.id)
 	if err != nil {

@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	passCooldown      = 30 * 24 * time.Hour
+	actionCooldown    = 3 * 24 * time.Hour
 	candidateLifetime = 30 * 24 * time.Hour
 )
 
@@ -39,7 +39,7 @@ func (q discoveryQuery) filter() (discoveryFilter, error) {
 		Universities:    q.Universities,
 		Gender:          q.Gender,
 		SharedInterests: q.SharedInterests,
-		PassCooldown:    passCooldown,
+		ActionCooldown:  actionCooldown,
 		Limit:           q.Limit,
 	}
 	if q.Mode == ModeStudyBuddy {
@@ -163,7 +163,7 @@ func (m Module) act(ctx context.Context, viewerID, candidateID uuid.UUID, mode M
 				return err
 			}
 		}
-		added, err := m.discovery.act(ctx, viewerID, targetID, mode, a, super)
+		added, err := m.discovery.act(ctx, viewerID, targetID, mode, a, super, actionCooldown)
 		if err != nil {
 			return err
 		}
@@ -173,7 +173,7 @@ func (m Module) act(ctx context.Context, viewerID, candidateID uuid.UUID, mode M
 			}
 		}
 		if a != actionLike {
-			return nil
+			return m.discovery.withdrawLike(ctx, viewerID, targetID, mode, actionCooldown)
 		}
 
 		reciprocal, err := m.discovery.liked(ctx, targetID, viewerID, mode)
