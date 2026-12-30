@@ -87,7 +87,7 @@ func (l *logins) signInWithProvider(ctx context.Context, in providerSignIn) (uui
 }
 
 func cleanProviderName(s string) string {
-	s = text.Plain(s, false)
+	s = text.Latin(text.Plain(s, false))
 	if utf8.RuneCountInString(s) > maxProviderNameLength {
 		return ""
 	}

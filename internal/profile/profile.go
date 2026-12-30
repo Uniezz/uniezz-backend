@@ -283,10 +283,10 @@ func (m Module) checkText(ctx context.Context, userID uuid.UUID, change profileC
 	if err != nil {
 		return err
 	}
-	if err := allowedChange("firstName", f.FirstName, current.FirstName); err != nil {
+	if err := allowedName("firstName", f.FirstName, current.FirstName); err != nil {
 		return err
 	}
-	if err := allowedChange("lastName", f.LastName, current.LastName); err != nil {
+	if err := allowedName("lastName", f.LastName, current.LastName); err != nil {
 		return err
 	}
 	if err := allowedChange("username", f.Username, current.Username); err != nil {
@@ -312,6 +312,13 @@ func (m Module) checkText(ctx context.Context, userID uuid.UUID, change profileC
 	}
 	intent := text.Plain(*change.Intent, false)
 	return allowedChange("intent", &intent, preferences.Intent)
+}
+
+func allowedName(field string, value, current *string) error {
+	if value != nil && text.HasCyrillic(*value) && (current == nil || *value != *current) {
+		return fmt.Errorf("%w: %s must be in Latin letters", ErrInvalidInput, field)
+	}
+	return allowedChange(field, value, current)
 }
 
 func allowedChange(field string, value, current *string) error {
