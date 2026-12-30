@@ -51,6 +51,24 @@ func TestLogins_SignInWithProvider(t *testing.T) {
 		}
 	})
 
+	t.Run("a google name in Cyrillic is saved in Latin letters", func(t *testing.T) {
+		claims := googleClaims(uuid.NewString())
+		claims.GivenName, claims.FamilyName = "Юрій", "Щербак"
+		userID, err := l.signInWithProvider(ctx, providerSignIn{Provider: ProviderGoogle, IDToken: p.token(t, claims, "k1"), UniversityID: uniKUL})
+		if err != nil {
+			t.Fatalf("signInWithProvider failed: %v", err)
+		}
+		deleteUserOnCleanup(t, pool, userID)
+
+		var first, last string
+		if err := pool.QueryRow(ctx, "SELECT first_name, last_name FROM users WHERE id = $1", userID).Scan(&first, &last); err != nil {
+			t.Fatalf("read user: %v", err)
+		}
+		if first != "Iurii" || last != "Shcherbak" {
+			t.Errorf("expected Iurii Shcherbak, got %q %q", first, last)
+		}
+	})
+
 	t.Run("signing in again returns the same account", func(t *testing.T) {
 		subject := uuid.NewString()
 

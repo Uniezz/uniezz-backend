@@ -97,8 +97,8 @@ type updateMeInput struct {
 }
 
 type updateMeBody struct {
-	FirstName        *string    `json:"firstName,omitempty" maxLength:"100" doc:"Optional; an empty string or null clears it"`
-	LastName         *string    `json:"lastName,omitempty" maxLength:"100" doc:"Optional; an empty string or null clears it"`
+	FirstName        *string    `json:"firstName,omitempty" maxLength:"100" doc:"Optional; an empty string or null clears it. A new value with Cyrillic letters returns 400 invalid_input"`
+	LastName         *string    `json:"lastName,omitempty" maxLength:"100" doc:"Optional; an empty string or null clears it. A new value with Cyrillic letters returns 400 invalid_input"`
 	Username         *string    `json:"username,omitempty" minLength:"3" maxLength:"30" doc:"3–30 letters, numbers, underscores or periods; unique without case sensitivity. Can be changed once every 30 days."`
 	Gender           *Gender    `json:"gender,omitempty" enum:"male,female" doc:"Can be set only once: when a gender is already saved, returns 400 gender_immutable"`
 	BirthDate        *string    `json:"birthDate,omitempty" format:"date" doc:"Set once; age must be 16 to 100"`
