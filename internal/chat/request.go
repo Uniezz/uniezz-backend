@@ -13,6 +13,9 @@ const (
 	adultAge              = 18
 	newAccountAge         = 48 * time.Hour
 	maxNewAccountRequests = 5
+	suggestions           = 5
+	otherGenderSuggested  = 4
+	suggestionLoadWindow  = 7 * 24 * time.Hour
 )
 
 type requestChange struct {
@@ -96,7 +99,6 @@ func (m Module) startRequest(ctx context.Context, senderID, recipientID uuid.UUI
 	allowed, err := m.requests.canStart(ctx, requestFilter{
 		SenderID:    senderID,
 		RecipientID: recipientID,
-		AdultAge:    adultAge,
 	})
 	if err != nil {
 		return uuid.Nil, false, err
@@ -141,6 +143,30 @@ func (m Module) checkRequest(ctx context.Context, senderID uuid.UUID, a *accessR
 		return err
 	}
 	return nil
+}
+
+func (m Module) suggestStudents(ctx context.Context, viewerID uuid.UUID) ([]Student, error) {
+	ids, err := m.requests.suggest(ctx, suggestionFilter{
+		ViewerID:    viewerID,
+		Limit:       suggestions,
+		OtherGender: otherGenderSuggested,
+		LoadWindow:  suggestionLoadWindow,
+	})
+	if err != nil {
+		return nil, err
+	}
+	students, err := m.studentMap(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]Student, 0, len(ids))
+	for _, id := range ids {
+		if s, ok := students[id]; ok {
+			items = append(items, s)
+		}
+	}
+	return items, nil
 }
 
 func (m Module) acceptRequest(ctx context.Context, viewerID, id uuid.UUID) (*Conversation, error) {

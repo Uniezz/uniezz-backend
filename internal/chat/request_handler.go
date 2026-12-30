@@ -53,6 +53,37 @@ func (h *requestHandler) listRequests(ctx context.Context, in *listChatRequestsI
 	return out, nil
 }
 
+type listChatSuggestionsOutput struct {
+	Body struct {
+		Items []Student `json:"items"`
+	}
+}
+
+var listChatSuggestionsOperation = auth.Authenticated(huma.Operation{
+	OperationID: "listChatSuggestions",
+	Method:      http.MethodGet,
+	Path:        "/chat/requests/suggestions",
+	Summary:     "Suggest students for the logged-in student to send a first message to",
+	Description: "A fixed-size answer without a cursor: up to 5 random students who accept a message request from the caller and have no conversation with them yet, mostly of the other gender. Each call may return different students. Empty for a caller who has not verified their student status.",
+	Tags:        []string{"chat"},
+})
+
+func (h *requestHandler) listSuggestions(ctx context.Context, _ *struct{}) (*listChatSuggestionsOutput, error) {
+	viewerID, ok := auth.UserIDFrom(ctx)
+	if !ok {
+		return nil, httpapi.Unauthorized()
+	}
+
+	items, err := h.chat.suggestStudents(ctx, viewerID)
+	if err != nil {
+		return nil, errorResponses.Error(err)
+	}
+
+	out := &listChatSuggestionsOutput{}
+	out.Body.Items = items
+	return out, nil
+}
+
 type createChatRequestInput struct {
 	IdempotencyKey string `header:"Idempotency-Key" minLength:"36" maxLength:"36" doc:"A UUID. Repeating the request with the same key and body returns the conversation the first one created"`
 	Body           struct {

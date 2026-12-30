@@ -256,6 +256,7 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, sendChatTypingOperation, typing.sendTyping)
 	huma.Register(api, openChatStreamOperation, stream.openStream)
 	huma.Register(api, listChatRequestsOperation, requests.listRequests)
+	huma.Register(api, listChatSuggestionsOperation, requests.listSuggestions)
 	huma.Register(api, createChatRequestOperation, requests.createRequest)
 	huma.Register(api, acceptChatRequestOperation, requests.acceptRequest)
 	huma.Register(api, declineChatRequestOperation, requests.declineRequest)

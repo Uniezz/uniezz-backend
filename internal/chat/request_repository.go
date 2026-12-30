@@ -13,7 +13,13 @@ import (
 type requestFilter struct {
 	SenderID    uuid.UUID
 	RecipientID uuid.UUID
-	AdultAge    int
+}
+
+type suggestionFilter struct {
+	ViewerID    uuid.UUID
+	Limit       int
+	OtherGender int
+	LoadWindow  time.Duration
 }
 
 type inboxRow struct {
@@ -29,27 +35,71 @@ func newRequestRepository(db database.DB) *requestRepository {
 	return &requestRepository{db: db}
 }
 
+// acceptsRequests is true when student o takes a message request from student v; it needs requestJoins.
+func acceptsRequests(arg func(any) string) string {
+	everyone, university, adult := arg(WhoEveryone), arg(WhoUniversity), arg(adultAge)
+	return `(COALESCE(s.who_can_message, ` + everyone + `) = ` + everyone + ` OR (s.who_can_message = ` + university + ` AND o.university_id = v.university_id))
+			  AND NOT COALESCE(
+			      vp.birth_date <= CURRENT_DATE - make_interval(years => ` + adult + `)
+			      AND op.birth_date > CURRENT_DATE - make_interval(years => ` + adult + `), false)`
+}
+
+const requestJoins = `
+			LEFT JOIN chat_settings s ON s.user_id = o.id
+			LEFT JOIN connection_preferences vp ON vp.user_id = v.id
+			LEFT JOIN connection_preferences op ON op.user_id = o.id`
+
 func (r *requestRepository) canStart(ctx context.Context, f requestFilter) (bool, error) {
+	var args database.Args
+	arg := args.Add
+	sender, recipient := arg(f.SenderID), arg(f.RecipientID)
 	query := `
 		SELECT EXISTS (
 			SELECT 1
 			FROM public_profiles o
-			JOIN public_profiles v ON v.id = $1
-			LEFT JOIN chat_settings s ON s.user_id = o.id
-			LEFT JOIN connection_preferences vp ON vp.user_id = v.id
-			LEFT JOIN connection_preferences op ON op.user_id = o.id
-			WHERE o.id = $2
-			  AND ` + auth.NotHidden("$1", "$2") + `
-			  AND (COALESCE(s.who_can_message, $3) = $3 OR (s.who_can_message = $4 AND o.university_id = v.university_id))
-			  AND NOT COALESCE(
-			      vp.birth_date <= CURRENT_DATE - make_interval(years => $5)
-			      AND op.birth_date > CURRENT_DATE - make_interval(years => $5), false))`
+			JOIN public_profiles v ON v.id = ` + sender + requestJoins + `
+			WHERE o.id = ` + recipient + `
+			  AND ` + auth.NotHidden(sender, recipient) + `
+			  AND ` + acceptsRequests(arg) + `)`
 	var ok bool
-	err := r.db.Conn(ctx).QueryRow(ctx, query, f.SenderID, f.RecipientID, WhoEveryone, WhoUniversity, f.AdultAge).Scan(&ok)
-	if err != nil {
+	if err := r.db.Conn(ctx).QueryRow(ctx, query, args...).Scan(&ok); err != nil {
 		return false, fmt.Errorf("check message request: %w", err)
 	}
 	return ok, nil
+}
+
+// suggest picks students the viewer can write to: up to OtherGender of the other gender, one more, then anyone
+// for the places left. Those with the fewest recent requests come first, so nobody is flooded.
+func (r *requestRepository) suggest(ctx context.Context, f suggestionFilter) ([]uuid.UUID, error) {
+	var args database.Args
+	arg := args.Add
+	query := `
+		WITH allowed AS (
+			SELECT o.id, COALESCE(od.gender <> vd.gender, false) AS other_gender,
+				(SELECT COUNT(*) FROM chat_conversations c
+				 WHERE (c.direct_user_low = o.id OR c.direct_user_high = o.id) AND c.started_by <> o.id
+				   AND c.origin = ` + arg(OriginRequest) + ` AND c.created_at > NOW() - ` + arg(f.LoadWindow) + `::interval) AS recent
+			FROM public_profiles v
+			JOIN discovery_profiles vd ON vd.id = v.id
+			JOIN public_profiles o ON o.id <> v.id
+			JOIN discovery_profiles od ON od.id = o.id
+			JOIN student_onboarding n ON n.user_id = o.id` + requestJoins + `
+			WHERE v.id = ` + arg(f.ViewerID) + `
+			  AND cardinality(o.roles) = 0
+			  AND ` + auth.NotHidden("v.id", "o.id") + `
+			  AND ` + acceptsRequests(arg) + `
+			  AND NOT EXISTS (SELECT 1 FROM connected_pairs p WHERE p.user_id = v.id AND p.other_id = o.id)
+			  AND NOT EXISTS (
+				SELECT 1 FROM chat_conversations c
+				WHERE c.direct_user_low = LEAST(v.id, o.id) AND c.direct_user_high = GREATEST(v.id, o.id))),
+		ranked AS (
+			SELECT id, other_gender, ROW_NUMBER() OVER (PARTITION BY other_gender ORDER BY recent, random()) AS place
+			FROM allowed)
+		SELECT id FROM ranked
+		ORDER BY place <= CASE WHEN other_gender THEN ` + arg(f.OtherGender) + `::int ELSE ` + arg(f.Limit-f.OtherGender) + `::int END DESC,
+			other_gender DESC, place
+		LIMIT ` + arg(f.Limit)
+	return scanUUIDs(ctx, r.db, "suggest students to write to", query, args...)
 }
 
 func (r *requestRepository) newAccountInbox(ctx context.Context, conversationID, senderID uuid.UUID, newAccountAge time.Duration) (*inboxRow, error) {

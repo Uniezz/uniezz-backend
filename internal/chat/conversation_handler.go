@@ -195,7 +195,7 @@ var listChatConversationsOperation = auth.Authenticated(huma.Operation{
 	Method:      http.MethodGet,
 	Path:        "/chat/conversations",
 	Summary:     "List the logged-in student's conversations",
-	Description: "Newest activity first, paginated by cursor, and only direct conversations or only groups when kind is set. Message requests the caller has not accepted yet, and direct conversations with a block either way, are left out.",
+	Description: "Newest activity first, paginated by cursor, and only direct conversations or only groups when kind is set. Message requests sent to the caller are included, pending with incoming true, until declined; direct conversations with a block either way are left out.",
 	Tags:        []string{"chat"},
 	Errors:      []int{http.StatusBadRequest},
 })

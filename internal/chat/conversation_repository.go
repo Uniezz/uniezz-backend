@@ -99,11 +99,9 @@ func pairOpen(viewer string) string {
 	return auth.NotHidden(viewer, peerOf(viewer))
 }
 
-func directVisible(arg func(any) string, viewer string, inbox bool) string {
-	allowed := "c.status = " + arg(StatusApproved) + " OR c.started_by = " + viewer + " OR " + pairConnected(viewer)
-	if !inbox {
-		allowed += " OR (c.status = " + arg(StatusPending) + " AND c.last_seq > 0)"
-	}
+func directVisible(arg func(any) string, viewer string) string {
+	allowed := "c.status = " + arg(StatusApproved) + " OR c.started_by = " + viewer + " OR " + pairConnected(viewer) +
+		" OR (c.status = " + arg(StatusPending) + " AND c.last_seq > 0)"
 	return "(c.direct_user_low IS NULL OR (" + pairOpen(viewer) + " AND (" + allowed + ")))"
 }
 
@@ -151,7 +149,7 @@ func (r *conversationRepository) get(ctx context.Context, viewerID, id uuid.UUID
 	args := database.Args{viewerID, KindGroup}
 	arg := args.Add
 	query := conversationSelect + `
-	WHERE c.id = ` + arg(id) + ` AND ` + directVisible(arg, "$1", false)
+	WHERE c.id = ` + arg(id) + ` AND ` + directVisible(arg, "$1")
 
 	c, err := scanConversation(r.db.Conn(ctx).QueryRow(ctx, query, args...))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -171,7 +169,7 @@ func (r *conversationRepository) list(ctx context.Context, f conversationFilter)
 	if f.Requests {
 		where = incomingRequest(arg, "$1")
 	} else {
-		where = directVisible(arg, "$1", true)
+		where = directVisible(arg, "$1")
 	}
 	where += " AND (m.cleared_seq IS NULL OR c.last_seq > m.cleared_seq)"
 	for _, word := range f.Words {
@@ -216,7 +214,7 @@ func (r *conversationRepository) access(ctx context.Context, viewerID, id uuid.U
 	args := database.Args{viewerID, id}
 	arg := args.Add
 	query := `
-		SELECT c.kind, m.role, ` + directVisible(arg, "$1", false) + `, c.status, c.started_by,
+		SELECT c.kind, m.role, ` + directVisible(arg, "$1") + `, c.status, c.started_by,
 			c.direct_user_low IS NOT NULL AND ` + pairConnected("$1") + `
 		FROM chat_members m
 		JOIN chat_conversations c ON c.id = m.conversation_id

@@ -3275,6 +3275,18 @@ components:
         - items
         - nextCursor
       type: object
+    ListChatSuggestionsOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Student"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     ListCoinRatesOutputBody:
       additionalProperties: false
       properties:
@@ -10071,7 +10083,7 @@ paths:
         - campaigns
   /chat/conversations:
     get:
-      description: Newest activity first, paginated by cursor, and only direct conversations or only groups when kind is set. Message requests the caller has not accepted yet, and direct conversations with a block either way, are left out.
+      description: Newest activity first, paginated by cursor, and only direct conversations or only groups when kind is set. Message requests sent to the caller are included, pending with incoming true, until declined; direct conversations with a block either way are left out.
       operationId: listChatConversations
       parameters:
         - description: nextCursor from the previous page; omit for the first page
@@ -12392,6 +12404,34 @@ paths:
       security:
         - bearer: []
       summary: Send a message request to a student
+      tags:
+        - chat
+  /chat/requests/suggestions:
+    get:
+      description: "A fixed-size answer without a cursor: up to 5 random students who accept a message request from the caller and have no conversation with them yet, mostly of the other gender. Each call may return different students. Empty for a caller who has not verified their student status."
+      operationId: listChatSuggestions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListChatSuggestionsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Suggest students for the logged-in student to send a first message to
       tags:
         - chat
   /chat/requests/{id}:
