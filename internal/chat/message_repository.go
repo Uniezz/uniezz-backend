@@ -183,7 +183,7 @@ func (r *messageRepository) getVisible(ctx context.Context, viewerID, id uuid.UU
 		JOIN chat_conversations c ON c.id = msg.conversation_id
 		JOIN chat_members m ON m.conversation_id = msg.conversation_id AND m.user_id = $1
 		WHERE msg.id = $2 AND msg.seq > COALESCE(m.cleared_seq, 0)
-		  AND ` + directVisible(args.Add, "$1", false) + `
+		  AND ` + directVisible(args.Add, "$1") + `
 		  AND ` + messageVisible("$1", "msg.sender_id")
 	m, err := scanMessage(r.db.Conn(ctx).QueryRow(ctx, query, args...))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -203,7 +203,7 @@ func (r *messageRepository) getManyVisible(ctx context.Context, viewerID uuid.UU
 		JOIN chat_conversations c ON c.id = msg.conversation_id
 		JOIN chat_members m ON m.conversation_id = msg.conversation_id AND m.user_id = $1
 		WHERE msg.id = ANY($2) AND msg.seq > COALESCE(m.cleared_seq, 0)
-		  AND ` + directVisible(args.Add, "$1", false) + `
+		  AND ` + directVisible(args.Add, "$1") + `
 		  AND ` + messageVisible("$1", "msg.sender_id")
 	return r.scanMessages(ctx, "list visible messages", query, args...)
 }

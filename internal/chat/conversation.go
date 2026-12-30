@@ -182,7 +182,7 @@ func (m Module) openDirect(ctx context.Context, viewerID, otherID uuid.UUID) (*C
 		if !errors.Is(err, ErrNotFound) {
 			return err
 		}
-		allowed, err := m.requests.canStart(ctx, requestFilter{SenderID: viewerID, RecipientID: otherID, AdultAge: adultAge})
+		allowed, err := m.requests.canStart(ctx, requestFilter{SenderID: viewerID, RecipientID: otherID})
 		if err != nil {
 			return err
 		}

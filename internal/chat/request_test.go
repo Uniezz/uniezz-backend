@@ -90,8 +90,11 @@ func TestMessageRequests(t *testing.T) {
 		if !listed(e.requests(t, recipient), request.ID) {
 			t.Errorf("request not listed for the recipient")
 		}
-		if listed(e.inbox(t, recipient), request.ID) {
-			t.Errorf("pending request listed in the recipient's conversations")
+		if !listed(e.inbox(t, recipient), request.ID) {
+			t.Errorf("pending request missing from the recipient's conversations")
+		}
+		if unread := decode[struct{ TotalUnread int }](t, e.api.Get("/chat/unread", recipient.bearer), http.StatusOK); unread.TotalUnread != 1 {
+			t.Errorf("recipient's unread = %d, want 1", unread.TotalUnread)
 		}
 		if !listed(e.inbox(t, sender), request.ID) {
 			t.Errorf("pending request missing from the sender's conversations")
@@ -241,7 +244,7 @@ func TestMessageRequests(t *testing.T) {
 		if rec := e.api.Delete(path, recipient.bearer); rec.Code != http.StatusNoContent {
 			t.Errorf("declining again: %d, want 204", rec.Code)
 		}
-		if listed(e.requests(t, recipient), request.ID) {
+		if listed(e.requests(t, recipient), request.ID) || listed(e.inbox(t, recipient), request.ID) {
 			t.Errorf("declined request still listed")
 		}
 		expectError(t, e.api.Get("/chat/conversations/"+request.ID.String(), recipient.bearer), http.StatusNotFound, "not_found")

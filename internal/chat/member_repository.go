@@ -158,7 +158,6 @@ type candidateFilter struct {
 }
 
 func groupableSelect(arg func(any) string, viewer string) string {
-	everyone, university, adult := arg(WhoEveryone), arg(WhoUniversity), arg(adultAge)
 	// A mutual follower who is not a Connection is added only when they would accept a message request from the viewer.
 	return `
 		SELECT p.other_id
@@ -168,15 +167,9 @@ func groupableSelect(arg func(any) string, viewer string) string {
 			SELECT f.other_id
 			FROM mutual_follows f
 			JOIN public_profiles o ON o.id = f.other_id
-			JOIN public_profiles v ON v.id = ` + viewer + `
-			LEFT JOIN chat_settings s ON s.user_id = o.id
-			LEFT JOIN connection_preferences vp ON vp.user_id = v.id
-			LEFT JOIN connection_preferences op ON op.user_id = o.id
+			JOIN public_profiles v ON v.id = ` + viewer + requestJoins + `
 			WHERE f.user_id = ` + viewer + `
-			  AND (COALESCE(s.who_can_message, ` + everyone + `) = ` + everyone + ` OR (s.who_can_message = ` + university + ` AND o.university_id = v.university_id))
-			  AND NOT COALESCE(
-			      vp.birth_date <= CURRENT_DATE - make_interval(years => ` + adult + `)
-			      AND op.birth_date > CURRENT_DATE - make_interval(years => ` + adult + `), false)
+			  AND ` + acceptsRequests(arg) + `
 		) p
 		JOIN public_profiles u ON u.id = p.other_id
 		WHERE ` + auth.NotHidden(viewer, "p.other_id")
@@ -341,7 +334,7 @@ func (r *memberRepository) unreadTotals(ctx context.Context, viewerID uuid.UUID)
 		SELECT COALESCE(SUM(m.unread_count), 0), COUNT(*) FILTER (WHERE m.unread_count > 0)
 		FROM chat_members m
 		JOIN chat_conversations c ON c.id = m.conversation_id
-		WHERE m.user_id = $1 AND ` + directVisible(args.Add, "$1", true)
+		WHERE m.user_id = $1 AND ` + directVisible(args.Add, "$1")
 	if err := r.db.Conn(ctx).QueryRow(ctx, query, args...).Scan(&total, &conversations); err != nil {
 		return 0, 0, fmt.Errorf("count unread conversations: %w", err)
 	}
@@ -368,7 +361,7 @@ func (r *memberRepository) countOtherPinned(ctx context.Context, userID, convers
 		JOIN chat_conversations c ON c.id = m.conversation_id
 		WHERE m.user_id = $1 AND m.conversation_id <> $2 AND m.pinned_at IS NOT NULL
 		  AND (m.cleared_seq IS NULL OR c.last_seq > m.cleared_seq)
-		  AND ` + directVisible(args.Add, "$1", true)
+		  AND ` + directVisible(args.Add, "$1")
 	var n int
 	if err := r.db.Conn(ctx).QueryRow(ctx, query, args...).Scan(&n); err != nil {
 		return 0, fmt.Errorf("count pinned conversations: %w", err)
@@ -419,7 +412,7 @@ func (r *memberRepository) countUnreadMany(ctx context.Context, userIDs []uuid.U
 		SELECT m.user_id, COALESCE(SUM(m.unread_count), 0)
 		FROM chat_members m
 		JOIN chat_conversations c ON c.id = m.conversation_id
-		WHERE m.user_id = ANY($1) AND ` + directVisible(args.Add, "m.user_id", true) + `
+		WHERE m.user_id = ANY($1) AND ` + directVisible(args.Add, "m.user_id") + `
 		GROUP BY m.user_id`
 	rows, err := r.db.Conn(ctx).Query(ctx, query, args...)
 	if err != nil {

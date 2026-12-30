@@ -161,6 +161,20 @@ func TestSendEvents(t *testing.T) {
 		}
 	})
 
+	t.Run("a chat request says that someone new wants to talk", func(t *testing.T) {
+		sender, recipient := e.user(t, "en"), e.user(t, "en")
+		token := newToken()
+		e.register(t, recipient, token)
+		conversationID := uuid.New()
+		if err := e.module.send(ctx, SendArgs{Event: EventRequest, RecipientIDs: []uuid.UUID{recipient.id}, ActorID: sender.id, ConversationID: &conversationID, Preview: "hello"}); err != nil {
+			t.Fatal(err)
+		}
+		got := e.expo.to(token)
+		if len(got) != 1 || got[0].Title != "Jan wants to get to know you" || got[0].Body != "hello" {
+			t.Errorf("messages = %+v", got)
+		}
+	})
+
 	t.Run("a moderation decision comes from Uniezz in the student's language", func(t *testing.T) {
 		student := e.user(t, "en")
 		token := newToken()

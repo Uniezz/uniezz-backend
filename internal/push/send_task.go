@@ -149,8 +149,10 @@ func message(args SendArgs, name *string, t targetRow) expoMessage {
 	}
 	title, body := actor, ""
 	switch args.Event {
-	case EventMessage, EventRequest:
+	case EventMessage:
 		body = orPhoto(args.Preview)
+	case EventRequest:
+		title, body = fmt.Sprintf(phrase(args.Event, t.Language), actor), args.Preview
 	case EventReaction:
 		body = fmt.Sprintf(phrase(args.Event, t.Language), args.Emoji, orPhoto(args.Preview))
 	case EventGroupAdded:

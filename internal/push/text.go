@@ -98,6 +98,15 @@ var phrases = map[Event]map[string]string{
 		"de": "Reaktion %s auf „%s“",
 		"es": "Reacción %s a «%s»",
 	},
+	EventRequest: {
+		"pl": "%s chce Cię poznać",
+		"en": "%s wants to get to know you",
+		"uk": "%s хоче з тобою познайомитися",
+		"ru": "%s хочет с тобой познакомиться",
+		"be": "%s хоча з табой пазнаёміцца",
+		"de": "%s möchte dich kennenlernen",
+		"es": "%s quiere conocerte",
+	},
 	EventGroupAdded: {
 		"pl": "%s dodaje Cię do grupy",
 		"en": "%s added you to the group",
