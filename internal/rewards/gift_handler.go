@@ -39,7 +39,7 @@ var giveCoinsOperation = auth.Authorized(huma.Operation{
 	Method:        http.MethodPost,
 	Path:          "/rewards/gifts",
 	Summary:       "Give a student coins",
-	Description:   "Adds the coins to the student's balance and to their history as staff_gift; the student is not notified. The same Idempotency-Key with another amount is 422 idempotency_key_reused.",
+	Description:   "Adds the coins to the student's balance and to their history as staff_gift; the student gets a push. The same Idempotency-Key with another amount is 422 idempotency_key_reused.",
 	Tags:          []string{"rewards"},
 	DefaultStatus: http.StatusCreated,
 	Errors:        []int{http.StatusBadRequest, http.StatusNotFound, http.StatusUnprocessableEntity},

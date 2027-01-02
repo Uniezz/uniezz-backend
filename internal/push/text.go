@@ -188,6 +188,15 @@ var phrases = map[Event]map[string]string{
 		"de": "Hat dir ein Geschenk gemacht",
 		"es": "Te envió un regalo",
 	},
+	EventCoinGift: {
+		"pl": "Masz prezent od uniezz: monety +%d",
+		"en": "A gift for you from uniezz: coins +%d",
+		"uk": "Подарунок для вас від uniezz: монети +%d",
+		"ru": "Подарок для вас от uniezz: монеты +%d",
+		"be": "Падарунак для вас ад uniezz: манеты +%d",
+		"de": "Ein Geschenk für dich von uniezz: Münzen +%d",
+		"es": "Un regalo para ti de uniezz: monedas +%d",
+	},
 	EventSuperLike: {
 		"pl": "Superlike dla Ciebie",
 		"en": "Super liked you",

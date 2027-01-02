@@ -188,6 +188,26 @@ func TestSendEvents(t *testing.T) {
 		}
 	})
 
+	t.Run("a coin gift comes from uniezz with the amount, unless rewards are turned off", func(t *testing.T) {
+		student := e.user(t, "en")
+		token := newToken()
+		e.register(t, student, token)
+		gift := SendArgs{Event: EventCoinGift, RecipientIDs: []uuid.UUID{student.id}, Coins: 500}
+		if err := e.module.send(ctx, gift); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.module.settings.update(ctx, student.id, settingsFields{Rewards: new(false)}); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.module.send(ctx, gift); err != nil {
+			t.Fatal(err)
+		}
+		got := e.expo.to(token)
+		if len(got) != 1 || got[0].Title != fallbackTitle || got[0].Body != "A gift for you from uniezz: coins +500" || got[0].Data["event"] != "coin_gift" {
+			t.Errorf("messages = %+v, want one", got)
+		}
+	})
+
 	t.Run("the pushes that call a student back come from uniezz with their numbers", func(t *testing.T) {
 		student := e.user(t, "en")
 		token := newToken()

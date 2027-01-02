@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 
@@ -29,6 +30,9 @@ func TestGiveCoins(t *testing.T) {
 		if err != nil || len(items) != 2 || items[0].Reason != ReasonStaffGift || items[0].Amount != 20 {
 			t.Errorf("history = %+v, %v; want both gifts", items, err)
 		}
+		if sent := e.reminder.gifts[student]; !slices.Equal(sent, []int{500, 20}) {
+			t.Errorf("pushes = %v, want one per gift", sent)
+		}
 	})
 
 	t.Run("requests with one key at once pay once", func(t *testing.T) {
@@ -48,6 +52,9 @@ func TestGiveCoins(t *testing.T) {
 			t.Errorf("rows = %d, want 1", n)
 		}
 		expectError(t, e.gift(admin, key, student, 200), http.StatusUnprocessableEntity, "idempotency_key_reused")
+		if sent := e.reminder.gifts[student]; len(sent) != 1 {
+			t.Errorf("pushes = %v, want one", sent)
+		}
 	})
 
 	t.Run("a student that does not exist is not found", func(t *testing.T) {
