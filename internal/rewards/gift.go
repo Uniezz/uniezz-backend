@@ -24,7 +24,9 @@ func (m Module) giveCoins(ctx context.Context, change giftChange) (*CoinGift, bo
 			return err
 		}
 		if added {
-			err = m.coins.addToBalance(ctx, change.UserID, change.Amount)
+			if err = m.coins.addToBalance(ctx, change.UserID, change.Amount); err == nil {
+				err = m.reminder.SendCoinGift(ctx, change.UserID, change.Amount)
+			}
 		} else {
 			replayed = true
 			var given int

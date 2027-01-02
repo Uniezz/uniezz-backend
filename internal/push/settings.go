@@ -27,7 +27,7 @@ func categoryOf(event Event) category {
 	case EventComment, EventReply, EventFollow, EventPostLike, EventCommentLike, EventCourseComment, EventWeeklyDigest, EventPostMilestone,
 		EventMeetupNew, EventMeetupsNearby, EventProfessorReview, EventDormReview:
 		return categorySocial
-	case EventReferral, EventGift, EventQuestsWaiting:
+	case EventReferral, EventGift, EventCoinGift, EventQuestsWaiting:
 		return categoryRewards
 	case EventCampaign, EventNudge:
 		return categoryCampaigns

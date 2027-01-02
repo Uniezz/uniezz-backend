@@ -18,3 +18,8 @@ func (m Module) RemindQuests(ctx context.Context, userIDs []uuid.UUID) error {
 func (m Module) SendWeeklyDigest(ctx context.Context, userID uuid.UUID, likes, coins int) error {
 	return m.Notify(ctx, SendArgs{Event: EventWeeklyDigest, RecipientIDs: []uuid.UUID{userID}, Count: likes, Coins: coins})
 }
+
+// SendCoinGift tells a student that staff gave them coins.
+func (m Module) SendCoinGift(ctx context.Context, userID uuid.UUID, coins int) error {
+	return m.Notify(ctx, SendArgs{Event: EventCoinGift, RecipientIDs: []uuid.UUID{userID}, Coins: coins})
+}

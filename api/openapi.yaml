@@ -20478,7 +20478,7 @@ paths:
         - rewards
   /rewards/gifts:
     post:
-      description: Adds the coins to the student's balance and to their history as staff_gift; the student is not notified. The same Idempotency-Key with another amount is 422 idempotency_key_reused.
+      description: Adds the coins to the student's balance and to their history as staff_gift; the student gets a push. The same Idempotency-Key with another amount is 422 idempotency_key_reused.
       operationId: giveCoins
       parameters:
         - description: A UUID. Repeating the request with the same key pays nothing more

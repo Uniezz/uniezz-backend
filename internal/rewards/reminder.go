@@ -8,11 +8,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// Reminder sends the pushes that call a student back. Push imports rewards, so rewards declares what it
+// Reminder sends the pushes about coins and those that call a student back. Push imports rewards, so rewards declares what it
 // needs and the push module provides it.
 type Reminder interface {
 	RemindQuests(ctx context.Context, userIDs []uuid.UUID) error
 	SendWeeklyDigest(ctx context.Context, userID uuid.UUID, likes, coins int) error
+	SendCoinGift(ctx context.Context, userID uuid.UUID, coins int) error
 }
 
 const (

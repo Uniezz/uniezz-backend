@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -62,6 +63,8 @@ type testEnv struct {
 type fakeReminder struct {
 	reminded []uuid.UUID
 	digests  map[uuid.UUID][2]int
+	mu       sync.Mutex
+	gifts    map[uuid.UUID][]int
 }
 
 func (f *fakeReminder) RemindQuests(_ context.Context, userIDs []uuid.UUID) error {
@@ -74,6 +77,13 @@ func (f *fakeReminder) SendWeeklyDigest(_ context.Context, userID uuid.UUID, lik
 	return nil
 }
 
+func (f *fakeReminder) SendCoinGift(_ context.Context, userID uuid.UUID, coins int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.gifts[userID] = append(f.gifts[userID], coins)
+	return nil
+}
+
 type testUser struct {
 	id     uuid.UUID
 	bearer string
@@ -82,7 +92,7 @@ type testUser struct {
 func newTestEnv(t *testing.T) *testEnv {
 	t.Helper()
 	pool := setupTestDB(t)
-	reminder := &fakeReminder{digests: map[uuid.UUID][2]int{}}
+	reminder := &fakeReminder{digests: map[uuid.UUID][2]int{}, gifts: map[uuid.UUID][]int{}}
 	module, err := New(pool, reminder, jobs.NewRunner(pool, 1, 0))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)

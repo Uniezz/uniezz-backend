@@ -28,6 +28,7 @@ const (
 	EventCourseComment Event = "course_comment"
 	EventReferral      Event = "referral"
 	EventGift          Event = "gift"
+	EventCoinGift      Event = "coin_gift"
 	EventSuperLike     Event = "super_like"
 	EventCampaign      Event = "campaign"
 	EventNudge         Event = "nudge"
@@ -161,6 +162,8 @@ func message(args SendArgs, name *string, t targetRow) expoMessage {
 		title, body = fallbackTitle, phrase(args.Event, t.Language)
 	case EventCampaign:
 		return campaignMessage(*args.Campaign, t, data)
+	case EventCoinGift:
+		title, body = fallbackTitle, fmt.Sprintf(phrase(args.Event, t.Language), args.Coins)
 	case EventLikesWaiting, EventMeetupsNearby:
 		title, body = fallbackTitle, fmt.Sprintf(wordingOfDay(args.Event, t.Language, time.Now()), args.Count)
 	case EventPostMilestone:
