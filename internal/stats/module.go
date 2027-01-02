@@ -1,5 +1,5 @@
 // Package stats shows staff how uniezz is doing: how many students joined, who
-// was active each day and how the stores rate the app. It stores nothing itself.
+// was active each day, which features they use and how the stores rate the app. It stores nothing itself.
 package stats
 
 import (
@@ -49,5 +49,6 @@ func (m Module) Register(api huma.API) {
 	h := &statsHandler{stats: m}
 	huma.Register(api, getGrowthOperation, h.getGrowth)
 	huma.Register(api, getActivityOperation, h.getActivity)
+	huma.Register(api, listFeatureUsageOperation, h.listFeatureUsage)
 	huma.Register(api, listStoreRatingsOperation, h.listStoreRatings)
 }

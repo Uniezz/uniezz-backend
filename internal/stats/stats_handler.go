@@ -32,6 +32,16 @@ type StoreRating struct {
 	Count   int      `json:"count" doc:"How many people rated the app; 0 while the store shows no rating" example:"12"`
 }
 
+type FeatureUsage struct {
+	Feature       string  `json:"feature" doc:"A feature's name, or the path of a screen that belongs to none" example:"chat"`
+	Active        int     `json:"active" doc:"Devices that used the app in a version that has the feature"`
+	Opened        int     `json:"opened" doc:"Devices that opened the feature"`
+	CouldReturn   int     `json:"couldReturn" doc:"Those of opened that used the app on two days or more"`
+	Returned      int     `json:"returned" doc:"Those of couldReturn that opened the feature on two days or more"`
+	MedianSeconds int     `json:"medianSeconds" doc:"Time the median device of opened spent in the feature over the whole period"`
+	Since         *string `json:"since" nullable:"true" format:"date" doc:"First day in the period that a version with the feature was in use; null when nobody opened it" example:"2026-12-24"`
+}
+
 type getGrowthOutput struct {
 	Body struct {
 		Items []profile.GrowthDay `json:"items"`
@@ -84,6 +94,33 @@ func (h *statsHandler) getActivity(ctx context.Context, _ *struct{}) (*getActivi
 	out := &getActivityOutput{}
 	out.Body.Items = days
 	out.Body.Students = students
+	return out, nil
+}
+
+type listFeatureUsageOutput struct {
+	Body struct {
+		Items []FeatureUsage `json:"items"`
+	}
+}
+
+var listFeatureUsageOperation = auth.Authorized(huma.Operation{
+	OperationID: "listFeatureUsage",
+	Method:      http.MethodGet,
+	Path:        "/stats/features",
+	Summary:     "List how much each feature of the app was used in the last 30 days",
+	Description: "Most opened first, without a cursor: the list is as long as the app has features. Counts devices in the mobile app, not accounts; sign-in, onboarding and verification are left out. Answers 502 activity_unavailable when the app's events cannot be read.",
+	Tags:        []string{"stats"},
+	Errors:      []int{http.StatusBadGateway},
+}, auth.PermissionAudit)
+
+func (h *statsHandler) listFeatureUsage(ctx context.Context, _ *struct{}) (*listFeatureUsageOutput, error) {
+	usage, err := h.stats.featureUsage(ctx)
+	if err != nil {
+		return nil, errorResponses.Error(err)
+	}
+
+	out := &listFeatureUsageOutput{}
+	out.Body.Items = usage
 	return out, nil
 }
 
