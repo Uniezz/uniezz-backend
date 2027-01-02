@@ -9,6 +9,7 @@ import (
 	"github.com/Uniezz/uniezz-backend/internal/database"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type grantRow struct {
@@ -52,10 +53,24 @@ func (r *coinRepository) addGrant(ctx context.Context, userID uuid.UUID, reason 
 		ON CONFLICT DO NOTHING`
 
 	result, err := r.db.Conn(ctx).Exec(ctx, query, userID, reason, refID, actorID, amount)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
+		return false, ErrNotFound
+	}
 	if err != nil {
 		return false, fmt.Errorf("add coin grant: %w", err)
 	}
 	return result.RowsAffected() == 1, nil
+}
+
+func (r *coinRepository) grantAmount(ctx context.Context, userID uuid.UUID, reason Reason, refID, actorID uuid.UUID) (int, error) {
+	const query = `SELECT amount FROM coin_grants WHERE user_id = $1 AND reason = $2 AND ref_id = $3 AND actor_id = $4`
+
+	var amount int
+	if err := r.db.Conn(ctx).QueryRow(ctx, query, userID, reason, refID, actorID).Scan(&amount); err != nil {
+		return 0, fmt.Errorf("get coin grant: %w", err)
+	}
+	return amount, nil
 }
 
 func (r *coinRepository) addGrants(ctx context.Context, userID uuid.UUID, reason Reason, refIDs []uuid.UUID, amounts []int) (int, error) {

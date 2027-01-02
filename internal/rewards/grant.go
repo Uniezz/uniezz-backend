@@ -25,6 +25,7 @@ const (
 	ReasonProfessorRated  Reason = "professor_rated"
 	ReasonFileUploaded    Reason = "file_uploaded"
 	ReasonDormReviewed    Reason = "dorm_reviewed"
+	ReasonStaffGift       Reason = "staff_gift"
 )
 
 // Grant pays userID for one action, at most once per (reason, refID, actorID), counts a paid action
