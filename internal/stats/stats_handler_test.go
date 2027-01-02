@@ -126,7 +126,7 @@ func TestStatsAccess(t *testing.T) {
 	}
 	admin, moderator := bearer("admin"), bearer("moderator")
 
-	for _, path := range []string{"/stats/growth", "/stats/activity", "/stats/store-ratings"} {
+	for _, path := range []string{"/stats/growth", "/stats/activity", "/stats/features", "/stats/store-ratings"} {
 		t.Run(path+" is for admins only", func(t *testing.T) {
 			for _, c := range []struct {
 				who  string

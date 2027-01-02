@@ -2655,6 +2655,51 @@ components:
         - latitude
         - longitude
       type: object
+    FeatureUsage:
+      additionalProperties: false
+      properties:
+        active:
+          description: Devices that used the app in a version that has the feature
+          format: int64
+          type: integer
+        couldReturn:
+          description: Those of opened that used the app on two days or more
+          format: int64
+          type: integer
+        feature:
+          description: A feature's name, or the path of a screen that belongs to none
+          examples:
+            - chat
+          type: string
+        medianSeconds:
+          description: Time the median device of opened spent in the feature over the whole period
+          format: int64
+          type: integer
+        opened:
+          description: Devices that opened the feature
+          format: int64
+          type: integer
+        returned:
+          description: Those of couldReturn that opened the feature on two days or more
+          format: int64
+          type: integer
+        since:
+          description: First day in the period that a version with the feature was in use; null when nobody opened it
+          examples:
+            - "2026-12-24"
+          format: date
+          type:
+            - string
+            - "null"
+      required:
+        - feature
+        - active
+        - opened
+        - couldReturn
+        - returned
+        - medianSeconds
+        - since
+      type: object
     FeaturedPost:
       additionalProperties: false
       properties:
@@ -3478,6 +3523,18 @@ components:
       required:
         - items
         - nextCursor
+      type: object
+    ListFeatureUsageOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/FeatureUsage"
+          type:
+            - array
+            - "null"
+      required:
+        - items
       type: object
     ListFollowsOutputBody:
       additionalProperties: false
@@ -21396,6 +21453,48 @@ paths:
       security:
         - bearer: []
       summary: Get who used uniezz on each of the last 14 days
+      tags:
+        - stats
+      x-permissions:
+        - audit
+  /stats/features:
+    get:
+      description: "Most opened first, without a cursor: the list is as long as the app has features. Counts devices in the mobile app, not accounts; sign-in, onboarding and verification are left out. Answers 502 activity_unavailable when the app's events cannot be read."
+      operationId: listFeatureUsage
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListFeatureUsageOutputBody"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Gateway
+      security:
+        - bearer: []
+      summary: List how much each feature of the app was used in the last 30 days
       tags:
         - stats
       x-permissions:
