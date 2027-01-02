@@ -884,6 +884,28 @@ components:
       required:
         - coins
       type: object
+    CoinGift:
+      additionalProperties: false
+      properties:
+        amount:
+          examples:
+            - 500
+          format: int64
+          type: integer
+        balance:
+          description: The student's coins now
+          examples:
+            - 620
+          format: int64
+          type: integer
+        userId:
+          format: uuid
+          type: string
+      required:
+        - userId
+        - amount
+        - balance
+      type: object
     CoinGrant:
       additionalProperties: false
       properties:
@@ -897,7 +919,7 @@ components:
           format: date-time
           type: string
         reason:
-          description: "What earned the coins. welcome: the new account. like_given: liking another student's post. like_received: another student liked your post. comment: the first comment or reply on another student's post. profile_complete: filling every profile field. birth_date: the first birth date saved in connections. referral: inviting another student who signs up. referral_joined: signing up with an invitation code. daily_quests: finishing every daily quest. faq_approved: a moderator approved your FAQ proposal. challenge: finishing a challenge. course_rated: the first rating of a course. professor_rated: the first rating of a professor. file_uploaded: uploading a file to a course. dorm_reviewed: the first review of a dorm. More values may be added; show a generic label for unknown ones."
+          description: "What earned the coins. welcome: the new account. like_given: liking another student's post. like_received: another student liked your post. comment: the first comment or reply on another student's post. profile_complete: filling every profile field. birth_date: the first birth date saved in connections. referral: inviting another student who signs up. referral_joined: signing up with an invitation code. daily_quests: finishing every daily quest. faq_approved: a moderator approved your FAQ proposal. challenge: finishing a challenge. course_rated: the first rating of a course. professor_rated: the first rating of a professor. file_uploaded: uploading a file to a course. dorm_reviewed: the first review of a dorm. staff_gift: given by uniezz staff. More values may be added; show a generic label for unknown ones."
           type: string
           x-extensible-enum:
             - welcome
@@ -915,6 +937,7 @@ components:
             - professor_rated
             - file_uploaded
             - dorm_reviewed
+            - staff_gift
       required:
         - reason
         - amount
@@ -2839,6 +2862,23 @@ components:
           type: integer
       required:
         - price
+      type: object
+    GiveCoinsInputBody:
+      additionalProperties: false
+      properties:
+        amount:
+          examples:
+            - 500
+          format: int64
+          maximum: 1000000
+          minimum: 1
+          type: integer
+        userId:
+          format: uuid
+          type: string
+      required:
+        - userId
+        - amount
       type: object
     GoogleLoginInputBody:
       additionalProperties: false
@@ -20432,6 +20472,80 @@ paths:
       security:
         - bearer: []
       summary: Update a challenge's texts, reward or dates
+      tags:
+        - rewards
+      x-permissions:
+        - rewards
+  /rewards/gifts:
+    post:
+      description: Adds the coins to the student's balance and to their history as staff_gift; the student is not notified. The same Idempotency-Key with another amount is 422 idempotency_key_reused.
+      operationId: giveCoins
+      parameters:
+        - description: A UUID. Repeating the request with the same key pays nothing more
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: A UUID. Repeating the request with the same key pays nothing more
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GiveCoinsInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoinGift"
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: true when an earlier request with the same key gave the coins
+                type: string
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Internal Server Error
+      security:
+        - bearer: []
+      summary: Give a student coins
       tags:
         - rewards
       x-permissions:

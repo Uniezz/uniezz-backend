@@ -65,6 +65,9 @@ func (m Module) Register(api huma.API) {
 	huma.Register(api, getMyDailyQuestsOperation, quests.getMyDailyQuests)
 	huma.Register(api, listMyCoinGrantsOperation, grants.listMyCoinGrants)
 
+	gifts := &giftHandler{rewards: m}
+	huma.Register(api, giveCoinsOperation, gifts.giveCoins)
+
 	challenges := &challengeHandler{rewards: m}
 	huma.Register(api, listMyChallengesOperation, challenges.listMyChallenges)
 	huma.Register(api, listChallengesOperation, challenges.listChallenges)
